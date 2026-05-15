@@ -1,0 +1,738 @@
+Semantic Integration Engine
+===========================
+
+This document is the executable CML model for the Textus semantic integration
+engine component.  The CAR boundary exposes the former stand-alone SIE
+capabilities as component operations while keeping concrete graph/vector
+providers outside the operation surface.
+
+# VISION
+
+## KnowledgeGroundedRetrieval
+
+### SUMMARY
+
+Provide semantic, vector, and symbolic retrieval as a Textus component.
+
+### GOAL
+
+Let applications register knowledge sources, build retrieval indexes, query
+semantic context, and inspect runtime readiness through a stable CAR surface.
+
+### PRECONDITION
+
+Source content or knowledge graph data is available to the runtime.
+
+### POSTCONDITION
+
+The component can answer semantic retrieval requests and report the state of
+its graph, vector, and embedding subsystems.
+
+# COMPONENT
+
+## SemanticIntegrationEngine
+
+### PACKAGE
+
+org.simplemodeling.textus.semanticintegration
+
+### DESCRIPTION
+
+Semantic integration engine component for knowledge-grounded retrieval,
+semantic explanation, and RAG-oriented context lookup.
+
+### SPECIFICATION
+
+The component accepts source content, indexes semantic documents, executes
+hybrid retrieval queries, explains entities, rebuilds index state, and reports
+operational status. Provider-specific behavior is handled by runtime adapters
+and configuration rather than the CML operation contract.
+
+### DOMAIN_INTENT
+
+The component exposes five provider-neutral behaviors:
+1. `registerSource`: store or update source content.
+2. `indexDocument`: split and index a document for retrieval.
+3. `query`: retrieve ranked semantic context for natural-language text.
+4. `explain`: retrieve context for a specific entity identity.
+5. `status` / `rebuild`: operate and inspect runtime readiness.
+
+### EXTENSION POINT
+
+#### semantic_runtime_providers
+
+##### DESCRIPTION
+
+Open binding point for graph, vector, embedding, and document-fetch providers.
+
+##### ROLE
+
+Resolve source loading, vector search, semantic graph lookup, and embedding
+generation outside the component operation surface.
+
+### DEFAULT BINDING
+
+#### semantic_runtime_providers
+
+##### DESCRIPTION
+
+Default standalone provider intent for generated component execution.
+
+##### VALUE
+
+- graph: memory
+- vector: memory
+- embedding: lexical
+- document: direct
+
+##### NOTE
+
+Deployment descriptors may override this binding with Fuseki, Chroma, OpenAI,
+or other providers.
+
+# SERVICE
+
+## SemanticRetrieval
+
+### DESCRIPTION
+
+SemanticRetrieval groups the operations that register source content, build
+indexes, execute semantic searches, explain entities, and report runtime
+status.
+
+### OPERATION
+
+#### registerSource
+
+##### TYPE
+
+COMMAND
+
+##### INPUT
+
+###### TYPE
+
+RegisterSourceRequest
+
+##### OUTPUT
+
+###### TYPE
+
+SourceRegistrationResponse
+
+##### DESCRIPTION
+
+Register or replace source content that can later be indexed.
+
+#### indexDocument
+
+##### TYPE
+
+COMMAND
+
+##### INPUT
+
+###### TYPE
+
+IndexDocumentRequest
+
+##### OUTPUT
+
+###### TYPE
+
+IndexDocumentResponse
+
+##### DESCRIPTION
+
+Index source content as semantic document chunks.
+
+#### query
+
+##### TYPE
+
+QUERY
+
+##### INPUT
+
+###### TYPE
+
+SemanticQueryRequest
+
+##### OUTPUT
+
+###### TYPE
+
+SemanticQueryResponse
+
+##### DESCRIPTION
+
+Search semantic context with natural-language text.
+
+#### explain
+
+##### TYPE
+
+QUERY
+
+##### INPUT
+
+###### TYPE
+
+ExplainEntityRequest
+
+##### OUTPUT
+
+###### TYPE
+
+SemanticQueryResponse
+
+##### DESCRIPTION
+
+Retrieve context useful for explaining a specific entity identity.
+
+#### rebuild
+
+##### TYPE
+
+COMMAND
+
+##### INPUT
+
+###### TYPE
+
+RebuildIndexRequest
+
+##### OUTPUT
+
+###### TYPE
+
+JobResultResponse
+
+##### DESCRIPTION
+
+Rebuild the semantic index for all sources or a scoped source.
+
+#### status
+
+##### TYPE
+
+QUERY
+
+##### INPUT
+
+###### TYPE
+
+RuntimeStatusRequest
+
+##### OUTPUT
+
+###### TYPE
+
+RuntimeStatusResponse
+
+##### DESCRIPTION
+
+Report graph, vector, embedding, and overall runtime readiness.
+
+## Mcp
+
+### DESCRIPTION
+
+Mcp groups MCP-facing operations that can be called by a JSON-RPC or stdio
+transport adapter while keeping protocol transport concerns outside the domain
+retrieval service.
+
+### OPERATION
+
+#### initialize
+
+##### TYPE
+
+QUERY
+
+##### INPUT
+
+###### TYPE
+
+McpInitializeRequest
+
+##### OUTPUT
+
+###### TYPE
+
+McpInitializeResponse
+
+##### DESCRIPTION
+
+Return MCP server metadata and capability hints.
+
+#### listTools
+
+##### TYPE
+
+QUERY
+
+##### INPUT
+
+###### TYPE
+
+McpListToolsRequest
+
+##### OUTPUT
+
+###### TYPE
+
+McpListToolsResponse
+
+##### DESCRIPTION
+
+List MCP tools exposed by this component.
+
+#### callTool
+
+##### TYPE
+
+COMMAND
+
+##### INPUT
+
+###### TYPE
+
+McpToolCallRequest
+
+##### OUTPUT
+
+###### TYPE
+
+McpToolCallResponse
+
+##### DESCRIPTION
+
+Dispatch an MCP tool call to the corresponding semantic integration operation.
+
+## KnowledgeStoreAdmin
+
+### DESCRIPTION
+
+KnowledgeStoreAdmin groups operational CNCF commands for preparing external
+knowledge stores such as Fuseki and Chroma. These commands are intended to be
+invoked by container startup flows or subsystem orchestration, not by normal
+retrieval clients.
+
+### OPERATION
+
+#### initializeFuseki
+
+##### TYPE
+
+COMMAND
+
+##### INPUT
+
+###### TYPE
+
+FusekiInitializationRequest
+
+##### OUTPUT
+
+###### TYPE
+
+JobResultResponse
+
+##### DESCRIPTION
+
+Initialize a Fuseki dataset from SimpleModeling site JSON-LD and ontology TTL
+sources.
+
+#### initializeChroma
+
+##### TYPE
+
+COMMAND
+
+##### INPUT
+
+###### TYPE
+
+ChromaInitializationRequest
+
+##### OUTPUT
+
+###### TYPE
+
+JobResultResponse
+
+##### DESCRIPTION
+
+Prepare the Chroma collection used for semantic document retrieval.
+
+#### rebuildChroma
+
+##### TYPE
+
+COMMAND
+
+##### INPUT
+
+###### TYPE
+
+ChromaRebuildRequest
+
+##### OUTPUT
+
+###### TYPE
+
+JobResultResponse
+
+##### DESCRIPTION
+
+Rebuild the Chroma collection from configured source documents.
+
+# ENTITY
+
+## SemanticDocument
+
+### DESCRIPTION
+
+Primary indexed document unit exposed by the semantic integration engine.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| id | entityid | 1 |
+| sourceId | string | 1 |
+| title | string | ? |
+| uri | string | ? |
+| content | string | 1 |
+| mediaType | string | ? |
+| metadata | string | ? |
+
+## SemanticChunk
+
+### DESCRIPTION
+
+Retrieval chunk generated from a semantic document.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| id | entityid | 1 |
+| documentId | string | 1 |
+| sourceId | string | 1 |
+| text | string | 1 |
+| score | double | ? |
+| metadata | string | ? |
+
+# COMMAND
+
+## RegisterSourceRequest
+
+### DESCRIPTION
+
+Input command for source registration.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| sourceId | string | 1 |
+| title | string | ? |
+| uri | string | ? |
+| content | string | 1 |
+| mediaType | string | ? |
+| metadata | string | ? |
+
+## IndexDocumentRequest
+
+### DESCRIPTION
+
+Input command for indexing a registered or inline document.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| sourceId | string | 1 |
+| documentId | string | ? |
+| title | string | ? |
+| uri | string | ? |
+| content | string | ? |
+| chunkSize | int | ? |
+| overlap | int | ? |
+| metadata | string | ? |
+
+## RebuildIndexRequest
+
+### DESCRIPTION
+
+Input command for scoped or full index rebuild.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| sourceId | string | ? |
+| chunkSize | int | ? |
+| overlap | int | ? |
+
+## McpToolCallRequest
+
+### DESCRIPTION
+
+Input command for MCP tool dispatch.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| name | string | 1 |
+| arguments | string | ? |
+
+## FusekiInitializationRequest
+
+### DESCRIPTION
+
+Input command for Fuseki dataset initialization.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| endpoint | string | ? |
+| dataset | string | ? |
+| siteJsonldUrl | string | ? |
+| ontologyBaseUrl | string | ? |
+| ontologyPaths | string | ? |
+| skipIfNotEmpty | string | ? |
+
+## ChromaInitializationRequest
+
+### DESCRIPTION
+
+Input command for Chroma collection initialization.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| endpoint | string | ? |
+| collection | string | ? |
+| mode | string | ? |
+| sourceKind | string | ? |
+| sourceUrl | string | ? |
+| chunkSize | int | ? |
+| overlap | int | ? |
+
+## ChromaRebuildRequest
+
+### DESCRIPTION
+
+Input command for Chroma collection rebuild.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| endpoint | string | ? |
+| collection | string | ? |
+| sourceKind | string | ? |
+| sourceUrl | string | ? |
+| chunkSize | int | ? |
+| overlap | int | ? |
+
+# QUERY
+
+## SemanticQueryRequest
+
+### DESCRIPTION
+
+Input query for semantic retrieval.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| text | string | 1 |
+| sourceId | string | ? |
+| limit | int | ? |
+
+## ExplainEntityRequest
+
+### DESCRIPTION
+
+Input query for entity explanation.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| entityType | string | 1 |
+| id | string | 1 |
+| limit | int | ? |
+
+## RuntimeStatusRequest
+
+### DESCRIPTION
+
+Input query for runtime status.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| detail | string | ? |
+
+## McpInitializeRequest
+
+### DESCRIPTION
+
+Input query for MCP initialization.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| protocolVersion | string | ? |
+| clientName | string | ? |
+| clientVersion | string | ? |
+
+## McpListToolsRequest
+
+### DESCRIPTION
+
+Input query for MCP tool listing.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| detail | string | ? |
+
+## SourceRegistrationResponse
+
+### DESCRIPTION
+
+Output response for source registration.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| sourceId | string | 1 |
+| status | string | 1 |
+
+## IndexDocumentResponse
+
+### DESCRIPTION
+
+Output response for document indexing.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| documentId | string | 1 |
+| chunkCount | int | 1 |
+| status | string | 1 |
+
+## SemanticQueryResponse
+
+### DESCRIPTION
+
+Output response for semantic retrieval.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| query | string | 1 |
+| results | SemanticChunk | * |
+
+## RuntimeStatusResponse
+
+### DESCRIPTION
+
+Output response for runtime status.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| overall | string | 1 |
+| graph | string | 1 |
+| vector | string | 1 |
+| embedding | string | 1 |
+| detail | string | ? |
+
+## JobResultResponse
+
+### DESCRIPTION
+
+Output query for rebuild execution result.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| jobId | string | 1 |
+| status | string | 1 |
+| processedCount | int | 1 |
+
+## McpInitializeResponse
+
+### DESCRIPTION
+
+Output response for MCP initialization.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| protocolVersion | string | 1 |
+| serverName | string | 1 |
+| serverVersion | string | 1 |
+| capabilities | string | 1 |
+
+## McpListToolsResponse
+
+### DESCRIPTION
+
+Output response for MCP tool listing.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| tools | McpTool | * |
+
+## McpToolCallResponse
+
+### DESCRIPTION
+
+Output response for MCP tool dispatch.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| name | string | 1 |
+| content | string | 1 |
+| isError | string | 1 |
+
+# VALUE
+
+## McpTool
+
+### DESCRIPTION
+
+MCP tool descriptor exposed by this component.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| name | string | 1 |
+| description | string | 1 |
+| inputSchema | string | 1 |

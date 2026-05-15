@@ -1,0 +1,551 @@
+package org.simplemodeling.textus.semanticintegration.impl
+
+import java.time.Instant
+
+import org.goldenport.Consequence
+import org.goldenport.cncf.action.ActionCall
+import org.goldenport.cncf.unitofwork.ExecUowM
+import org.goldenport.protocol.operation.OperationResponse
+import org.goldenport.record.Record
+import io.circe.{Json, JsonObject}
+import io.circe.parser.parse
+import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent
+import org.simplemodeling.textus.semanticintegration.meta.BuildVersion
+import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.KnowledgeStoreAdminService
+import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.McpService
+import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.SemanticRetrievalService
+import org.simplemodeling.textus.semanticintegration.runtime.{SemanticIntegrationRuntime, SemanticSource}
+
+/*
+ * @since   May. 15, 2026
+ * @version May. 15, 2026
+ * @author  ASAMI, Tomoharu
+ */
+final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory {
+  private val runtime = SemanticIntegrationRuntime.create()
+
+  override val SemanticRetrieval: SemanticIntegrationEngineComponent.SemanticRetrievalServiceFactory =
+    SemanticRetrievalServiceFactoryImpl()
+
+  override val Mcp: SemanticIntegrationEngineComponent.McpServiceFactory =
+    McpServiceFactoryImpl()
+
+  override val KnowledgeStoreAdmin: SemanticIntegrationEngineComponent.KnowledgeStoreAdminServiceFactory =
+    KnowledgeStoreAdminServiceFactoryImpl()
+
+  private final class SemanticRetrievalServiceFactoryImpl
+    extends SemanticIntegrationEngineComponent.SemanticRetrievalServiceFactory {
+    import SemanticRetrievalService.*
+
+    override def createRegisterSourceActionCall(
+      core: ActionCall.Core,
+      action: RegisterSourceRequest
+    ): RegisterSourceActionCall =
+      RegisterSourceActionCallImpl(core, action)
+
+    override def createIndexDocumentActionCall(
+      core: ActionCall.Core,
+      action: IndexDocumentRequest
+    ): IndexDocumentActionCall =
+      IndexDocumentActionCallImpl(core, action)
+
+    override def createQueryActionCall(
+      core: ActionCall.Core,
+      action: SemanticQueryRequest
+    ): QueryActionCall =
+      QueryActionCallImpl(core, action)
+
+    override def createExplainActionCall(
+      core: ActionCall.Core,
+      action: ExplainEntityRequest
+    ): ExplainActionCall =
+      ExplainActionCallImpl(core, action)
+
+    override def createRebuildActionCall(
+      core: ActionCall.Core,
+      action: RebuildIndexRequest
+    ): RebuildActionCall =
+      RebuildActionCallImpl(core, action)
+
+    override def createStatusActionCall(
+      core: ActionCall.Core,
+      action: RuntimeStatusRequest
+    ): StatusActionCall =
+      StatusActionCallImpl(core, action)
+  }
+
+  private final class McpServiceFactoryImpl
+    extends SemanticIntegrationEngineComponent.McpServiceFactory {
+    import McpService.*
+
+    override def createInitializeActionCall(
+      core: ActionCall.Core,
+      action: McpInitializeRequest
+    ): InitializeActionCall =
+      McpInitializeActionCallImpl(core, action)
+
+    override def createListToolsActionCall(
+      core: ActionCall.Core,
+      action: McpListToolsRequest
+    ): ListToolsActionCall =
+      McpListToolsActionCallImpl(core, action)
+
+    override def createCallToolActionCall(
+      core: ActionCall.Core,
+      action: McpToolCallRequest
+    ): CallToolActionCall =
+      McpCallToolActionCallImpl(core, action)
+  }
+
+  private final class KnowledgeStoreAdminServiceFactoryImpl
+    extends SemanticIntegrationEngineComponent.KnowledgeStoreAdminServiceFactory {
+    import KnowledgeStoreAdminService.*
+
+    override def createInitializeFusekiActionCall(
+      core: ActionCall.Core,
+      action: FusekiInitializationRequest
+    ): InitializeFusekiActionCall =
+      InitializeFusekiActionCallImpl(core, action)
+
+    override def createInitializeChromaActionCall(
+      core: ActionCall.Core,
+      action: ChromaInitializationRequest
+    ): InitializeChromaActionCall =
+      InitializeChromaActionCallImpl(core, action)
+
+    override def createRebuildChromaActionCall(
+      core: ActionCall.Core,
+      action: ChromaRebuildRequest
+    ): RebuildChromaActionCall =
+      RebuildChromaActionCallImpl(core, action)
+  }
+
+  private final case class RegisterSourceActionCallImpl(
+    core: ActionCall.Core,
+    override val action: SemanticRetrievalService.RegisterSourceRequest
+  ) extends SemanticRetrievalService.RegisterSourceActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        val sourceid = _required_string(action.record, "sourceId")
+        val source = SemanticSource(
+          sourceId = sourceid,
+          title = _optional_string(action.record, "title"),
+          uri = _optional_string(action.record, "uri"),
+          content = _required_string(action.record, "content"),
+          mediaType = _optional_string(action.record, "mediaType"),
+          metadata = _optional_string(action.record, "metadata")
+        )
+        runtime.registerSource(source).map { status =>
+          OperationResponse(Record.dataAuto(
+            "sourceId" -> sourceid,
+            "status" -> status
+          ))
+        }
+      }
+  }
+
+  private final case class IndexDocumentActionCallImpl(
+    core: ActionCall.Core,
+    override val action: SemanticRetrievalService.IndexDocumentRequest
+  ) extends SemanticRetrievalService.IndexDocumentActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        runtime.indexDocument(
+          sourceid = _required_string(action.record, "sourceId"),
+          documentid = _optional_string(action.record, "documentId"),
+          title = _optional_string(action.record, "title"),
+          uri = _optional_string(action.record, "uri"),
+          content = _optional_string(action.record, "content"),
+          chunksize = _optional_int(action.record, "chunkSize"),
+          overlap = _optional_int(action.record, "overlap"),
+          metadata = _optional_string(action.record, "metadata")
+        ).map { result =>
+          OperationResponse(Record.dataAuto(
+            "documentId" -> result.documentId,
+            "chunkCount" -> result.chunkCount,
+            "status" -> result.status
+          ))
+        }
+      }
+  }
+
+  private final case class QueryActionCallImpl(
+    core: ActionCall.Core,
+    override val action: SemanticRetrievalService.SemanticQueryRequest
+  ) extends SemanticRetrievalService.QueryActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        val query = _required_string(action.record, "text")
+        val result = runtime.query(
+          text = query,
+          sourceid = _optional_string(action.record, "sourceId"),
+          limit = _optional_int(action.record, "limit")
+        )
+        Consequence.success(OperationResponse(_query_response_record(query, result)))
+      }
+  }
+
+  private final case class ExplainActionCallImpl(
+    core: ActionCall.Core,
+    override val action: SemanticRetrievalService.ExplainEntityRequest
+  ) extends SemanticRetrievalService.ExplainActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        val entitytype = _required_string(action.record, "entityType")
+        val id = _required_string(action.record, "id")
+        val query = s"$entitytype $id"
+        val result = runtime.explain(entitytype, id, _optional_int(action.record, "limit"))
+        Consequence.success(OperationResponse(_query_response_record(query, result)))
+      }
+  }
+
+  private final case class RebuildActionCallImpl(
+    core: ActionCall.Core,
+    override val action: SemanticRetrievalService.RebuildIndexRequest
+  ) extends SemanticRetrievalService.RebuildActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        val result = runtime.rebuild(
+          sourceid = _optional_string(action.record, "sourceId"),
+          chunksize = _optional_int(action.record, "chunkSize"),
+          overlap = _optional_int(action.record, "overlap")
+        )
+        Consequence.success(OperationResponse(Record.dataAuto(
+          "jobId" -> result.jobId,
+          "status" -> result.status,
+          "processedCount" -> result.processedCount
+        )))
+      }
+  }
+
+  private final case class StatusActionCallImpl(
+    core: ActionCall.Core,
+    override val action: SemanticRetrievalService.RuntimeStatusRequest
+  ) extends SemanticRetrievalService.StatusActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        val status = runtime.status(_optional_string(action.record, "detail"))
+        Consequence.success(OperationResponse(Record.dataAuto(
+          "overall" -> status.overall,
+          "graph" -> status.graph,
+          "vector" -> status.vector,
+          "embedding" -> status.embedding,
+          "detail" -> status.detail
+        )))
+      }
+  }
+
+  private final case class McpInitializeActionCallImpl(
+    core: ActionCall.Core,
+    override val action: McpService.McpInitializeRequest
+  ) extends McpService.InitializeActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        val protocolversion = _optional_string(action.record, "protocolVersion")
+          .getOrElse("2024-11-05")
+        Consequence.success(OperationResponse(Record.dataAuto(
+          "protocolVersion" -> protocolversion,
+          "serverName" -> BuildVersion.name,
+          "serverVersion" -> BuildVersion.version,
+          "capabilities" -> """{"tools":true}"""
+        )))
+      }
+  }
+
+  private final case class McpListToolsActionCallImpl(
+    core: ActionCall.Core,
+    override val action: McpService.McpListToolsRequest
+  ) extends McpService.ListToolsActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        Consequence.success(OperationResponse(Record.dataAuto(
+          "tools" -> _mcp_tools.map { tool =>
+            Record.dataAuto(
+              "name" -> tool.name,
+              "description" -> tool.description,
+              "inputSchema" -> tool.inputSchema
+            )
+          }
+        )))
+      }
+  }
+
+  private final case class McpCallToolActionCallImpl(
+    core: ActionCall.Core,
+    override val action: McpService.McpToolCallRequest
+  ) extends McpService.CallToolActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        val name = _required_string(action.record, "name")
+        val response = _parse_arguments(_optional_string(action.record, "arguments")).toOption match {
+          case Some(a) => _call_mcp_tool(name, a)
+          case None => _mcp_error(name, "invalid arguments")
+        }
+        Consequence.success(OperationResponse(response))
+      }
+  }
+
+  private final case class InitializeFusekiActionCallImpl(
+    core: ActionCall.Core,
+    override val action: KnowledgeStoreAdminService.FusekiInitializationRequest
+  ) extends KnowledgeStoreAdminService.InitializeFusekiActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        val endpoint = _optional_string(action.record, "endpoint").getOrElse("http://fuseki:3030")
+        val dataset = _optional_string(action.record, "dataset").getOrElse("ds")
+        val siteurl = _optional_string(action.record, "siteJsonldUrl")
+          .getOrElse("https://www.simplemodeling.org/site.jsonld")
+        val status = s"accepted:fuseki endpoint=$endpoint dataset=$dataset siteJsonldUrl=$siteurl"
+        Consequence.success(OperationResponse(_job_result_record("initialize-fuseki", status, 0)))
+      }
+  }
+
+  private final case class InitializeChromaActionCallImpl(
+    core: ActionCall.Core,
+    override val action: KnowledgeStoreAdminService.ChromaInitializationRequest
+  ) extends KnowledgeStoreAdminService.InitializeChromaActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        val endpoint = _optional_string(action.record, "endpoint").getOrElse("http://sie-embedding:8081")
+        val collection = _optional_string(action.record, "collection").getOrElse("simplemodeling")
+        val mode = _optional_string(action.record, "mode").getOrElse("auto")
+        val status = s"accepted:chroma-init endpoint=$endpoint collection=$collection mode=$mode"
+        Consequence.success(OperationResponse(_job_result_record("initialize-chroma", status, 0)))
+      }
+  }
+
+  private final case class RebuildChromaActionCallImpl(
+    core: ActionCall.Core,
+    override val action: KnowledgeStoreAdminService.ChromaRebuildRequest
+  ) extends KnowledgeStoreAdminService.RebuildChromaActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        val endpoint = _optional_string(action.record, "endpoint").getOrElse("http://sie-embedding:8081")
+        val collection = _optional_string(action.record, "collection").getOrElse("simplemodeling")
+        val sourcekind = _optional_string(action.record, "sourceKind").getOrElse("simplemodeling-site")
+        val status = s"accepted:chroma-rebuild endpoint=$endpoint collection=$collection sourceKind=$sourcekind"
+        Consequence.success(OperationResponse(_job_result_record("rebuild-chroma", status, 0)))
+      }
+  }
+
+  private def _query_response_record(
+    query: String,
+    chunks: Vector[org.simplemodeling.textus.semanticintegration.runtime.SemanticChunk]
+  ): Record =
+    Record.dataAuto(
+      "query" -> query,
+      "results" -> chunks.map { chunk =>
+        Record.dataAuto(
+          "id" -> chunk.id,
+          "documentId" -> chunk.documentId,
+          "sourceId" -> chunk.sourceId,
+          "text" -> chunk.text,
+          "score" -> chunk.score,
+          "metadata" -> chunk.metadata
+        )
+      }
+    )
+
+  private case class McpToolDescriptor(
+    name: String,
+    description: String,
+    inputSchema: String
+  )
+
+  private val _mcp_tools: Vector[McpToolDescriptor] =
+    Vector(
+      McpToolDescriptor(
+        "sie.query",
+        "Search semantic context with natural-language text.",
+        """{"type":"object","required":["text"],"properties":{"text":{"type":"string"},"sourceId":{"type":"string"},"limit":{"type":"integer"}}}"""
+      ),
+      McpToolDescriptor(
+        "sie.explain",
+        "Retrieve context useful for explaining a specific entity identity.",
+        """{"type":"object","required":["entityType","id"],"properties":{"entityType":{"type":"string"},"id":{"type":"string"},"limit":{"type":"integer"}}}"""
+      ),
+      McpToolDescriptor(
+        "sie.status",
+        "Report semantic integration runtime readiness.",
+        """{"type":"object","properties":{"detail":{"type":"string"}}}"""
+      ),
+      McpToolDescriptor(
+        "sie.registerSource",
+        "Register or replace source content.",
+        """{"type":"object","required":["sourceId","content"],"properties":{"sourceId":{"type":"string"},"title":{"type":"string"},"uri":{"type":"string"},"content":{"type":"string"},"mediaType":{"type":"string"},"metadata":{"type":"string"}}}"""
+      ),
+      McpToolDescriptor(
+        "sie.indexDocument",
+        "Index source content as semantic document chunks.",
+        """{"type":"object","required":["sourceId"],"properties":{"sourceId":{"type":"string"},"documentId":{"type":"string"},"title":{"type":"string"},"uri":{"type":"string"},"content":{"type":"string"},"chunkSize":{"type":"integer"},"overlap":{"type":"integer"},"metadata":{"type":"string"}}}"""
+      ),
+      McpToolDescriptor(
+        "sie.rebuild",
+        "Rebuild the semantic index for all sources or a scoped source.",
+        """{"type":"object","properties":{"sourceId":{"type":"string"},"chunkSize":{"type":"integer"},"overlap":{"type":"integer"}}}"""
+      )
+    )
+
+  private def _parse_arguments(arguments: Option[String]): Consequence[JsonObject] =
+    arguments match {
+      case Some(value) =>
+        parse(value) match {
+          case Right(json) =>
+            json.asObject
+              .map(Consequence.success)
+              .getOrElse(Consequence.failure("arguments must be a JSON object"))
+          case Left(error) =>
+            Consequence.failure(error.getMessage)
+        }
+      case None =>
+        Consequence.success(JsonObject.empty)
+    }
+
+  private def _call_mcp_tool(name: String, args: JsonObject): Record =
+    name match {
+      case "sie.query" =>
+        _json_string(args, "text") match {
+          case Some(text) =>
+            val result = runtime.query(text, _json_string(args, "sourceId"), _json_int(args, "limit"))
+            _mcp_success(name, _query_json(text, result).noSpaces)
+          case None =>
+            _mcp_error(name, "missing text")
+        }
+      case "sie.explain" =>
+        (_json_string(args, "entityType"), _json_string(args, "id")) match {
+          case (Some(entitytype), Some(id)) =>
+            val result = runtime.explain(entitytype, id, _json_int(args, "limit"))
+            _mcp_success(name, _query_json(s"$entitytype $id", result).noSpaces)
+          case _ =>
+            _mcp_error(name, "missing entityType or id")
+        }
+      case "sie.status" =>
+        val status = runtime.status(_json_string(args, "detail"))
+        _mcp_success(name, Json.obj(
+          "overall" -> Json.fromString(status.overall),
+          "graph" -> Json.fromString(status.graph),
+          "vector" -> Json.fromString(status.vector),
+          "embedding" -> Json.fromString(status.embedding),
+          "detail" -> status.detail.map(Json.fromString).getOrElse(Json.Null)
+        ).noSpaces)
+      case "sie.registerSource" =>
+        (_json_string(args, "sourceId"), _json_string(args, "content")) match {
+          case (Some(sourceid), Some(content)) =>
+            val source = SemanticSource(
+              sourceId = sourceid,
+              title = _json_string(args, "title"),
+              uri = _json_string(args, "uri"),
+              content = content,
+              mediaType = _json_string(args, "mediaType"),
+              metadata = _json_string(args, "metadata")
+            )
+            runtime.registerSource(source).toOption match {
+              case Some(status) =>
+                _mcp_success(name, Json.obj(
+                  "sourceId" -> Json.fromString(sourceid),
+                  "status" -> Json.fromString(status)
+                ).noSpaces)
+              case None =>
+                _mcp_error(name, "source registration failed")
+            }
+          case _ =>
+            _mcp_error(name, "missing sourceId or content")
+        }
+      case "sie.indexDocument" =>
+        _json_string(args, "sourceId") match {
+          case Some(sourceid) =>
+            runtime.indexDocument(
+              sourceid = sourceid,
+              documentid = _json_string(args, "documentId"),
+              title = _json_string(args, "title"),
+              uri = _json_string(args, "uri"),
+              content = _json_string(args, "content"),
+              chunksize = _json_int(args, "chunkSize"),
+              overlap = _json_int(args, "overlap"),
+              metadata = _json_string(args, "metadata")
+            ).toOption match {
+              case Some(result) =>
+                _mcp_success(name, Json.obj(
+                  "documentId" -> Json.fromString(result.documentId),
+                  "chunkCount" -> Json.fromInt(result.chunkCount),
+                  "status" -> Json.fromString(result.status)
+                ).noSpaces)
+              case None =>
+                _mcp_error(name, "document indexing failed")
+            }
+          case None =>
+            _mcp_error(name, "missing sourceId")
+        }
+      case "sie.rebuild" =>
+        val result = runtime.rebuild(
+          sourceid = _json_string(args, "sourceId"),
+          chunksize = _json_int(args, "chunkSize"),
+          overlap = _json_int(args, "overlap")
+        )
+        _mcp_success(name, Json.obj(
+          "jobId" -> Json.fromString(result.jobId),
+          "status" -> Json.fromString(result.status),
+          "processedCount" -> Json.fromInt(result.processedCount)
+        ).noSpaces)
+      case other =>
+        _mcp_error(other, s"unknown MCP tool: $other")
+    }
+
+  private def _query_json(
+    query: String,
+    chunks: Vector[org.simplemodeling.textus.semanticintegration.runtime.SemanticChunk]
+  ): Json =
+    Json.obj(
+      "query" -> Json.fromString(query),
+      "results" -> Json.fromValues(chunks.map { chunk =>
+        Json.obj(
+          "id" -> Json.fromString(chunk.id),
+          "documentId" -> Json.fromString(chunk.documentId),
+          "sourceId" -> Json.fromString(chunk.sourceId),
+          "text" -> Json.fromString(chunk.text),
+          "score" -> chunk.score.map(Json.fromDoubleOrNull).getOrElse(Json.Null),
+          "metadata" -> chunk.metadata.map(Json.fromString).getOrElse(Json.Null)
+        )
+      })
+    )
+
+  private def _mcp_success(name: String, content: String): Record =
+    Record.dataAuto(
+      "name" -> name,
+      "content" -> content,
+      "isError" -> "false"
+    )
+
+  private def _mcp_error(name: String, message: String): Record =
+    Record.dataAuto(
+      "name" -> name,
+      "content" -> Json.obj("error" -> Json.fromString(message)).noSpaces,
+      "isError" -> "true"
+    )
+
+  private def _job_result_record(
+    prefix: String,
+    status: String,
+    processedcount: Int
+  ): Record =
+    Record.dataAuto(
+      "jobId" -> s"$prefix-${Instant.now().toEpochMilli}",
+      "status" -> status,
+      "processedCount" -> processedcount
+    )
+
+  private def _json_string(args: JsonObject, key: String): Option[String] =
+    args(key).flatMap(_.asString).map(_.trim).filter(_.nonEmpty)
+
+  private def _json_int(args: JsonObject, key: String): Option[Int] =
+    args(key).flatMap(_.asNumber).flatMap(_.toInt)
+
+  private def _required_string(record: Record, key: String): String =
+    _optional_string(record, key).getOrElse("")
+
+  private def _optional_string(record: Record, key: String): Option[String] =
+    record.getString(key).map(_.trim).filter(_.nonEmpty)
+
+  private def _optional_int(record: Record, key: String): Option[Int] =
+    record.getInt(key)
+}

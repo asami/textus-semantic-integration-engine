@@ -1,0 +1,19 @@
+expose:
+  textus-semantic-integration-engine.notice.post-notice: protected
+  textus-semantic-integration-engine.notice.search-notices: public
+form:
+  textus-semantic-integration-engine.notice.post-notice:
+    enabled: true
+    successRedirect: /web/${component}/admin/entities/notice/${result.id}
+    stayOnError: true
+    controls:
+      body:
+        type: textarea
+        required: true
+  textus-semantic-integration-engine.notice.search-notices:
+    enabled: true
+    successRedirect: /web/${component}/admin/entities/notice
+    stayOnError: true
+admin:
+  entity.notice:
+    totalCount: optional

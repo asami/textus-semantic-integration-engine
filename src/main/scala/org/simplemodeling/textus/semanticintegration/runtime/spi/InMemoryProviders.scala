@@ -1,0 +1,249 @@
+package org.simplemodeling.textus.semanticintegration.runtime.spi
+
+import java.time.Instant
+
+import org.goldenport.Consequence
+import org.simplemodeling.textus.semanticintegration.runtime.{
+  IndexDocumentResult,
+  JobResult,
+  SemanticChunk,
+  SemanticSource
+}
+
+/*
+ * @since   May. 15, 2026
+ * @version May. 15, 2026
+ * @author  ASAMI, Tomoharu
+ */
+final class InMemoryRdfDbProvider(
+  initialconcepts: Vector[RdfConcept] = Vector.empty
+) extends RdfDbProvider {
+  override val name: String = "in-memory-rdf"
+
+  private var _concepts: Vector[RdfConcept] = initialconcepts
+
+  override def status(detail: Option[String]): ProviderStatus = synchronized {
+    ProviderStatus(
+      name = name,
+      kind = "rdf",
+      readiness = ProviderStatus.READY,
+      detail = detail.map(_ => s"concepts=${_concepts.size}")
+    )
+  }
+
+  override def searchConcepts(
+    text: String,
+    limit: Int
+  ): Vector[RdfConcept] = synchronized {
+    val terms = _terms(text)
+    _concepts
+      .map(concept => concept -> _score(terms, _concept_text(concept)))
+      .filter(_._2 > 0.0)
+      .sortBy { case (concept, score) => (-score, concept.id) }
+      .map(_._1)
+      .take(limit.max(0))
+  }
+
+  override def explainEntity(
+    entitytype: String,
+    id: String,
+    limit: Int
+  ): Vector[SemanticChunk] = synchronized {
+    val matched = _concepts.filter { concept =>
+      val idmatched = concept.id == id || concept.label == id
+      val typematched = concept.entityType.forall(_.equalsIgnoreCase(entitytype))
+      idmatched && typematched
+    }
+    val explanation =
+      if (matched.nonEmpty)
+        matched.map(_concept_chunk(entitytype, id))
+      else
+        Vector(SemanticChunk(
+          id = s"rdf-$entitytype-$id",
+          documentId = s"rdf-$entitytype",
+          sourceId = name,
+          text = s"$entitytype $id",
+          score = Some(1.0),
+          metadata = Some("provider=in-memory-rdf")
+        ))
+    explanation.take(limit.max(0))
+  }
+
+  private def _concept_chunk(
+    entitytype: String,
+    id: String
+  )(concept: RdfConcept): SemanticChunk =
+    SemanticChunk(
+      id = s"rdf-$entitytype-$id-${concept.id}",
+      documentId = s"rdf-$entitytype",
+      sourceId = name,
+      text = _concept_text(concept),
+      score = Some(1.0),
+      metadata = concept.metadata.orElse(Some("provider=in-memory-rdf"))
+    )
+
+  private def _concept_text(concept: RdfConcept): String =
+    Vector(
+      Some(concept.id),
+      Some(concept.label),
+      concept.description,
+      concept.entityType
+    ).flatten.mkString(" ")
+
+  private def _score(terms: Vector[String], text: String): Double =
+    if (terms.isEmpty)
+      0.0
+    else {
+      val normalized = text.toLowerCase
+      val matched = terms.count(normalized.contains)
+      matched.toDouble / terms.size.toDouble
+    }
+
+  private def _terms(p: String): Vector[String] =
+    p.toLowerCase
+      .split("[^\\p{IsAlphabetic}\\p{IsDigit}]+")
+      .toVector
+      .map(_.trim)
+      .filter(_.nonEmpty)
+      .distinct
+}
+
+final class InMemoryVectorDbProvider extends VectorDbProvider {
+  override val name: String = "in-memory-vector"
+
+  private var _sources: Map[String, SemanticSource] = Map.empty
+  private var _chunks: Vector[SemanticChunk] = Vector.empty
+
+  override def status(detail: Option[String]): ProviderStatus = synchronized {
+    ProviderStatus(
+      name = name,
+      kind = "vector",
+      readiness = ProviderStatus.READY,
+      detail = detail.map(_ => s"sources=${_sources.size}, chunks=${_chunks.size}")
+    )
+  }
+
+  override def registerSource(source: SemanticSource): Consequence[String] = synchronized {
+    _sources = _sources.updated(source.sourceId, source)
+    Consequence.success("registered")
+  }
+
+  override def indexDocument(
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int],
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] = synchronized {
+    val resolved = content
+      .filter(_.trim.nonEmpty)
+      .map { text =>
+        SemanticSource(sourceid, title, uri, text, None, metadata)
+      }
+      .orElse(_sources.get(sourceid))
+
+    resolved match {
+      case Some(source) =>
+        val docid = documentid.filter(_.nonEmpty).getOrElse(source.sourceId)
+        val nextchunks = _chunk(source, docid, chunksize.getOrElse(800), overlap.getOrElse(100))
+        _chunks = _chunks.filterNot(c => c.documentId == docid || c.sourceId == source.sourceId) ++ nextchunks
+        _sources = _sources.updated(source.sourceId, source)
+        Consequence.success(IndexDocumentResult(docid, nextchunks.size, "indexed"))
+      case None =>
+        Consequence.failure(s"Source not found: $sourceid")
+    }
+  }
+
+  override def search(
+    text: String,
+    sourceid: Option[String],
+    limit: Option[Int]
+  ): Vector[SemanticChunk] = synchronized {
+    val terms = _terms(text)
+    val scoped = sourceid match {
+      case Some(id) => _chunks.filter(_.sourceId == id)
+      case None => _chunks
+    }
+    scoped
+      .map(chunk => chunk.copy(score = Some(_score(terms, chunk))))
+      .filter(_.score.exists(_ > 0.0))
+      .sortBy(c => (-c.score.getOrElse(0.0), c.id))
+      .take(limit.getOrElse(10).max(0))
+  }
+
+  override def rebuild(
+    sourceid: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int]
+  ): JobResult = synchronized {
+    val targets = sourceid match {
+      case Some(id) => _sources.get(id).toVector
+      case None => _sources.values.toVector
+    }
+    val rebuilt = targets.flatMap { source =>
+      _chunk(source, source.sourceId, chunksize.getOrElse(800), overlap.getOrElse(100))
+    }
+    val targetids = targets.map(_.sourceId).toSet
+    _chunks =
+      if (sourceid.isDefined)
+        _chunks.filterNot(c => targetids.contains(c.sourceId)) ++ rebuilt
+      else
+        rebuilt
+    JobResult(_job_id(), "rebuilt", rebuilt.size)
+  }
+
+  private def _chunk(
+    source: SemanticSource,
+    documentid: String,
+    chunksize: Int,
+    overlap: Int
+  ): Vector[SemanticChunk] = {
+    val normalized = source.content.replaceAll("\\s+", " ").trim
+    if (normalized.isEmpty)
+      Vector.empty
+    else {
+      val size = chunksize.max(80)
+      val step = (size - overlap.max(0)).max(1)
+      Iterator
+        .iterate(0)(_ + step)
+        .takeWhile(_ < normalized.length)
+        .zipWithIndex
+        .map { case (start, index) =>
+          val end = (start + size).min(normalized.length)
+          val text = normalized.substring(start, end)
+          SemanticChunk(
+            id = s"$documentid-$index",
+            documentId = documentid,
+            sourceId = source.sourceId,
+            text = text,
+            score = None,
+            metadata = source.metadata
+          )
+        }
+        .toVector
+    }
+  }
+
+  private def _score(terms: Vector[String], chunk: SemanticChunk): Double =
+    if (terms.isEmpty)
+      0.0
+    else {
+      val text = chunk.text.toLowerCase
+      val matched = terms.count(text.contains)
+      matched.toDouble / terms.size.toDouble
+    }
+
+  private def _terms(p: String): Vector[String] =
+    p.toLowerCase
+      .split("[^\\p{IsAlphabetic}\\p{IsDigit}]+")
+      .toVector
+      .map(_.trim)
+      .filter(_.nonEmpty)
+      .distinct
+
+  private def _job_id(): String =
+    s"semantic-index-${Instant.now().toEpochMilli}"
+}
