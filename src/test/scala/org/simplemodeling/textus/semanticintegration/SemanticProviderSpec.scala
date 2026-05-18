@@ -133,11 +133,13 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
 
   describe("ChromaVectorDbProvider") {
     it("uses HTTP vector endpoints for source registration indexing search and rebuild") {
+      var sourcebody = ""
       val server = _server { exchange =>
         exchange.getRequestURI.getPath match {
           case "/api/v1/heartbeat" =>
             _send(exchange, 200, """{"status":"ok"}""")
           case "/api/v1/collections/simplemodeling/sources" =>
+            sourcebody = _request_body(exchange)
             _send(exchange, 200, """{"status":"registered"}""")
           case "/api/v1/collections/simplemodeling/documents" =>
             _send(exchange, 200, """{"documentId":"doc-sm","chunkCount":1,"status":"indexed"}""")
@@ -156,6 +158,7 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
 
         provider.status(Some("summary")).readiness shouldBe "ready"
         provider.registerSource(SemanticSource("sm", None, None, "content", None, None)).toOption shouldBe Some("registered")
+        sourcebody should include (""""content":"content"""")
         provider.indexDocument("sm", Some("doc-sm"), None, None, Some("content"), Some(120), Some(0), None).map(_.chunkCount).toOption shouldBe Some(1)
         provider.search("semantic", None, Some(1)).map(_.map(_.id)).toOption shouldBe Some(Vector("chunk-1"))
         provider.rebuild(None, Some(120), Some(0)).processedCount shouldBe 1
@@ -164,6 +167,9 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
       }
     }
   }
+
+  private def _request_body(exchange: HttpExchange): String =
+    new String(exchange.getRequestBody.readAllBytes(), "UTF-8")
 
   private final case class TestServer(
     server: HttpServer

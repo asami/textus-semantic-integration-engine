@@ -8,6 +8,7 @@ import org.goldenport.cncf.knowledge.KnowledgeRecordCodec
 import org.goldenport.cncf.unitofwork.ExecUowM
 import org.goldenport.protocol.operation.OperationResponse
 import org.goldenport.record.Record
+import org.goldenport.record.io.RecordEncoder
 import io.circe.{Json, JsonObject}
 import io.circe.parser.parse
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent
@@ -306,7 +307,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       exec_from {
         val name = _required_string(action.record, "name")
         val response = _parse_arguments(_optional_string(action.record, "arguments")).toOption match {
-          case Some(a) => _call_mcp_tool(name, a)
+          case Some(a) => _call_mcp_tool(core, name, a)
           case None => _mcp_error(name, "invalid arguments")
         }
         Consequence.success(OperationResponse(response))
@@ -381,7 +382,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       "knowledgeFrameId" -> knowledge.map(_.frameId.print),
       "knowledgeSpaceState" -> knowledgestatus,
       "knowledgeCounts" -> knowledge.map(x => _knowledge_counts_record(x.counts)).getOrElse(Record.dataAuto()),
-      "knowledgeFrame" -> knowledge.flatMap(x => Option.when(includeknowledgeframe)(_knowledge_frame_record(x)))
+      "knowledgeFrame" -> knowledge.flatMap(x => Option.when(includeknowledgeframe)(_knowledge_frame_json_string(x)))
     )
 
   private case class McpToolDescriptor(
@@ -395,12 +396,12 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       McpToolDescriptor(
         "sie.query",
         "Search semantic context with natural-language text.",
-        """{"type":"object","required":["text"],"properties":{"text":{"type":"string"},"sourceId":{"type":"string"},"limit":{"type":"integer"}}}"""
+        """{"type":"object","required":["text"],"properties":{"text":{"type":"string"},"sourceId":{"type":"string"},"limit":{"type":"integer"},"includeRdf":{"type":"boolean"},"includeKnowledgeFrame":{"type":"boolean"},"registerKnowledgeSpace":{"type":"boolean"}}}"""
       ),
       McpToolDescriptor(
         "sie.explain",
         "Retrieve context useful for explaining a specific entity identity.",
-        """{"type":"object","required":["entityType","id"],"properties":{"entityType":{"type":"string"},"id":{"type":"string"},"limit":{"type":"integer"}}}"""
+        """{"type":"object","required":["entityType","id"],"properties":{"entityType":{"type":"string"},"id":{"type":"string"},"limit":{"type":"integer"},"includeKnowledgeFrame":{"type":"boolean"},"registerKnowledgeSpace":{"type":"boolean"}}}"""
       ),
       McpToolDescriptor(
         "sie.status",
@@ -439,16 +440,31 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
         Consequence.success(JsonObject.empty)
     }
 
-  private def _call_mcp_tool(name: String, args: JsonObject): Record =
+  private def _call_mcp_tool(
+    core: ActionCall.Core,
+    name: String,
+    args: JsonObject
+  ): Record =
     name match {
       case "sie.query" =>
         _json_string(args, "text") match {
           case Some(text) =>
-            _runtime.query(text, _json_string(args, "sourceId"), _json_int(args, "limit")).toOption match {
-              case Some(result) =>
-                _mcp_success(name, _query_json(text, result.results, result.rdfResults).noSpaces)
-              case None =>
-                _mcp_error(name, "query failed")
+            _mcp_call_result(name) {
+              _runtime.query(text, _json_string(args, "sourceId"), _json_int(args, "limit")).flatMap { result =>
+                val options = _mcp_options_record(args)
+                val knowledge = KnowledgeProjection.query(text, result)
+                _materialize_knowledge(core, options, knowledge).map { status =>
+                  _mcp_success(name, _query_json(
+                    query = text,
+                    chunks = result.results,
+                    rdfconcepts = result.rdfResults,
+                    knowledge = Some(knowledge),
+                    knowledgestatus = status,
+                    includerdf = _include_rdf(options),
+                    includeknowledgeframe = _include_knowledge_frame(options)
+                  ).noSpaces)
+                }
+              }
             }
           case None =>
             _mcp_error(name, "missing text")
@@ -456,11 +472,23 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       case "sie.explain" =>
         (_json_string(args, "entityType"), _json_string(args, "id")) match {
           case (Some(entitytype), Some(id)) =>
-            _runtime.explain(entitytype, id, _json_int(args, "limit")).toOption match {
-              case Some(result) =>
-                _mcp_success(name, _query_json(s"$entitytype $id", result, Vector.empty).noSpaces)
-              case None =>
-                _mcp_error(name, "explain failed")
+            _mcp_call_result(name) {
+              _runtime.explain(entitytype, id, _json_int(args, "limit")).flatMap { result =>
+                val options = _mcp_options_record(args)
+                val query = s"$entitytype $id"
+                val knowledge = KnowledgeProjection.explain(query, result)
+                _materialize_knowledge(core, options, knowledge).map { status =>
+                  _mcp_success(name, _query_json(
+                    query = query,
+                    chunks = result,
+                    rdfconcepts = Vector.empty,
+                    knowledge = Some(knowledge),
+                    knowledgestatus = status,
+                    includerdf = false,
+                    includeknowledgeframe = _include_knowledge_frame(options)
+                  ).noSpaces)
+                }
+              }
             }
           case _ =>
             _mcp_error(name, "missing entityType or id")
@@ -472,7 +500,9 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
           "graph" -> Json.fromString(status.graph),
           "vector" -> Json.fromString(status.vector),
           "embedding" -> Json.fromString(status.embedding),
-          "detail" -> status.detail.map(Json.fromString).getOrElse(Json.Null)
+          "detail" -> status.detail.map(Json.fromString).getOrElse(Json.Null),
+          "knowledgeSpaceState" -> Json.fromString(core.component.map(_.knowledgeSpace.status.state.label).getOrElse("unavailable")),
+          "knowledgeCounts" -> core.component.map(x => _knowledge_counts_json(x.knowledgeSpace.counts)).getOrElse(Json.obj())
         ).noSpaces)
       case "sie.registerSource" =>
         (_json_string(args, "sourceId"), _json_string(args, "content")) match {
@@ -540,9 +570,13 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   private def _query_json(
     query: String,
     chunks: Vector[SemanticChunk],
-    rdfconcepts: Vector[RdfConcept]
-  ): Json =
-    Json.obj(
+    rdfconcepts: Vector[RdfConcept],
+    knowledge: Option[KnowledgeMaterializationResult] = None,
+    knowledgestatus: String = "",
+    includerdf: Boolean = true,
+    includeknowledgeframe: Boolean = false
+  ): Json = {
+    val base = Vector(
       "query" -> Json.fromString(query),
       "results" -> Json.fromValues(chunks.map { chunk =>
         Json.obj(
@@ -554,7 +588,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
           "metadata" -> chunk.metadata.map(Json.fromString).getOrElse(Json.Null)
         )
       }),
-      "rdfResults" -> Json.fromValues(rdfconcepts.map { concept =>
+      "rdfResults" -> (if (includerdf) Json.fromValues(rdfconcepts.map { concept =>
         Json.obj(
           "id" -> Json.fromString(concept.id),
           "label" -> Json.fromString(concept.label),
@@ -562,8 +596,20 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
           "entityType" -> concept.entityType.map(Json.fromString).getOrElse(Json.Null),
           "metadata" -> concept.metadata.map(Json.fromString).getOrElse(Json.Null)
         )
-      })
+      }) else Json.arr())
     )
+    val knowledgefields = knowledge.toVector.flatMap { value =>
+      Vector(
+        "knowledgeFrameId" -> Json.fromString(value.frameId.print),
+        "knowledgeSpaceState" -> Json.fromString(knowledgestatus),
+        "knowledgeCounts" -> _knowledge_counts_json(value.counts)
+      ) ++
+        Option.when(includeknowledgeframe)(
+          "knowledgeFrame" -> Json.fromString(_knowledge_frame_json_string(value))
+        )
+    }
+    Json.obj((base ++ knowledgefields): _*)
+  }
 
   private def _materialize_knowledge(
     core: ActionCall.Core,
@@ -611,6 +657,9 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       "provenance" -> knowledge.snapshot.provenance.map(KnowledgeRecordCodec.toRecord)
     )
 
+  private def _knowledge_frame_json_string(knowledge: KnowledgeMaterializationResult): String =
+    RecordEncoder.json(_knowledge_frame_record(knowledge))
+
   private def _knowledge_counts_record(counts: org.goldenport.cncf.knowledge.KnowledgeWorkingSetCounts): Record =
     Record.dataAuto(
       "nodeCount" -> counts.nodeCount,
@@ -623,6 +672,36 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       "entityBindingCount" -> counts.entityBindingCount,
       "tagBindingCount" -> counts.tagBindingCount
     )
+
+  private def _knowledge_counts_json(counts: org.goldenport.cncf.knowledge.KnowledgeWorkingSetCounts): Json =
+    Json.obj(
+      "nodeCount" -> Json.fromInt(counts.nodeCount),
+      "relationshipCount" -> Json.fromInt(counts.relationshipCount),
+      "evidenceCount" -> Json.fromInt(counts.evidenceCount),
+      "provenanceCount" -> Json.fromInt(counts.provenanceCount),
+      "externalIdentifierCount" -> Json.fromInt(counts.externalIdentifierCount),
+      "frameCount" -> Json.fromInt(counts.frameCount),
+      "factCount" -> Json.fromInt(counts.factCount),
+      "entityBindingCount" -> Json.fromInt(counts.entityBindingCount),
+      "tagBindingCount" -> Json.fromInt(counts.tagBindingCount)
+    )
+
+  private def _mcp_options_record(args: JsonObject): Record =
+    Record.dataAuto(
+      "includeRdf" -> _json_boolean(args, "includeRdf").getOrElse(true),
+      "includeKnowledgeFrame" -> _json_boolean(args, "includeKnowledgeFrame").getOrElse(false),
+      "registerKnowledgeSpace" -> _json_boolean(args, "registerKnowledgeSpace").getOrElse(true)
+    )
+
+  private def _mcp_call_result(
+    name: String
+  )(
+    consequence: Consequence[Record]
+  ): Record =
+    consequence match {
+      case Consequence.Success(record) => record
+      case Consequence.Failure(conclusion) => _mcp_error(name, conclusion.show)
+    }
 
   private def _mcp_success(name: String, content: String): Record =
     Record.dataAuto(
@@ -654,6 +733,9 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
 
   private def _json_int(args: JsonObject, key: String): Option[Int] =
     args(key).flatMap(_.asNumber).flatMap(_.toInt)
+
+  private def _json_boolean(args: JsonObject, key: String): Option[Boolean] =
+    args(key).flatMap(_.asBoolean)
 
   private def _required_string(record: Record, key: String): String =
     _optional_string(record, key).getOrElse("")

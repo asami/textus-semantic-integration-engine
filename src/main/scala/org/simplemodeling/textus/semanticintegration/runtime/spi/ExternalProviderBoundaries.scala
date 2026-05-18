@@ -1,6 +1,7 @@
 package org.simplemodeling.textus.semanticintegration.runtime.spi
 
 import java.time.Instant
+import java.time.Duration
 import java.net.URI
 import java.net.URLEncoder
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
@@ -146,7 +147,7 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
     value.toLowerCase.replaceAll("[^a-z0-9]+", "-").stripPrefix("-").stripSuffix("-")
 
   private def _http_get(url: String): Either[String, String] =
-    ExternalProviderHttp.get(url)
+    ExternalProviderHttp.get(url, config.timeoutSeconds)
 
   private def _http_post(
     url: String,
@@ -154,7 +155,7 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
     contenttype: String,
     accept: String
   ): Consequence[String] =
-    ExternalProviderHttp.post(url, body, contenttype, accept)
+    ExternalProviderHttp.post(url, body, contenttype, accept, config.timeoutSeconds)
 }
 
 final case class ChromaVectorDbConfig(
@@ -192,6 +193,7 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
         "sourceId" -> Json.fromString(source.sourceId),
         "title" -> source.title.map(Json.fromString).getOrElse(Json.Null),
         "uri" -> source.uri.map(Json.fromString).getOrElse(Json.Null),
+        "content" -> Json.fromString(source.content),
         "mediaType" -> source.mediaType.map(Json.fromString).getOrElse(Json.Null),
         "metadata" -> source.metadata.map(Json.fromString).getOrElse(Json.Null)
       )
@@ -301,7 +303,7 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
       }
 
   private def _http_get(url: String): Either[String, String] =
-    ExternalProviderHttp.get(url)
+    ExternalProviderHttp.get(url, config.timeoutSeconds)
 
   private def _http_post(
     url: String,
@@ -309,15 +311,21 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
     contenttype: String,
     accept: String
   ): Consequence[String] =
-    ExternalProviderHttp.post(url, body, contenttype, accept)
+    ExternalProviderHttp.post(url, body, contenttype, accept, config.timeoutSeconds)
 }
 
 private object ExternalProviderHttp {
   private val _client = HttpClient.newHttpClient()
 
-  def get(url: String): Either[String, String] =
+  def get(
+    url: String,
+    timeoutseconds: Int
+  ): Either[String, String] =
     try {
-      val request = HttpRequest.newBuilder(URI.create(url)).GET().build()
+      val request = HttpRequest.newBuilder(URI.create(url))
+        .timeout(_timeout(timeoutseconds))
+        .GET()
+        .build()
       val response = _client.send(request, HttpResponse.BodyHandlers.ofString())
       if (response.statusCode() >= 200 && response.statusCode() < 300)
         Right(response.body())
@@ -331,10 +339,12 @@ private object ExternalProviderHttp {
     url: String,
     body: String,
     contenttype: String,
-    accept: String
+    accept: String,
+    timeoutseconds: Int
   ): Consequence[String] =
     try {
       val request = HttpRequest.newBuilder(URI.create(url))
+        .timeout(_timeout(timeoutseconds))
         .header("Content-Type", contenttype)
         .header("Accept", accept)
         .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -347,6 +357,9 @@ private object ExternalProviderHttp {
     } catch {
       case e: Exception => Consequence.failure(e.getMessage)
     }
+
+  private def _timeout(timeoutseconds: Int): Duration =
+    Duration.ofSeconds(timeoutseconds.max(1).toLong)
 }
 
 final case class SemanticProviderDescriptor(

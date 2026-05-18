@@ -73,3 +73,20 @@ KS-12 adds an explicit projection from SIE provider output to CNCF
 Fuseki and Chroma provider code remains in this repository. CNCF core only
 sees the storage-neutral `KnowledgeFrame` / `KnowledgeWorkingSetSnapshot`
 model.
+
+## KS-13 MCP Validation
+
+KS-13 validates the same behavior through CNCF MCP publication and JSON-RPC
+dispatch:
+
+- `sie.query` and `sie.explain` accept `includeKnowledgeFrame` and
+  `registerKnowledgeSpace`.
+- `registerKnowledgeSpace=true` stores the projected snapshot in the
+  component-owned CNCF `KnowledgeSpace`.
+- `registerKnowledgeSpace=false` returns the KnowledgeFrame projection as a
+  JSON string without mutating `KnowledgeSpace`.
+- `sie.status` reports RDF DB, Vector DB, embedding, `knowledgeSpaceState`, and
+  `knowledgeCounts`.
+- SIE MCP tools are still SIE-owned semantics, but discovery and invocation are
+  validated through CNCF's generic `meta.mcp`, `spec.export.mcp`, and `/mcp`
+  surfaces.
