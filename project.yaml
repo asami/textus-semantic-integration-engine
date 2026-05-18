@@ -1,0 +1,48 @@
+project:
+  name: textus-semantic-integration-engine
+  title: Textus Semantic Integration Engine Component
+  path: components/textus/semantic-integration-engine
+  kind: car
+  summary: Semantic retrieval and knowledge integration component for Textus applications.
+  summary_i18n:
+    ja: Textus アプリケーション向けの意味検索・知識統合コンポーネントです。
+  description: Provides RDF DB, Vector DB, semantic retrieval, KnowledgeFrame projection, KnowledgeSpace registration, and MCP-facing query/explain/status operations as a reusable CNCF component.
+  description_i18n:
+    ja: >
+      RDF DB、Vector DB、意味検索、KnowledgeFrame 投影、KnowledgeSpace 登録、
+      MCP 向け query/explain/status 操作を再利用可能な CNCF コンポーネントとして提供します。
+
+publication:
+  source_manifest:
+    enabled: false
+
+packaging:
+  kind: car
+  car:
+    source_dir: src/main/car
+    include_dependencies: false
+    dependencies:
+      provided:
+        - org.goldenport:goldenport-cncf_3:0.4.8-SNAPSHOT
+        - org.simplemodeling:simplemodeling-model_3:0.1.7-SNAPSHOT
+      shared:
+        - org.typelevel:cats-core_3:2.7.0
+        - org.typelevel:cats-kernel-laws_3:2.7.0
+        - org.typelevel:cats-free_3:2.7.0
+        - org.typelevel:cats-effect_3:3.3.0
+        - org.typelevel:kittens_3:3.5.0
+        - org.typelevel:spire_3:0.18.0
+        - io.circe:circe-core_3:0.14.3
+        - io.circe:circe-generic_3:0.14.3
+        - io.circe:circe-parser_3:0.14.3
+        - org.goldenport:cncf-collaborator-api:0.1.0
+      repositories:
+        - maven-central
+        - https://www.simplemodeling.org/repository/maven
+
+warehouse:
+  repository_artifacts:
+    include:
+      - car
+    modules:
+      - textus-semantic-integration-engine

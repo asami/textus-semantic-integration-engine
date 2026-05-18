@@ -1,0 +1,11 @@
+runtime:
+  version: recommended
+  catalog:
+    url: https://www.simplemodeling.org/repository/textus/runtime-catalog.yaml
+
+repositories:
+  car:
+    - /warehouse/repository/car
+    - https://www.simplemodeling.org/repository/car
+  maven:
+    - https://www.simplemodeling.org/repository/maven
