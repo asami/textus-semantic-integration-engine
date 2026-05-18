@@ -1,0 +1,28 @@
+{
+  "@context": {
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "sm": "https://www.simplemodeling.org/ontology/",
+    "label": "rdfs:label",
+    "comment": "rdfs:comment",
+    "type": "@type",
+    "related": {
+      "@id": "sm:related",
+      "@type": "@id"
+    }
+  },
+  "@graph": [
+    {
+      "@id": "https://www.simplemodeling.org/knowledge/textus-sie",
+      "type": "sm:Component",
+      "label": "Semantic Integration Engine",
+      "comment": "Semantic retrieval provider for RDF and vector knowledge.",
+      "related": "https://www.simplemodeling.org/knowledge/knowledge-space"
+    },
+    {
+      "@id": "https://www.simplemodeling.org/knowledge/knowledge-space",
+      "type": "sm:Concept",
+      "label": "KnowledgeSpace",
+      "comment": "CNCF component-owned working set for operational knowledge nodes and relationships."
+    }
+  ]
+}

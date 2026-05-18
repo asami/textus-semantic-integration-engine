@@ -90,3 +90,21 @@ dispatch:
 - SIE MCP tools are still SIE-owned semantics, but discovery and invocation are
   validated through CNCF's generic `meta.mcp`, `spec.export.mcp`, and `/mcp`
   surfaces.
+
+## KS-14 Docker Store Validation
+
+KS-14 validates SIE against concrete external stores while keeping CNCF and SIE
+on the local JVM.
+
+- Fuseki runs in Docker as the RDF DB at `http://127.0.0.1:9030/ds`.
+- Chroma is accessed through the legacy-style `sie-embedding` adapter at
+  `http://127.0.0.1:8081`; SIE does not call raw Chroma REST endpoints.
+- RDF seed data is loaded into Fuseki through the Graph Store Protocol.
+- Vector seed data is loaded through SIE-compatible source/document adapter
+  endpoints, never by editing Chroma database files.
+- Runtime provider selection is controlled by `textus.sie.*` system properties
+  or matching `TEXTUS_SIE_*` environment variables.
+
+The validation bundle lives under `docker/ks-14/` and is intentionally a dev
+driver. Production store lifecycle, retention, authorization, and deployment
+hardening remain future work.

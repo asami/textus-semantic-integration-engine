@@ -178,7 +178,13 @@ final class SemanticIntegrationRuntime(
 
 object SemanticIntegrationRuntime {
   def create(): SemanticIntegrationRuntime =
-    create(SemanticProviderFactory.inMemory())
+    create(SemanticRuntimeConfig.load())
+
+  def create(config: SemanticRuntimeConfig): SemanticIntegrationRuntime =
+    SemanticProviderFactory.create(config.toDescriptor) match {
+      case Consequence.Success(providers) => create(providers)
+      case Consequence.Failure(conclusion) => throw new IllegalArgumentException(conclusion.show)
+    }
 
   def create(providers: SemanticProviderSet): SemanticIntegrationRuntime =
     new SemanticIntegrationRuntime(providers.rdfDb, providers.vectorDb)

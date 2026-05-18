@@ -1,6 +1,8 @@
 package org.simplemodeling.textus.semanticintegration.impl
 
 import java.time.Instant
+import java.net.URI
+import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 
 import org.goldenport.Consequence
 import org.goldenport.cncf.action.ActionCall
@@ -16,7 +18,16 @@ import org.simplemodeling.textus.semanticintegration.meta.BuildVersion
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.KnowledgeStoreAdminService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.McpService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.SemanticRetrievalService
-import org.simplemodeling.textus.semanticintegration.runtime.{KnowledgeMaterializationResult, KnowledgeProjection, SemanticChunk, SemanticIntegrationRuntime, SemanticSource}
+import org.simplemodeling.textus.semanticintegration.runtime.{
+  FusekiInitializationConfig,
+  FusekiStoreInitializer,
+  KnowledgeMaterializationResult,
+  KnowledgeProjection,
+  SemanticChunk,
+  SemanticIntegrationRuntime,
+  SemanticRuntimeConfig,
+  SemanticSource
+}
 import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
 
 /*
@@ -25,7 +36,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
  * @author  ASAMI, Tomoharu
  */
 final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory {
-  private val _runtime = SemanticIntegrationRuntime.create()
+  private val _config = SemanticRuntimeConfig.load()
+  private val _runtime = SemanticIntegrationRuntime.create(_config)
 
   override val SemanticRetrieval: SemanticIntegrationEngineComponent.SemanticRetrievalServiceFactory =
     SemanticRetrievalServiceFactoryImpl()
@@ -320,12 +332,19 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   ) extends KnowledgeStoreAdminService.InitializeFusekiActionCall {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        val endpoint = _optional_string(action.record, "endpoint").getOrElse("http://fuseki:3030")
-        val dataset = _optional_string(action.record, "dataset").getOrElse("ds")
+        val endpoint = _optional_string(action.record, "endpoint").getOrElse(_config.fusekiEndpoint)
+        val dataset = _optional_string(action.record, "dataset").getOrElse(_config.fusekiDataset)
         val siteurl = _optional_string(action.record, "siteJsonldUrl")
           .getOrElse("https://www.simplemodeling.org/site.jsonld")
-        val status = s"accepted:fuseki endpoint=$endpoint dataset=$dataset siteJsonldUrl=$siteurl"
-        Consequence.success(OperationResponse(_job_result_record("initialize-fuseki", status, 0)))
+        FusekiStoreInitializer.initialize(FusekiInitializationConfig(
+          endpoint = endpoint,
+          dataset = dataset,
+          siteJsonldUrl = siteurl,
+          ontologyBaseUrl = _optional_string(action.record, "ontologyBaseUrl"),
+          ontologyPaths = _string_vector(action.record, "ontologyPaths"),
+          skipIfNotEmpty = _optional_boolean(action.record, "skipIfNotEmpty").getOrElse(true),
+          timeoutSeconds = _config.timeoutSeconds
+        )).map(result => OperationResponse(_job_result_record(result)))
       }
   }
 
@@ -335,11 +354,40 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   ) extends KnowledgeStoreAdminService.InitializeChromaActionCall {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        val endpoint = _optional_string(action.record, "endpoint").getOrElse("http://sie-embedding:8081")
-        val collection = _optional_string(action.record, "collection").getOrElse("simplemodeling")
+        val endpoint = _optional_string(action.record, "endpoint").getOrElse(_config.chromaEndpoint)
+        val collection = _optional_string(action.record, "collection").getOrElse(_config.chromaCollection)
         val mode = _optional_string(action.record, "mode").getOrElse("auto")
-        val status = s"accepted:chroma-init endpoint=$endpoint collection=$collection mode=$mode"
-        Consequence.success(OperationResponse(_job_result_record("initialize-chroma", status, 0)))
+        val sourcekind = _optional_string(action.record, "sourceKind").getOrElse("simplemodeling-site")
+        val explicitsourceurl = _optional_string(action.record, "sourceUrl")
+        val sourceurl = explicitsourceurl.getOrElse("https://www.simplemodeling.org/site.jsonld")
+        val runtime = _runtime_for_chroma(endpoint, collection)
+        _fetch_text(sourceurl, allowfallback = explicitsourceurl.isEmpty).flatMap { content =>
+          val source = SemanticSource(
+            sourceId = sourcekind,
+            title = Some(sourcekind),
+            uri = Some(sourceurl),
+            content = content,
+            mediaType = Some("application/ld+json"),
+            metadata = Some(s"endpoint=$endpoint;collection=$collection;mode=$mode")
+          )
+          for {
+            _ <- runtime.registerSource(source)
+            result <- runtime.indexDocument(
+              sourceid = sourcekind,
+              documentid = Some(sourcekind),
+              title = Some(sourcekind),
+              uri = Some(sourceurl),
+              content = Some(content),
+              chunksize = _optional_int(action.record, "chunkSize"),
+              overlap = _optional_int(action.record, "overlap"),
+              metadata = Some(s"sourceKind=$sourcekind")
+            )
+          } yield OperationResponse(_job_result_record(
+            "initialize-chroma",
+            s"${result.status}:endpoint=$endpoint collection=$collection mode=$mode",
+            result.chunkCount
+          ))
+        }
       }
   }
 
@@ -349,11 +397,19 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   ) extends KnowledgeStoreAdminService.RebuildChromaActionCall {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        val endpoint = _optional_string(action.record, "endpoint").getOrElse("http://sie-embedding:8081")
-        val collection = _optional_string(action.record, "collection").getOrElse("simplemodeling")
+        val endpoint = _optional_string(action.record, "endpoint").getOrElse(_config.chromaEndpoint)
+        val collection = _optional_string(action.record, "collection").getOrElse(_config.chromaCollection)
         val sourcekind = _optional_string(action.record, "sourceKind").getOrElse("simplemodeling-site")
-        val status = s"accepted:chroma-rebuild endpoint=$endpoint collection=$collection sourceKind=$sourcekind"
-        Consequence.success(OperationResponse(_job_result_record("rebuild-chroma", status, 0)))
+        val result = _runtime_for_chroma(endpoint, collection).rebuild(
+          sourceid = Some(sourcekind),
+          chunksize = _optional_int(action.record, "chunkSize"),
+          overlap = _optional_int(action.record, "overlap")
+        )
+        Consequence.success(OperationResponse(_job_result_record(
+          result.jobId,
+          s"${result.status}:endpoint=$endpoint collection=$collection sourceKind=$sourcekind",
+          result.processedCount
+        )))
       }
   }
 
@@ -728,6 +784,13 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       "processedCount" -> processedcount
     )
 
+  private def _job_result_record(result: org.simplemodeling.textus.semanticintegration.runtime.JobResult): Record =
+    Record.dataAuto(
+      "jobId" -> result.jobId,
+      "status" -> result.status,
+      "processedCount" -> result.processedCount
+    )
+
   private def _json_string(args: JsonObject, key: String): Option[String] =
     args(key).flatMap(_.asString).map(_.trim).filter(_.nonEmpty)
 
@@ -745,4 +808,49 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
 
   private def _optional_int(record: Record, key: String): Option[Int] =
     record.getInt(key)
+
+  private def _optional_boolean(record: Record, key: String): Option[Boolean] =
+    record.getBoolean(key).orElse(record.getString(key).map(_.trim.toLowerCase).flatMap {
+      case "true" | "yes" | "on" | "1" => Some(true)
+      case "false" | "no" | "off" | "0" => Some(false)
+      case _ => None
+    })
+
+  private def _string_vector(record: Record, key: String): Vector[String] =
+    _optional_string(record, key).toVector.flatMap { value =>
+      value.split("[,\n]").toVector.map(_.trim).filter(_.nonEmpty)
+    }
+
+  private def _runtime_for_chroma(
+    endpoint: String,
+    collection: String
+  ): SemanticIntegrationRuntime =
+    SemanticIntegrationRuntime.create(_config.copy(
+      vectorDb = "chroma",
+      chromaEndpoint = endpoint,
+      chromaCollection = collection
+    ))
+
+  private def _fetch_text(
+    url: String,
+    allowfallback: Boolean
+  ): Consequence[String] =
+    try {
+      val request = HttpRequest.newBuilder(URI.create(url)).GET().build()
+      val response = _http_client.send(request, HttpResponse.BodyHandlers.ofString())
+      if (response.statusCode() >= 200 && response.statusCode() < 300)
+        Consequence.success(response.body())
+      else if (allowfallback)
+        Consequence.success(_fallback_source_text)
+      else
+        Consequence.failure(s"HTTP ${response.statusCode()} while fetching $url")
+    } catch {
+      case e: Exception if allowfallback => Consequence.success(_fallback_source_text)
+      case e: Exception => Consequence.failure(e.getMessage)
+    }
+
+  private val _fallback_source_text: String =
+    "Semantic Integration Engine provides RDF and vector knowledge retrieval for CNCF KnowledgeSpace."
+
+  private val _http_client = HttpClient.newHttpClient()
 }

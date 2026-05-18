@@ -68,11 +68,11 @@ object KnowledgeProjection {
     val chunknodes = chunks.map(_chunk_node(_, provenance.id))
     val rdfnodes = rdfconcepts.map(_rdf_concept_node(_, provenance.id))
     val nodes = _unique_nodes(documentnodes ++ chunknodes ++ rdfnodes)
-    val evidence = chunks.map(_chunk_evidence(_, provenance.id)) ++
-      rdfconcepts.map(_rdf_concept_evidence(_, provenance.id))
-    val relationships = chunks.map(_document_chunk_relationship(_, provenance.id))
-    val facts = chunks.map(_chunk_fact(_, provenance.id)) ++
-      rdfconcepts.map(_rdf_concept_fact(_, provenance.id))
+    val evidence = _unique_evidence(chunks.map(_chunk_evidence(_, provenance.id)) ++
+      rdfconcepts.map(_rdf_concept_evidence(_, provenance.id)))
+    val relationships = _unique_relationships(chunks.map(_document_chunk_relationship(_, provenance.id)))
+    val facts = _unique_facts(chunks.map(_chunk_fact(_, provenance.id)) ++
+      rdfconcepts.map(_rdf_concept_fact(_, provenance.id)))
     val frame = KnowledgeFrame(
       id = KnowledgeFrameId(_safe_id("frame", operation, query)),
       kind = kind,
@@ -291,6 +291,27 @@ object KnowledgeProjection {
 
   private def _unique_nodes(nodes: Vector[KnowledgeNode]): Vector[KnowledgeNode] =
     nodes.foldLeft(Vector.empty[KnowledgeNode]) { (xs, x) =>
+      if (xs.exists(_.id == x.id)) xs else xs :+ x
+    }
+
+  private def _unique_relationships(
+    relationships: Vector[KnowledgeRelationship]
+  ): Vector[KnowledgeRelationship] =
+    relationships.foldLeft(Vector.empty[KnowledgeRelationship]) { (xs, x) =>
+      if (xs.exists(_.id == x.id)) xs else xs :+ x
+    }
+
+  private def _unique_evidence(
+    evidence: Vector[KnowledgeEvidence]
+  ): Vector[KnowledgeEvidence] =
+    evidence.foldLeft(Vector.empty[KnowledgeEvidence]) { (xs, x) =>
+      if (xs.exists(_.id == x.id)) xs else xs :+ x
+    }
+
+  private def _unique_facts(
+    facts: Vector[KnowledgeFact]
+  ): Vector[KnowledgeFact] =
+    facts.foldLeft(Vector.empty[KnowledgeFact]) { (xs, x) =>
       if (xs.exists(_.id == x.id)) xs else xs :+ x
     }
 

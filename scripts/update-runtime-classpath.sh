@@ -6,9 +6,14 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "$SCRIPT_DIR/cncf-common.sh"
 
 mkdir -p "$(dirname "$CNCF_RUNTIME_CLASSPATH_FILE")"
-classpath="$(
+raw_classpath_output="$(
   cd "$PROJECT_ROOT"
-  sbt --batch 'export Runtime / fullClasspath' | awk '/^\// { print; exit }'
+  sbt --batch 'show Runtime / fullClasspath'
+)"
+classpath="$(
+  printf '%s\n' "$raw_classpath_output" |
+    sed -n 's/.*Attributed(\([^)]*\)).*/\1/p' |
+    paste -sd ':' -
 )"
 
 if [[ -z "$classpath" ]]; then

@@ -1,0 +1,50 @@
+services:
+  fuseki:
+    image: stain/jena-fuseki:4.8.0
+    container_name: textus-sie-ks14-fuseki
+    platform: linux/amd64
+    ports:
+      - "9030:3030"
+    volumes:
+      - ./fuseki/config.ttl:/fuseki/config.ttl
+      - ./fuseki/shiro.ini:/fuseki/shiro.ini
+      - ./data/fuseki:/fuseki/databases
+    networks:
+      - textus-sie-ks14
+
+  init-fuseki:
+    image: curlimages/curl:8.10.1
+    container_name: textus-sie-ks14-init-fuseki
+    restart: "no"
+    depends_on:
+      - fuseki
+    volumes:
+      - ./init/init-fuseki.sh:/init-fuseki.sh
+      - ./seed:/seed
+    entrypoint: ["/bin/sh", "/init-fuseki.sh"]
+    networks:
+      - textus-sie-ks14
+
+  sie-embedding:
+    build: ./sie-embedding
+    container_name: textus-sie-ks14-embedding
+    ports:
+      - "8081:8081"
+    environment:
+      SIE_CHROMA_PERSIST_DIR: /chroma-data
+    volumes:
+      - ./data/chroma:/chroma-data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/api/v1/heartbeat"]
+      interval: 5s
+      timeout: 2s
+      retries: 20
+      start_period: 5s
+    depends_on:
+      init-fuseki:
+        condition: service_completed_successfully
+    networks:
+      - textus-sie-ks14
+
+networks:
+  textus-sie-ks14:

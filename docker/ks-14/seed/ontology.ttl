@@ -1,0 +1,15 @@
+@prefix sm: <https://www.simplemodeling.org/ontology/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+sm:Component a rdfs:Class ;
+  rdfs:label "Component" ;
+  rdfs:comment "Executable component surfaced through CNCF." .
+
+sm:Concept a rdfs:Class ;
+  rdfs:label "Concept" ;
+  rdfs:comment "Knowledge concept used by the KS-14 validation fixture." .
+
+sm:related a rdf:Property ;
+  rdfs:label "related" ;
+  rdfs:comment "Loose relationship between validation fixture resources." .

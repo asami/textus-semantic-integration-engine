@@ -23,7 +23,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
  * @author  ASAMI, Tomoharu
  */
 final case class FusekiRdfDbConfig(
-  endpoint: String = "http://fuseki:3030",
+  endpoint: String = "http://127.0.0.1:9030",
   dataset: String = "ds",
   timeoutSeconds: Int = 5
 )
@@ -159,7 +159,7 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
 }
 
 final case class ChromaVectorDbConfig(
-  endpoint: String = "http://sie-embedding:8081",
+  endpoint: String = "http://127.0.0.1:8081",
   collection: String = "simplemodeling",
   timeoutSeconds: Int = 5
 )
@@ -323,6 +323,7 @@ private object ExternalProviderHttp {
   ): Either[String, String] =
     try {
       val request = HttpRequest.newBuilder(URI.create(url))
+        .version(HttpClient.Version.HTTP_1_1)
         .timeout(_timeout(timeoutseconds))
         .GET()
         .build()
@@ -344,6 +345,7 @@ private object ExternalProviderHttp {
   ): Consequence[String] =
     try {
       val request = HttpRequest.newBuilder(URI.create(url))
+        .version(HttpClient.Version.HTTP_1_1)
         .timeout(_timeout(timeoutseconds))
         .header("Content-Type", contenttype)
         .header("Accept", accept)
@@ -364,7 +366,12 @@ private object ExternalProviderHttp {
 
 final case class SemanticProviderDescriptor(
   rdfDb: String = "in-memory",
-  vectorDb: String = "in-memory"
+  vectorDb: String = "in-memory",
+  fusekiEndpoint: String = "http://127.0.0.1:9030",
+  fusekiDataset: String = "ds",
+  chromaEndpoint: String = "http://127.0.0.1:8081",
+  chromaCollection: String = "simplemodeling",
+  timeoutSeconds: Int = 5
 )
 
 final case class SemanticProviderSet(
@@ -375,29 +382,37 @@ final case class SemanticProviderSet(
 object SemanticProviderFactory {
   def create(descriptor: SemanticProviderDescriptor): Consequence[SemanticProviderSet] =
     for {
-      rdf <- _rdf_provider(descriptor.rdfDb)
-      vector <- _vector_provider(descriptor.vectorDb)
+      rdf <- _rdf_provider(descriptor)
+      vector <- _vector_provider(descriptor)
     } yield SemanticProviderSet(rdf, vector)
 
   def inMemory(): SemanticProviderSet =
     SemanticProviderSet(new InMemoryRdfDbProvider(), new InMemoryVectorDbProvider())
 
-  private def _rdf_provider(name: String): Consequence[RdfDbProvider] =
-    _normalize(name) match {
+  private def _rdf_provider(descriptor: SemanticProviderDescriptor): Consequence[RdfDbProvider] =
+    _normalize(descriptor.rdfDb) match {
       case "in-memory" | "memory" | "in-memory-rdf" =>
         Consequence.success(new InMemoryRdfDbProvider())
       case "fuseki" =>
-        Consequence.success(new FusekiRdfDbProvider(FusekiRdfDbConfig()))
+        Consequence.success(new FusekiRdfDbProvider(FusekiRdfDbConfig(
+          endpoint = descriptor.fusekiEndpoint,
+          dataset = descriptor.fusekiDataset,
+          timeoutSeconds = descriptor.timeoutSeconds
+        )))
       case other =>
         Consequence.failure(s"Unknown RDF DB provider: $other")
     }
 
-  private def _vector_provider(name: String): Consequence[VectorDbProvider] =
-    _normalize(name) match {
+  private def _vector_provider(descriptor: SemanticProviderDescriptor): Consequence[VectorDbProvider] =
+    _normalize(descriptor.vectorDb) match {
       case "in-memory" | "memory" | "in-memory-vector" =>
         Consequence.success(new InMemoryVectorDbProvider())
       case "chroma" =>
-        Consequence.success(new ChromaVectorDbProvider(ChromaVectorDbConfig()))
+        Consequence.success(new ChromaVectorDbProvider(ChromaVectorDbConfig(
+          endpoint = descriptor.chromaEndpoint,
+          collection = descriptor.chromaCollection,
+          timeoutSeconds = descriptor.timeoutSeconds
+        )))
       case other =>
         Consequence.failure(s"Unknown Vector DB provider: $other")
     }

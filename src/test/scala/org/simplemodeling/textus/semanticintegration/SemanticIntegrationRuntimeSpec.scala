@@ -3,7 +3,7 @@ package org.simplemodeling.textus.semanticintegration
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
 import org.goldenport.cncf.knowledge.{KnowledgeFrameKind, KnowledgeWorkingSet}
-import org.simplemodeling.textus.semanticintegration.runtime.{KnowledgeProjection, SemanticIntegrationRuntime, SemanticSource}
+import org.simplemodeling.textus.semanticintegration.runtime.{KnowledgeProjection, SemanticIntegrationRuntime, SemanticRuntimeConfig, SemanticSource}
 
 /*
  * @since   May. 15, 2026
@@ -12,6 +12,43 @@ import org.simplemodeling.textus.semanticintegration.runtime.{KnowledgeProjectio
  */
 class SemanticIntegrationRuntimeSpec extends AnyFunSpec with Matchers {
   describe("SemanticIntegrationRuntime") {
+    it("loads provider selection from system properties") {
+      val keys = Vector(
+        "textus.sie.rdf-db",
+        "textus.sie.vector-db",
+        "textus.sie.fuseki.endpoint",
+        "textus.sie.fuseki.dataset",
+        "textus.sie.chroma.endpoint",
+        "textus.sie.chroma.collection",
+        "textus.sie.provider.timeout-seconds"
+      )
+      val previous = keys.map(k => k -> sys.props.get(k)).toMap
+      try {
+        sys.props.update("textus.sie.rdf-db", "fuseki")
+        sys.props.update("textus.sie.vector-db", "chroma")
+        sys.props.update("textus.sie.fuseki.endpoint", "http://127.0.0.1:19030")
+        sys.props.update("textus.sie.fuseki.dataset", "testds")
+        sys.props.update("textus.sie.chroma.endpoint", "http://127.0.0.1:18081")
+        sys.props.update("textus.sie.chroma.collection", "testcollection")
+        sys.props.update("textus.sie.provider.timeout-seconds", "1")
+
+        val config = SemanticRuntimeConfig.load()
+
+        config.rdfDb shouldBe "fuseki"
+        config.vectorDb shouldBe "chroma"
+        config.fusekiEndpoint shouldBe "http://127.0.0.1:19030"
+        config.fusekiDataset shouldBe "testds"
+        config.chromaEndpoint shouldBe "http://127.0.0.1:18081"
+        config.chromaCollection shouldBe "testcollection"
+        config.timeoutSeconds shouldBe 1
+      } finally {
+        previous.foreach {
+          case (key, Some(value)) => sys.props.update(key, value)
+          case (key, None) => sys.props.remove(key)
+        }
+      }
+    }
+
     it("registers source content, indexes chunks, and searches semantic text") {
       val runtime = SemanticIntegrationRuntime.create()
       runtime.registerSource(SemanticSource(
