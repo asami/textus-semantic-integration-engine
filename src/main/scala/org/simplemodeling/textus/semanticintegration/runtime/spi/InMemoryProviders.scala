@@ -12,7 +12,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 
 /*
  * @since   May. 15, 2026
- * @version May. 15, 2026
+ * @version May. 18, 2026
  * @author  ASAMI, Tomoharu
  */
 final class InMemoryRdfDbProvider(
@@ -34,21 +34,22 @@ final class InMemoryRdfDbProvider(
   override def searchConcepts(
     text: String,
     limit: Int
-  ): Vector[RdfConcept] = synchronized {
+  ): Consequence[Vector[RdfConcept]] = synchronized {
     val terms = _terms(text)
-    _concepts
+    val result = _concepts
       .map(concept => concept -> _score(terms, _concept_text(concept)))
       .filter(_._2 > 0.0)
       .sortBy { case (concept, score) => (-score, concept.id) }
       .map(_._1)
       .take(limit.max(0))
+    Consequence.success(result)
   }
 
   override def explainEntity(
     entitytype: String,
     id: String,
     limit: Int
-  ): Vector[SemanticChunk] = synchronized {
+  ): Consequence[Vector[SemanticChunk]] = synchronized {
     val matched = _concepts.filter { concept =>
       val idmatched = concept.id == id || concept.label == id
       val typematched = concept.entityType.forall(_.equalsIgnoreCase(entitytype))
@@ -66,7 +67,7 @@ final class InMemoryRdfDbProvider(
           score = Some(1.0),
           metadata = Some("provider=in-memory-rdf")
         ))
-    explanation.take(limit.max(0))
+    Consequence.success(explanation.take(limit.max(0)))
   }
 
   private def _concept_chunk(
@@ -161,17 +162,18 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
     text: String,
     sourceid: Option[String],
     limit: Option[Int]
-  ): Vector[SemanticChunk] = synchronized {
+  ): Consequence[Vector[SemanticChunk]] = synchronized {
     val terms = _terms(text)
     val scoped = sourceid match {
       case Some(id) => _chunks.filter(_.sourceId == id)
       case None => _chunks
     }
-    scoped
+    val result = scoped
       .map(chunk => chunk.copy(score = Some(_score(terms, chunk))))
       .filter(_.score.exists(_ > 0.0))
       .sortBy(c => (-c.score.getOrElse(0.0), c.id))
       .take(limit.getOrElse(10).max(0))
+    Consequence.success(result)
   }
 
   override def rebuild(

@@ -10,7 +10,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 
 /*
  * @since   May. 15, 2026
- * @version May. 15, 2026
+ * @version May. 18, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class ProviderStatus(
@@ -52,13 +52,13 @@ trait RdfDbProvider {
   def searchConcepts(
     text: String,
     limit: Int
-  ): Vector[RdfConcept]
+  ): Consequence[Vector[RdfConcept]]
 
   def explainEntity(
     entitytype: String,
     id: String,
     limit: Int
-  ): Vector[SemanticChunk]
+  ): Consequence[Vector[SemanticChunk]]
 }
 
 trait VectorDbProvider {
@@ -83,7 +83,7 @@ trait VectorDbProvider {
     text: String,
     sourceid: Option[String],
     limit: Option[Int]
-  ): Vector[SemanticChunk]
+  ): Consequence[Vector[SemanticChunk]]
 
   def rebuild(
     sourceid: Option[String],

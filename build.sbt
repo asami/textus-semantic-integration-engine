@@ -15,7 +15,7 @@ def sampleVersion(envName: String, filename: String, fallback: String): String =
     }
     .getOrElse(fallback)
 
-val cncfVersion = sampleVersion("CNCF_VERSION", "cncf-version.conf", "0.4.7-SNAPSHOT")
+val cncfVersion = sampleVersion("CNCF_VERSION", "cncf-version.conf", "0.4.8-SNAPSHOT")
 val simpleModelingModelVersion = sampleVersion("SIMPLEMODELING_MODEL_VERSION", "simplemodeling-model-version.conf", "0.1.7-SNAPSHOT")
 val cncfCollaboratorApiVersion = "0.1.0"
 

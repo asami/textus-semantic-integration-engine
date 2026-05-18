@@ -1,9 +1,16 @@
 package org.simplemodeling.textus.semanticintegration
 
+import java.net.InetSocketAddress
+import com.sun.net.httpserver.{HttpExchange, HttpHandler, HttpServer}
+
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
 import org.simplemodeling.textus.semanticintegration.runtime.SemanticSource
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
+  ChromaVectorDbConfig,
+  ChromaVectorDbProvider,
+  FusekiRdfDbConfig,
+  FusekiRdfDbProvider,
   InMemoryRdfDbProvider,
   InMemoryVectorDbProvider,
   RdfConcept,
@@ -13,7 +20,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   May. 15, 2026
- * @version May. 15, 2026
+ * @version May. 18, 2026
  * @author  ASAMI, Tomoharu
  */
 class SemanticProviderSpec extends AnyFunSpec with Matchers {
@@ -41,7 +48,7 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
         metadata = None
       ).map(_.chunkCount).toOption shouldBe Some(1)
 
-      provider.search("semantic retrieval", None, Some(5)).map(_.sourceId) shouldBe Vector("sm")
+      provider.search("semantic retrieval", None, Some(5)).map(_.map(_.sourceId)).toOption shouldBe Some(Vector("sm"))
       provider.rebuild(None, Some(120), Some(0)).processedCount shouldBe 1
       provider.status(Some("summary")).detail.get should include("sources=1, chunks=1")
     }
@@ -58,10 +65,10 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
       )))
 
       provider.status(Some("summary")).readiness shouldBe "ready"
-      provider.searchConcepts("semantic retrieval", 5).map(_.id) shouldBe Vector("concept:sie")
+      provider.searchConcepts("semantic retrieval", 5).map(_.map(_.id)).toOption shouldBe Some(Vector("concept:sie"))
       val explanation = provider.explainEntity("Component", "concept:sie", 5)
-      explanation.map(_.sourceId) shouldBe Vector("in-memory-rdf")
-      explanation.head.text should include("Semantic Integration Engine")
+      explanation.map(_.map(_.sourceId)).toOption shouldBe Some(Vector("in-memory-rdf"))
+      explanation.toOption.flatMap(_.headOption).map(_.text).getOrElse("") should include("Semantic Integration Engine")
     }
 
     it("does not explain an unrelated concept only because the type matches") {
@@ -75,8 +82,8 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
 
       val explanation = provider.explainEntity("Component", "missing", 5)
 
-      explanation.map(_.id) shouldBe Vector("rdf-Component-missing")
-      explanation.head.text shouldBe "Component missing"
+      explanation.map(_.map(_.id)).toOption shouldBe Some(Vector("rdf-Component-missing"))
+      explanation.toOption.flatMap(_.headOption).map(_.text) shouldBe Some("Component missing")
     }
   }
 
@@ -95,6 +102,102 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
       ))
       external.map(_.rdfDb.name).toOption shouldBe Some("fuseki")
       external.map(_.vectorDb.name).toOption shouldBe Some("chroma")
+    }
+  }
+
+  describe("FusekiRdfDbProvider") {
+    it("uses HTTP SPARQL endpoints for concept search and entity explanation") {
+      val server = _server { exchange =>
+        exchange.getRequestURI.getPath match {
+          case "/ds" =>
+            _send(exchange, 200, """{"dataset":"ds"}""")
+          case "/ds/query" =>
+            _send(exchange, 200,
+              """{"results":{"bindings":[{"s":{"value":"https://example.com/concept/sie"},"label":{"value":"Semantic Integration Engine"},"description":{"value":"semantic retrieval provider"},"type":{"value":"Component"},"p":{"value":"http://example.com/predicate"},"o":{"value":"object value"}}]}}"""
+            )
+          case _ =>
+            _send(exchange, 404, "not found")
+        }
+      }
+      try {
+        val provider = new FusekiRdfDbProvider(FusekiRdfDbConfig(endpoint = server.endpoint, dataset = "ds"))
+
+        provider.status(Some("summary")).readiness shouldBe "ready"
+        provider.searchConcepts("semantic", 3).map(_.map(_.label)).toOption shouldBe Some(Vector("Semantic Integration Engine"))
+        provider.explainEntity("Component", "https://example.com/concept/sie", 3).map(_.headOption.map(_.sourceId)).toOption shouldBe Some(Some("fuseki"))
+      } finally {
+        server.close()
+      }
+    }
+  }
+
+  describe("ChromaVectorDbProvider") {
+    it("uses HTTP vector endpoints for source registration indexing search and rebuild") {
+      val server = _server { exchange =>
+        exchange.getRequestURI.getPath match {
+          case "/api/v1/heartbeat" =>
+            _send(exchange, 200, """{"status":"ok"}""")
+          case "/api/v1/collections/simplemodeling/sources" =>
+            _send(exchange, 200, """{"status":"registered"}""")
+          case "/api/v1/collections/simplemodeling/documents" =>
+            _send(exchange, 200, """{"documentId":"doc-sm","chunkCount":1,"status":"indexed"}""")
+          case "/api/v1/collections/simplemodeling/query" =>
+            _send(exchange, 200,
+              """{"results":[{"id":"chunk-1","documentId":"doc-sm","sourceId":"sm","text":"semantic retrieval chunk","score":0.9,"metadata":"provider=chroma"}]}"""
+            )
+          case "/api/v1/collections/simplemodeling/rebuild" =>
+            _send(exchange, 200, """{"jobId":"job-1","status":"accepted","processedCount":1}""")
+          case _ =>
+            _send(exchange, 404, "not found")
+        }
+      }
+      try {
+        val provider = new ChromaVectorDbProvider(ChromaVectorDbConfig(endpoint = server.endpoint, collection = "simplemodeling"))
+
+        provider.status(Some("summary")).readiness shouldBe "ready"
+        provider.registerSource(SemanticSource("sm", None, None, "content", None, None)).toOption shouldBe Some("registered")
+        provider.indexDocument("sm", Some("doc-sm"), None, None, Some("content"), Some(120), Some(0), None).map(_.chunkCount).toOption shouldBe Some(1)
+        provider.search("semantic", None, Some(1)).map(_.map(_.id)).toOption shouldBe Some(Vector("chunk-1"))
+        provider.rebuild(None, Some(120), Some(0)).processedCount shouldBe 1
+      } finally {
+        server.close()
+      }
+    }
+  }
+
+  private final case class TestServer(
+    server: HttpServer
+  ) {
+    def endpoint: String =
+      s"http://127.0.0.1:${server.getAddress.getPort}"
+
+    def close(): Unit =
+      server.stop(0)
+  }
+
+  private def _server(handler: HttpExchange => Unit): TestServer = {
+    val server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0)
+    server.createContext("/", new HttpHandler {
+      override def handle(exchange: HttpExchange): Unit =
+        handler(exchange)
+    })
+    server.start()
+    TestServer(server)
+  }
+
+  private def _send(
+    exchange: HttpExchange,
+    status: Int,
+    body: String
+  ): Unit = {
+    val bytes = body.getBytes("UTF-8")
+    exchange.getResponseHeaders.add("Content-Type", "application/json")
+    exchange.sendResponseHeaders(status, bytes.length)
+    val out = exchange.getResponseBody
+    try {
+      out.write(bytes)
+    } finally {
+      out.close()
     }
   }
 }

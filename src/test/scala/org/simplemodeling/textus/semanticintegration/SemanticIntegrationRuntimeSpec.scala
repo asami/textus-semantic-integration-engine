@@ -2,11 +2,12 @@ package org.simplemodeling.textus.semanticintegration
 
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
-import org.simplemodeling.textus.semanticintegration.runtime.{SemanticIntegrationRuntime, SemanticSource}
+import org.goldenport.cncf.knowledge.{KnowledgeFrameKind, KnowledgeWorkingSet}
+import org.simplemodeling.textus.semanticintegration.runtime.{KnowledgeProjection, SemanticIntegrationRuntime, SemanticSource}
 
 /*
  * @since   May. 15, 2026
- * @version May. 15, 2026
+ * @version May. 18, 2026
  * @author  ASAMI, Tomoharu
  */
 class SemanticIntegrationRuntimeSpec extends AnyFunSpec with Matchers {
@@ -34,7 +35,7 @@ class SemanticIntegrationRuntimeSpec extends AnyFunSpec with Matchers {
       )
 
       indexed.map(_.chunkCount).toOption shouldBe Some(1)
-      runtime.query("semantic retrieval", None, Some(5)).map(_.sourceId) shouldBe Vector("sm")
+      runtime.query("semantic retrieval", None, Some(5)).map(_.results.map(_.sourceId)).toOption shouldBe Some(Vector("sm"))
       val status = runtime.status(Some("summary"))
       status.overall shouldBe "healthy"
       status.graph shouldBe "in-memory-rdf"
@@ -48,8 +49,8 @@ class SemanticIntegrationRuntimeSpec extends AnyFunSpec with Matchers {
 
       val explanation = runtime.explain("Component", "SemanticIntegrationEngine", Some(5))
 
-      explanation.map(_.sourceId) shouldBe Vector("in-memory-rdf")
-      explanation.head.text should include("SemanticIntegrationEngine")
+      explanation.map(_.map(_.sourceId)).toOption shouldBe Some(Vector("in-memory-rdf"))
+      explanation.toOption.flatMap(_.headOption).map(_.text).getOrElse("") should include("SemanticIntegrationEngine")
     }
 
     it("uses RDF DB SPI to enrich query results when vector results leave room") {
@@ -73,8 +74,38 @@ class SemanticIntegrationRuntimeSpec extends AnyFunSpec with Matchers {
 
       val result = runtime.query("semantic retrieval", None, Some(5))
 
-      result.map(_.sourceId) shouldBe Vector("in-memory-rdf")
-      result.head.text should include("Semantic Integration Engine")
+      result.map(_.results.map(_.sourceId)).toOption shouldBe Some(Vector("in-memory-rdf"))
+      result.toOption.flatMap(_.results.headOption).map(_.text).getOrElse("") should include("Semantic Integration Engine")
+      result.map(_.rdfResults.map(_.id)).toOption shouldBe Some(Vector("concept:sie"))
+    }
+
+    it("materializes query results as a CNCF KnowledgeFrame without requiring provider-specific payloads") {
+      import org.simplemodeling.textus.semanticintegration.runtime.spi.{
+        InMemoryRdfDbProvider,
+        InMemoryVectorDbProvider,
+        RdfConcept,
+        SemanticProviderSet
+      }
+
+      val runtime = SemanticIntegrationRuntime.create(SemanticProviderSet(
+        new InMemoryRdfDbProvider(Vector(RdfConcept(
+          id = "concept:sie",
+          label = "Semantic Integration Engine",
+          description = Some("semantic retrieval provider component"),
+          entityType = Some("Component"),
+          metadata = None
+        ))),
+        new InMemoryVectorDbProvider()
+      ))
+
+      val query = runtime.query("semantic retrieval", None, Some(5)).TAKE
+      val materialized = KnowledgeProjection.query("semantic retrieval", query)
+      val workingset = KnowledgeWorkingSet.load(materialized.snapshot).TAKE
+
+      materialized.snapshot.frames.head.kind shouldBe KnowledgeFrameKind.RetrievalResult
+      workingset.counts.nodeCount should be >= 1
+      workingset.counts.factCount should be >= 1
+      workingset.counts.relationshipCount should be >= 0
     }
 
     it("reports degraded status when configured providers are unavailable") {

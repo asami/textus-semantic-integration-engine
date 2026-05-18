@@ -4,6 +4,7 @@ import org.goldenport.Consequence
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderStatus,
   RdfDbProvider,
+  RdfConcept,
   SemanticProviderFactory,
   SemanticProviderSet,
   VectorDbProvider
@@ -11,7 +12,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   May. 15, 2026
- * @version May. 15, 2026
+ * @version May. 18, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class SemanticSource(
@@ -52,6 +53,12 @@ final case class RuntimeStatus(
   detail: Option[String]
 )
 
+final case class SemanticQueryResult(
+  query: String,
+  results: Vector[SemanticChunk],
+  rdfResults: Vector[RdfConcept]
+)
+
 final class SemanticIntegrationRuntime(
   rdfdb: RdfDbProvider,
   vectordb: VectorDbProvider,
@@ -85,30 +92,41 @@ final class SemanticIntegrationRuntime(
     text: String,
     sourceid: Option[String],
     limit: Option[Int]
-  ): Vector[SemanticChunk] = {
+  ): Consequence[SemanticQueryResult] = {
     val max = limit.getOrElse(10).max(0)
-    val vector = vectordb.search(text, sourceid, Some(max))
-    val remaining = (max - vector.size).max(0)
-    val graph =
-      if (sourceid.isEmpty && remaining > 0)
-        rdfdb.searchConcepts(text, remaining).map(_concept_chunk)
+    for {
+      vector <- vectordb.search(text, sourceid, Some(max))
+      remaining = (max - vector.size).max(0)
+      graph <- if (sourceid.isEmpty && remaining > 0)
+        rdfdb.searchConcepts(text, remaining)
       else
-        Vector.empty
-    vector ++ graph
+        Consequence.success(Vector.empty[RdfConcept])
+    } yield {
+      val graphchunks = graph.map(_concept_chunk)
+      SemanticQueryResult(text, vector ++ graphchunks, graph)
+    }
   }
+
+  def queryRdf(
+    text: String,
+    limit: Option[Int]
+  ): Consequence[Vector[RdfConcept]] =
+    rdfdb.searchConcepts(text, limit.getOrElse(10).max(0))
 
   def explain(
     entitytype: String,
     id: String,
     limit: Option[Int]
-  ): Vector[SemanticChunk] = {
+  ): Consequence[Vector[SemanticChunk]] = {
     val max = limit.getOrElse(10).max(0)
-    val graph = rdfdb.explainEntity(entitytype, id, max)
-    val remaining = (max - graph.size).max(0)
-    if (remaining == 0)
-      graph
-    else
-      graph ++ vectordb.search(s"$entitytype $id", None, Some(remaining))
+    for {
+      graph <- rdfdb.explainEntity(entitytype, id, max)
+      remaining = (max - graph.size).max(0)
+      vector <- if (remaining == 0)
+        Consequence.success(Vector.empty[SemanticChunk])
+      else
+        vectordb.search(s"$entitytype $id", None, Some(remaining))
+    } yield graph ++ vector
   }
 
   def rebuild(

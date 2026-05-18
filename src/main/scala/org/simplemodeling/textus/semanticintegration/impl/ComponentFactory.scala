@@ -4,6 +4,7 @@ import java.time.Instant
 
 import org.goldenport.Consequence
 import org.goldenport.cncf.action.ActionCall
+import org.goldenport.cncf.knowledge.KnowledgeRecordCodec
 import org.goldenport.cncf.unitofwork.ExecUowM
 import org.goldenport.protocol.operation.OperationResponse
 import org.goldenport.record.Record
@@ -14,15 +15,16 @@ import org.simplemodeling.textus.semanticintegration.meta.BuildVersion
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.KnowledgeStoreAdminService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.McpService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.SemanticRetrievalService
-import org.simplemodeling.textus.semanticintegration.runtime.{SemanticIntegrationRuntime, SemanticSource}
+import org.simplemodeling.textus.semanticintegration.runtime.{KnowledgeMaterializationResult, KnowledgeProjection, SemanticChunk, SemanticIntegrationRuntime, SemanticSource}
+import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
 
 /*
  * @since   May. 15, 2026
- * @version May. 15, 2026
+ * @version May. 18, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory {
-  private val runtime = SemanticIntegrationRuntime.create()
+  private val _runtime = SemanticIntegrationRuntime.create()
 
   override val SemanticRetrieval: SemanticIntegrationEngineComponent.SemanticRetrievalServiceFactory =
     SemanticRetrievalServiceFactoryImpl()
@@ -135,7 +137,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
           mediaType = _optional_string(action.record, "mediaType"),
           metadata = _optional_string(action.record, "metadata")
         )
-        runtime.registerSource(source).map { status =>
+        _runtime.registerSource(source).map { status =>
           OperationResponse(Record.dataAuto(
             "sourceId" -> sourceid,
             "status" -> status
@@ -150,7 +152,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   ) extends SemanticRetrievalService.IndexDocumentActionCall {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        runtime.indexDocument(
+        _runtime.indexDocument(
           sourceid = _required_string(action.record, "sourceId"),
           documentid = _optional_string(action.record, "documentId"),
           title = _optional_string(action.record, "title"),
@@ -176,12 +178,24 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
         val query = _required_string(action.record, "text")
-        val result = runtime.query(
+        _runtime.query(
           text = query,
           sourceid = _optional_string(action.record, "sourceId"),
           limit = _optional_int(action.record, "limit")
-        )
-        Consequence.success(OperationResponse(_query_response_record(query, result)))
+        ).flatMap { result =>
+          val knowledge = KnowledgeProjection.query(query, result)
+          _materialize_knowledge(core, action.record, knowledge).map { status =>
+            OperationResponse(_query_response_record(
+              query,
+              result.results,
+              result.rdfResults,
+              Some(knowledge),
+              status,
+              includerdf = _include_rdf(action.record),
+              includeknowledgeframe = _include_knowledge_frame(action.record)
+            ))
+          }
+        }
       }
   }
 
@@ -194,8 +208,20 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
         val entitytype = _required_string(action.record, "entityType")
         val id = _required_string(action.record, "id")
         val query = s"$entitytype $id"
-        val result = runtime.explain(entitytype, id, _optional_int(action.record, "limit"))
-        Consequence.success(OperationResponse(_query_response_record(query, result)))
+        _runtime.explain(entitytype, id, _optional_int(action.record, "limit")).flatMap { result =>
+          val knowledge = KnowledgeProjection.explain(query, result)
+          _materialize_knowledge(core, action.record, knowledge).map { status =>
+            OperationResponse(_query_response_record(
+              query,
+              result,
+              Vector.empty,
+              Some(knowledge),
+              status,
+              includerdf = false,
+              includeknowledgeframe = _include_knowledge_frame(action.record)
+            ))
+          }
+        }
       }
   }
 
@@ -205,7 +231,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   ) extends SemanticRetrievalService.RebuildActionCall {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        val result = runtime.rebuild(
+        val result = _runtime.rebuild(
           sourceid = _optional_string(action.record, "sourceId"),
           chunksize = _optional_int(action.record, "chunkSize"),
           overlap = _optional_int(action.record, "overlap")
@@ -224,13 +250,15 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   ) extends SemanticRetrievalService.StatusActionCall {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        val status = runtime.status(_optional_string(action.record, "detail"))
+        val status = _runtime.status(_optional_string(action.record, "detail"))
         Consequence.success(OperationResponse(Record.dataAuto(
           "overall" -> status.overall,
           "graph" -> status.graph,
           "vector" -> status.vector,
           "embedding" -> status.embedding,
-          "detail" -> status.detail
+          "detail" -> status.detail,
+          "knowledgeSpaceState" -> core.component.map(_.knowledgeSpace.status.state.label).getOrElse("unavailable"),
+          "knowledgeCounts" -> core.component.map(x => _knowledge_counts_record(x.knowledgeSpace.counts)).getOrElse(Record.dataAuto())
         )))
       }
   }
@@ -330,7 +358,12 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
 
   private def _query_response_record(
     query: String,
-    chunks: Vector[org.simplemodeling.textus.semanticintegration.runtime.SemanticChunk]
+    chunks: Vector[SemanticChunk],
+    rdfconcepts: Vector[RdfConcept],
+    knowledge: Option[KnowledgeMaterializationResult],
+    knowledgestatus: String,
+    includerdf: Boolean,
+    includeknowledgeframe: Boolean
   ): Record =
     Record.dataAuto(
       "query" -> query,
@@ -343,7 +376,12 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
           "score" -> chunk.score,
           "metadata" -> chunk.metadata
         )
-      }
+      },
+      "rdfResults" -> (if (includerdf) rdfconcepts.map(_rdf_concept_record) else Vector.empty),
+      "knowledgeFrameId" -> knowledge.map(_.frameId.print),
+      "knowledgeSpaceState" -> knowledgestatus,
+      "knowledgeCounts" -> knowledge.map(x => _knowledge_counts_record(x.counts)).getOrElse(Record.dataAuto()),
+      "knowledgeFrame" -> knowledge.flatMap(x => Option.when(includeknowledgeframe)(_knowledge_frame_record(x)))
     )
 
   private case class McpToolDescriptor(
@@ -406,21 +444,29 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       case "sie.query" =>
         _json_string(args, "text") match {
           case Some(text) =>
-            val result = runtime.query(text, _json_string(args, "sourceId"), _json_int(args, "limit"))
-            _mcp_success(name, _query_json(text, result).noSpaces)
+            _runtime.query(text, _json_string(args, "sourceId"), _json_int(args, "limit")).toOption match {
+              case Some(result) =>
+                _mcp_success(name, _query_json(text, result.results, result.rdfResults).noSpaces)
+              case None =>
+                _mcp_error(name, "query failed")
+            }
           case None =>
             _mcp_error(name, "missing text")
         }
       case "sie.explain" =>
         (_json_string(args, "entityType"), _json_string(args, "id")) match {
           case (Some(entitytype), Some(id)) =>
-            val result = runtime.explain(entitytype, id, _json_int(args, "limit"))
-            _mcp_success(name, _query_json(s"$entitytype $id", result).noSpaces)
+            _runtime.explain(entitytype, id, _json_int(args, "limit")).toOption match {
+              case Some(result) =>
+                _mcp_success(name, _query_json(s"$entitytype $id", result, Vector.empty).noSpaces)
+              case None =>
+                _mcp_error(name, "explain failed")
+            }
           case _ =>
             _mcp_error(name, "missing entityType or id")
         }
       case "sie.status" =>
-        val status = runtime.status(_json_string(args, "detail"))
+        val status = _runtime.status(_json_string(args, "detail"))
         _mcp_success(name, Json.obj(
           "overall" -> Json.fromString(status.overall),
           "graph" -> Json.fromString(status.graph),
@@ -439,7 +485,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
               mediaType = _json_string(args, "mediaType"),
               metadata = _json_string(args, "metadata")
             )
-            runtime.registerSource(source).toOption match {
+            _runtime.registerSource(source).toOption match {
               case Some(status) =>
                 _mcp_success(name, Json.obj(
                   "sourceId" -> Json.fromString(sourceid),
@@ -454,7 +500,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       case "sie.indexDocument" =>
         _json_string(args, "sourceId") match {
           case Some(sourceid) =>
-            runtime.indexDocument(
+            _runtime.indexDocument(
               sourceid = sourceid,
               documentid = _json_string(args, "documentId"),
               title = _json_string(args, "title"),
@@ -477,7 +523,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
             _mcp_error(name, "missing sourceId")
         }
       case "sie.rebuild" =>
-        val result = runtime.rebuild(
+        val result = _runtime.rebuild(
           sourceid = _json_string(args, "sourceId"),
           chunksize = _json_int(args, "chunkSize"),
           overlap = _json_int(args, "overlap")
@@ -493,7 +539,8 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
 
   private def _query_json(
     query: String,
-    chunks: Vector[org.simplemodeling.textus.semanticintegration.runtime.SemanticChunk]
+    chunks: Vector[SemanticChunk],
+    rdfconcepts: Vector[RdfConcept]
   ): Json =
     Json.obj(
       "query" -> Json.fromString(query),
@@ -506,7 +553,75 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
           "score" -> chunk.score.map(Json.fromDoubleOrNull).getOrElse(Json.Null),
           "metadata" -> chunk.metadata.map(Json.fromString).getOrElse(Json.Null)
         )
+      }),
+      "rdfResults" -> Json.fromValues(rdfconcepts.map { concept =>
+        Json.obj(
+          "id" -> Json.fromString(concept.id),
+          "label" -> Json.fromString(concept.label),
+          "description" -> concept.description.map(Json.fromString).getOrElse(Json.Null),
+          "entityType" -> concept.entityType.map(Json.fromString).getOrElse(Json.Null),
+          "metadata" -> concept.metadata.map(Json.fromString).getOrElse(Json.Null)
+        )
       })
+    )
+
+  private def _materialize_knowledge(
+    core: ActionCall.Core,
+    record: Record,
+    knowledge: KnowledgeMaterializationResult
+  ): Consequence[String] =
+    if (!_register_knowledge_space(record))
+      Consequence.success("frame_only")
+    else
+      core.component match {
+        case Some(component) =>
+          component.knowledgeSpace.replace(knowledge.snapshot).map(_.state.label)
+        case None =>
+          Consequence.success("unavailable")
+      }
+
+  private def _register_knowledge_space(record: Record): Boolean =
+    record.getBoolean("registerKnowledgeSpace")
+      .orElse(record.getBoolean("registerKnowledge"))
+      .getOrElse(true)
+
+  private def _include_rdf(record: Record): Boolean =
+    record.getBoolean("includeRdf").getOrElse(true)
+
+  private def _include_knowledge_frame(record: Record): Boolean =
+    record.getBoolean("includeKnowledgeFrame").getOrElse(false)
+
+  private def _rdf_concept_record(concept: RdfConcept): Record =
+    Record.dataAuto(
+      "id" -> concept.id,
+      "label" -> concept.label,
+      "description" -> concept.description,
+      "entityType" -> concept.entityType,
+      "metadata" -> concept.metadata
+    )
+
+  private def _knowledge_frame_record(knowledge: KnowledgeMaterializationResult): Record =
+    Record.dataAuto(
+      "frameId" -> knowledge.frameId.print,
+      "frame" -> knowledge.snapshot.frames.headOption.map(KnowledgeRecordCodec.toRecord),
+      "nodes" -> knowledge.snapshot.nodes.map(KnowledgeRecordCodec.toRecord),
+      "relationships" -> knowledge.snapshot.relationships.map(KnowledgeRecordCodec.toRecord),
+      "facts" -> knowledge.snapshot.facts.map(KnowledgeRecordCodec.toRecord),
+      "evidence" -> knowledge.snapshot.evidence.map(KnowledgeRecordCodec.toRecord),
+      "provenance" -> knowledge.snapshot.provenance.map(KnowledgeRecordCodec.toRecord)
+    )
+
+  private def _knowledge_counts_record(counts: org.goldenport.cncf.knowledge.KnowledgeWorkingSetCounts): Record =
+    Record.dataAuto(
+      "nodeCount" -> counts.nodeCount,
+      "relationshipCount" -> counts.relationshipCount,
+      "evidenceCount" -> counts.evidenceCount,
+      "provenanceCount" -> counts.provenanceCount,
+      "externalIdentifierCount" -> counts.externalIdentifierCount,
+      "frameCount" -> counts.frameCount,
+      "factCount" -> counts.factCount,
+      "entityBindingCount" -> counts.entityBindingCount,
+      "tagBindingCount" -> counts.tagBindingCount
     )
 
   private def _mcp_success(name: String, content: String): Record =
