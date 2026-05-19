@@ -15,8 +15,8 @@ def sampleVersion(envName: String, filename: String, fallback: String): String =
     }
     .getOrElse(fallback)
 
-val cncfVersion = sampleVersion("CNCF_VERSION", "cncf-version.conf", "0.4.8-SNAPSHOT")
-val simpleModelingModelVersion = sampleVersion("SIMPLEMODELING_MODEL_VERSION", "simplemodeling-model-version.conf", "0.1.7-SNAPSHOT")
+val cncfVersion = sampleVersion("CNCF_VERSION", "cncf-version.conf", "0.4.8")
+val simpleModelingModelVersion = sampleVersion("SIMPLEMODELING_MODEL_VERSION", "simplemodeling-model-version.conf", "0.1.7")
 val cncfCollaboratorApiVersion = "0.1.0"
 
 lazy val cozyBundleFactoryClassName = settingKey[Option[String]]("Optional Component.BundleFactory implementation class for ServiceLoader discovery.")
@@ -27,15 +27,12 @@ lazy val root = project
   .settings(
     organization := "org.textus",
     name := "textus-semantic-integration-engine",
-    version := "0.1.0-SNAPSHOT",
+    version := "0.1.0",
 
     scalaVersion := scala3Version,
     useCoursier := false,
 
-    resolvers += Resolver.defaultLocal,
-    resolvers += Resolver.file("Local Ivy", file(Path.userHome.absolutePath + "/.ivy2/local"))(Resolver.ivyStylePatterns),
-    resolvers += "Local Maven Repository" at ("file://" + Path.userHome.absolutePath + "/.m2/repository"),
-    resolvers += "SimpleModeling.org" at "https://www.simplemodeling.org/maven",
+    resolvers += "SimpleModeling Maven Repository" at "https://www.simplemodeling.org/repository/maven",
 
     libraryDependencies += "com.novocode" % "junit-interface" % "0.11" % "test",
     libraryDependencies += "org.typelevel" %% "cats-core" % "2.7.0",

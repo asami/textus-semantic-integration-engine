@@ -76,8 +76,9 @@ after the target CNCF runtime release is published and the `provided`
 dependency versions in `project.yaml` are changed from development snapshots to
 the released runtime versions.
 
-This repository uses the current `sbt-cozy 0.1.7-SNAPSHOT` packaging path
-because lightweight CAR generation depends on `include_dependencies=false`.
+This repository resolves `sbt-cozy 0.1.7` from the SimpleModeling Maven
+repository because lightweight CAR generation depends on
+`include_dependencies=false`.
 
 Local operator settings such as warehouse and publication output paths belong in
 `.cozy/config.yaml`. That directory is intentionally ignored by Git.
