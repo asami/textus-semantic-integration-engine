@@ -19,26 +19,12 @@ publication:
 packaging:
   kind: car
   car:
-    source_dir: src/main/car
-    include_dependencies: false
-    dependencies:
-      provided:
-        - org.goldenport:goldenport-cncf_3:0.4.8-SNAPSHOT
-        - org.simplemodeling:simplemodeling-model_3:0.1.7-SNAPSHOT
-      shared:
-        - org.typelevel:cats-core_3:2.7.0
-        - org.typelevel:cats-kernel-laws_3:2.7.0
-        - org.typelevel:cats-free_3:2.7.0
-        - org.typelevel:cats-effect_3:3.3.0
-        - org.typelevel:kittens_3:3.5.0
-        - org.typelevel:spire_3:0.18.0
-        - io.circe:circe-core_3:0.14.3
-        - io.circe:circe-generic_3:0.14.3
-        - io.circe:circe-parser_3:0.14.3
-        - org.goldenport:cncf-collaborator-api:0.1.0
-      repositories:
-        - maven-central
-        - https://www.simplemodeling.org/repository/maven
+    runtime:
+      cncf:
+        minimum: 0.4.8
+        excluded: []
+        tested:
+          - 0.4.8
 
 warehouse:
   repository_artifacts:
