@@ -8,7 +8,7 @@ current executable behavior supplied by handwritten Scala runtime code.
 Component:
 - artifact: `textus-semantic-integration-engine`
 - package: `org.simplemodeling.textus.semanticintegration`
-- version: `0.1.0-SNAPSHOT`
+- version: `0.1.1-SNAPSHOT`
 
 ## Current CAR Baseline
 
@@ -71,10 +71,8 @@ version.
 ## CAR Registration Preparation
 
 `project.yaml` defines the CAR publication metadata and dependency manifest for
-standard repository registration. Actual public registration should be done
-after the target CNCF runtime release is published and the `provided`
-dependency versions in `project.yaml` are changed from development snapshots to
-the released runtime versions.
+standard repository registration. The `provided` dependency versions in
+`project.yaml` must use released runtime versions before distribution.
 
 This repository resolves `sbt-cozy 0.1.7` from the SimpleModeling Maven
 repository because lightweight CAR generation depends on
@@ -94,9 +92,21 @@ The normal CAR should not include bundled dependency jars. Runtime libraries are
 declared in the CAR dependency manifest and resolved by CNCF through the shared
 dependency pool.
 
-After the matching CNCF runtime is published, register the CAR with the standard
-Cozy/CAR publication workflow, then validate it with the Docker full-stack flow
-below.
+Publish the CAR in this order:
+
+```sh
+sbt cozyPublishProject
+sbt cozyDistributeCAR
+sbt cozyIndexWarehouse
+```
+
+`cozyPublishProject` writes the publication bundle metadata,
+`cozyDistributeCAR` copies the CAR into the configured warehouse, and
+`cozyIndexWarehouse` indexes the warehouse after both inputs exist. Running
+`cozyIndexWarehouse` first fails because the publication bundle has not been
+registered yet.
+
+After the CAR is published, validate it with the Docker full-stack flow below.
 
 ## KS-14 Docker Validation
 
