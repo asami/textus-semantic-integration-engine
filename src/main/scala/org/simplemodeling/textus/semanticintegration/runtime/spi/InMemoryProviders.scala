@@ -12,7 +12,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 
 /*
  * @since   May. 15, 2026
- * @version May. 18, 2026
+ * @version May. 20, 2026
  * @author  ASAMI, Tomoharu
  */
 final class InMemoryRdfDbProvider(
@@ -43,6 +43,11 @@ final class InMemoryRdfDbProvider(
       .map(_._1)
       .take(limit.max(0))
     Consequence.success(result)
+  }
+
+  override def publishConcept(concept: RdfConcept): Consequence[String] = synchronized {
+    _concepts = _concepts.filterNot(_.id == concept.id) :+ concept
+    Consequence.success("published")
   }
 
   override def explainEntity(

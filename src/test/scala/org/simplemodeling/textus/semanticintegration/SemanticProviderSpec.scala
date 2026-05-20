@@ -20,7 +20,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   May. 15, 2026
- * @version May. 18, 2026
+ * @version May. 20, 2026
  * @author  ASAMI, Tomoharu
  */
 class SemanticProviderSpec extends AnyFunSpec with Matchers {
@@ -66,6 +66,14 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
 
       provider.status(Some("summary")).readiness shouldBe "ready"
       provider.searchConcepts("semantic retrieval", 5).map(_.map(_.id)).toOption shouldBe Some(Vector("concept:sie"))
+      provider.publishConcept(RdfConcept(
+        id = "concept:paper",
+        label = "Knowledge Import Paper",
+        description = Some("paper publication"),
+        entityType = Some("Paper"),
+        metadata = Some("source=test")
+      )).toOption shouldBe Some("published")
+      provider.searchConcepts("knowledge import", 5).map(_.map(_.id)).toOption.getOrElse(Vector.empty) should contain ("concept:paper")
       val explanation = provider.explainEntity("Component", "concept:sie", 5)
       explanation.map(_.map(_.sourceId)).toOption shouldBe Some(Vector("in-memory-rdf"))
       explanation.toOption.flatMap(_.headOption).map(_.text).getOrElse("") should include("Semantic Integration Engine")
@@ -107,6 +115,7 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
 
   describe("FusekiRdfDbProvider") {
     it("uses HTTP SPARQL endpoints for concept search and entity explanation") {
+      var updatebody = ""
       val server = _server { exchange =>
         exchange.getRequestURI.getPath match {
           case "/ds" =>
@@ -115,6 +124,9 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
             _send(exchange, 200,
               """{"results":{"bindings":[{"s":{"value":"https://example.com/concept/sie"},"label":{"value":"Semantic Integration Engine"},"description":{"value":"semantic retrieval provider"},"type":{"value":"Component"},"p":{"value":"http://example.com/predicate"},"o":{"value":"object value"}}]}}"""
             )
+          case "/ds/update" =>
+            updatebody = _request_body(exchange)
+            _send(exchange, 200, """{"status":"published"}""")
           case _ =>
             _send(exchange, 404, "not found")
         }
@@ -124,6 +136,9 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
 
         provider.status(Some("summary")).readiness shouldBe "ready"
         provider.searchConcepts("semantic", 3).map(_.map(_.label)).toOption shouldBe Some(Vector("Semantic Integration Engine"))
+        provider.publishConcept(RdfConcept("https://example.com/paper/1", "Knowledge Import", Some("paper"), Some("Paper"), None)).toOption shouldBe Some("published")
+        updatebody should include ("INSERT+DATA")
+        updatebody should include ("Knowledge+Import")
         provider.explainEntity("Component", "https://example.com/concept/sie", 3).map(_.headOption.map(_.sourceId)).toOption shouldBe Some(Some("fuseki"))
       } finally {
         server.close()

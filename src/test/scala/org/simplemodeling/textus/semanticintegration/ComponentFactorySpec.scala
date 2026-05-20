@@ -13,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
 
 /*
  * @since   May. 18, 2026
- * @version May. 18, 2026
+ * @version May. 20, 2026
  * @author  ASAMI, Tomoharu
  */
 class ComponentFactorySpec extends AnyFunSuite with Matchers {
@@ -116,6 +116,8 @@ class ComponentFactorySpec extends AnyFunSuite with Matchers {
           _send(exchange, 200, """{"documentId":"ks14","chunkCount":1,"status":"indexed"}""")
         case path if path.endsWith("/heartbeat") =>
           _send(exchange, 200, """{"status":"ok"}""")
+        case path if path.endsWith("/site.jsonld") =>
+          _send(exchange, 200, """{"@id":"https://example.test/ks14","name":"KS14"}""")
         case _ =>
           _send(exchange, 404, """{"error":"not found"}""")
       }
@@ -126,6 +128,7 @@ class ComponentFactorySpec extends AnyFunSuite with Matchers {
         "endpoint" -> server.endpoint,
         "collection" -> "testcollection",
         "sourceKind" -> "ks14",
+        "sourceUrl" -> s"${server.endpoint}/site.jsonld",
         "chunkSize" -> 120,
         "overlap" -> 0
       ))

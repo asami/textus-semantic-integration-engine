@@ -19,7 +19,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 
 /*
  * @since   May. 15, 2026
- * @version May. 18, 2026
+ * @version May. 20, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class FusekiRdfDbConfig(
@@ -75,6 +75,16 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
     }
   }
 
+  override def publishConcept(concept: RdfConcept): Consequence[String] = {
+    val triples = _concept_triples(concept)
+    _http_post(
+      _update_url,
+      "update=" + URLEncoder.encode(s"INSERT DATA { $triples }", StandardCharsets.UTF_8),
+      "application/x-www-form-urlencoded",
+      "application/json"
+    ).map(_ => "published")
+  }
+
   override def explainEntity(
     entitytype: String,
     id: String,
@@ -105,6 +115,9 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
 
   private def _query_url: String =
     s"${_dataset_url}/query"
+
+  private def _update_url: String =
+    s"${_dataset_url}/update"
 
   private def _sparql(query: String): Consequence[Json] = {
     val body = "query=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
@@ -139,6 +152,18 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
 
   private def _sparql_string(value: String): String =
     value.replace("\\", "\\\\").replace("\"", "\\\"")
+
+  private def _concept_triples(concept: RdfConcept): String = {
+    val subject = s"<${_iri(concept.id)}>"
+    val label = s"""$subject <http://www.w3.org/2000/01/rdf-schema#label> "${_sparql_string(concept.label)}" ."""
+    val description = concept.description.toVector.map(x =>
+      s"""$subject <http://www.w3.org/2000/01/rdf-schema#comment> "${_sparql_string(x)}" ."""
+    )
+    val entitytype = concept.entityType.toVector.map(x =>
+      s"""$subject a <${_iri(x)}> ."""
+    )
+    (Vector(label) ++ description ++ entitytype).mkString(" ")
+  }
 
   private def _iri(value: String): String =
     value.replace("<", "").replace(">", "")

@@ -12,7 +12,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   May. 15, 2026
- * @version May. 18, 2026
+ * @version May. 20, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class SemanticSource(
@@ -112,6 +112,9 @@ final class SemanticIntegrationRuntime(
     limit: Option[Int]
   ): Consequence[Vector[RdfConcept]] =
     rdfdb.searchConcepts(text, limit.getOrElse(10).max(0))
+
+  def publishRdfConcept(concept: RdfConcept): Consequence[String] =
+    rdfdb.publishConcept(concept)
 
   def explain(
     entitytype: String,

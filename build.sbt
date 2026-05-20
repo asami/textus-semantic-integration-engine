@@ -15,7 +15,7 @@ def sampleVersion(envname: String, filename: String, fallback: String): String =
     }
     .getOrElse(fallback)
 
-val cncfVersion = sampleVersion("CNCF_VERSION", "cncf-version.conf", "0.4.8")
+val cncfversion = sampleVersion("CNCF_VERSION", "cncf-version.conf", "0.4.9-SNAPSHOT")
 
 lazy val cozyBundleFactoryClassName = settingKey[Option[String]]("Optional Component.BundleFactory implementation class for ServiceLoader discovery.")
 
@@ -33,14 +33,14 @@ lazy val root = project
     resolvers += "SimpleModeling Maven Repository" at "https://www.simplemodeling.org/repository/maven",
 
     libraryDependencies ++= Seq(
-      "org.goldenport" %% "goldenport-cncf" % cncfVersion,
+      "org.goldenport" %% "goldenport-cncf" % cncfversion,
       "org.scalatest" %% "scalatest" % "3.2.10" % "test"
     ),
 
     cozyGeneratorBackend := "cozy",
     cozyDelegateProjectDir := None,
     cozyDelegateCommand := Seq("cozy"),
-    cozyCncfVersion := cncfVersion,
+    cozyCncfVersion := cncfversion,
     cozyManifestMetadata ++= Map(
       "component" -> "textus-semantic-integration-engine",
       "boundedContext" -> "knowledge",

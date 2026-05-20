@@ -21,10 +21,10 @@ packaging:
   car:
     runtime:
       cncf:
-        minimum: 0.4.8
+        minimum: 0.4.9-SNAPSHOT
         excluded: []
         tested:
-          - 0.4.8
+          - 0.4.9-SNAPSHOT
 
 warehouse:
   repository_artifacts:
