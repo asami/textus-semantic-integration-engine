@@ -54,12 +54,12 @@ Use the normal Cozy/SBT workflow:
 - `sbt cozyGenerate`
 - `sbt compile`
 - `sbt test`
-- `sbt cozyBuildCAR`
+- `sbt cozyBuildCar`
 
 The standard Phase 1 verification command is:
 
 ```sh
-sbt test cozyBuildCAR
+sbt test cozyBuildCar
 ```
 
 Generated Scala sources are written under
@@ -70,13 +70,19 @@ version.
 
 ## CAR Registration Preparation
 
-`project.yaml` defines the CAR publication metadata and dependency manifest for
-standard repository registration. The `provided` dependency versions in
-`project.yaml` must use released runtime versions before distribution.
+`project.yaml` defines the CAR runtime compatibility contract for standard
+repository registration. This repository currently declares only the required
+CNCF runtime range; component-owned runtime dependencies are not declared
+because the normal runtime libraries are supplied by CNCF.
 
-This repository resolves `sbt-cozy 0.1.7` from the SimpleModeling Maven
-repository because lightweight CAR generation depends on
-`include_dependencies=false`.
+`src/main/catalog/car/textus-semantic-integration-engine.yaml` records the
+already published `0.1.0` CAR. The current `0.1.1-SNAPSHOT` build remains a
+development line and is not added to the published catalog until the `0.1.1`
+release.
+
+This repository uses `sbt-cozy 0.1.8-SNAPSHOT` during CS-16 development so the
+canonical `cozyBuildCar` / `cozyPublishCar` task names are available. Release
+preparation should switch this to a published non-SNAPSHOT plugin version.
 
 Local operator settings such as warehouse and publication output paths belong in
 `.cozy/config.yaml`. That directory is intentionally ignored by Git.
@@ -84,29 +90,32 @@ Local operator settings such as warehouse and publication output paths belong in
 Preparation checks:
 
 ```sh
-sbt test cozyBuildCAR
+sbt test cozyBuildCar
 jar tf target/textus-semantic-integration-engine-*.car | sort
 ```
 
-The normal CAR should not include bundled dependency jars. Runtime libraries are
-declared in the CAR dependency manifest and resolved by CNCF through the shared
-dependency pool.
+The normal CAR should not include `component-dependencies.yaml` or bundled
+dependency jars. Runtime compatibility is recorded in `project.yaml` and the CAR
+catalog; runtime libraries are provided by the selected CNCF runtime.
 
-Publish the CAR in this order:
+CS-16 does not publish the `0.1.1-SNAPSHOT` CAR. During the later `0.1.1`
+release, publish with:
 
 ```sh
-sbt cozyPublishProject
-sbt cozyDistributeCAR
-sbt cozyIndexWarehouse
+sbt cozyPublishCar
 ```
 
-`cozyPublishProject` writes the publication bundle metadata,
-`cozyDistributeCAR` copies the CAR into the configured warehouse, and
-`cozyIndexWarehouse` indexes the warehouse after both inputs exist. Running
-`cozyIndexWarehouse` first fails because the publication bundle has not been
-registered yet.
+`cozyPublishCar` builds or publishes the CAR, updates the source catalog, writes
+the warehouse catalog, and generates derived `maven-metadata.xml`. The release
+verification should confirm that versionless startup works after the warehouse
+output has been uploaded or synced:
 
-After the CAR is published, validate it with the Docker full-stack flow below.
+```sh
+textus server textus-semantic-integration-engine
+```
+
+After the release CAR is published, validate it with the Docker full-stack flow
+below.
 
 ## KS-14 Docker Validation
 
