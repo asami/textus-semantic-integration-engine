@@ -1,8 +1,8 @@
 schemaVersion: 1
 kind: car
 artifactId: textus-semantic-integration-engine
-recommended: 0.1.0
-latestStable: 0.1.0
+recommended: 0.1.1
+latestStable: 0.1.1
 status: active
 aliases: []
 versions:
@@ -20,3 +20,17 @@ versions:
           - 0.4.8
     checksum:
       sha256: aa13470e5da1b5225b40e4096f1c951f317a649b26917e9cf3b4a39678736ca5
+  - version: 0.1.1
+    channel: stable
+    status: active
+    component: textus-semantic-integration-engine
+    publishedAt: 2026-05-20T19:31:30.408702+09:00
+    file: repository/car/textus-semantic-integration-engine/0.1.1/textus-semantic-integration-engine-0.1.1.car
+    runtime:
+      cncf:
+        minimum: 0.4.9
+        excluded: []
+        tested:
+          - 0.4.9
+    checksum:
+      sha256: b716e82f3be04ef4d39b6691d79ce43defb841bcccb48febce16e3d93e17984c
