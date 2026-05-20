@@ -155,8 +155,8 @@ class SemanticIntegrationRuntimeSpec extends AnyFunSpec with Matchers {
       }
 
       val runtime = SemanticIntegrationRuntime.create(SemanticProviderSet(
-        new FusekiRdfDbProvider(FusekiRdfDbConfig()),
-        new ChromaVectorDbProvider(ChromaVectorDbConfig())
+        new FusekiRdfDbProvider(FusekiRdfDbConfig(endpoint = "http://127.0.0.1:1", timeoutSeconds = 1)),
+        new ChromaVectorDbProvider(ChromaVectorDbConfig(endpoint = "http://127.0.0.1:1", timeoutSeconds = 1))
       ))
 
       val status = runtime.status(Some("summary"))
@@ -176,7 +176,7 @@ class SemanticIntegrationRuntimeSpec extends AnyFunSpec with Matchers {
 
       val runtime = SemanticIntegrationRuntime.create(SemanticProviderSet(
         new InMemoryRdfDbProvider(),
-        new ChromaVectorDbProvider(ChromaVectorDbConfig())
+        new ChromaVectorDbProvider(ChromaVectorDbConfig(endpoint = "http://127.0.0.1:1", timeoutSeconds = 1))
       ))
 
       runtime.registerSource(SemanticSource(

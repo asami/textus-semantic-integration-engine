@@ -6,7 +6,19 @@ import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 
 import org.goldenport.Consequence
 import org.goldenport.cncf.action.ActionCall
+import org.goldenport.cncf.component.Component
+import org.goldenport.cncf.information.{
+  InformationAuthorityResolutionRequest,
+  InformationItem,
+  InformationItemId,
+  InformationPublicationResult,
+  InformationPublicationStatus,
+  InformationPublicationRequest,
+  InformationRecordId,
+  InformationSpace
+}
 import org.goldenport.cncf.knowledge.KnowledgeRecordCodec
+import org.goldenport.cncf.knowledge.KnowledgeWorkingSetSnapshot
 import org.goldenport.cncf.unitofwork.ExecUowM
 import org.goldenport.protocol.operation.OperationResponse
 import org.goldenport.record.Record
@@ -15,12 +27,14 @@ import io.circe.{Json, JsonObject}
 import io.circe.parser.parse
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent
 import org.simplemodeling.textus.semanticintegration.meta.BuildVersion
+import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.InformationImportService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.KnowledgeStoreAdminService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.McpService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.SemanticRetrievalService
 import org.simplemodeling.textus.semanticintegration.runtime.{
   FusekiInitializationConfig,
   FusekiStoreInitializer,
+  InformationKnowledgeEngineProvider,
   KnowledgeMaterializationResult,
   KnowledgeProjection,
   SemanticChunk,
@@ -32,7 +46,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
 
 /*
  * @since   May. 15, 2026
- * @version May. 18, 2026
+ * @version May. 20, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory {
@@ -47,6 +61,9 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
 
   override val KnowledgeStoreAdmin: SemanticIntegrationEngineComponent.KnowledgeStoreAdminServiceFactory =
     KnowledgeStoreAdminServiceFactoryImpl()
+
+  override val InformationImport: SemanticIntegrationEngineComponent.InformationImportServiceFactory =
+    InformationImportServiceFactoryImpl()
 
   private final class SemanticRetrievalServiceFactoryImpl
     extends SemanticIntegrationEngineComponent.SemanticRetrievalServiceFactory {
@@ -133,6 +150,17 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       action: ChromaRebuildRequest
     ): RebuildChromaActionCall =
       RebuildChromaActionCallImpl(core, action)
+  }
+
+  private final class InformationImportServiceFactoryImpl
+    extends SemanticIntegrationEngineComponent.InformationImportServiceFactory {
+    import InformationImportService.*
+
+    override def createRunPaperFlowActionCall(
+      core: ActionCall.Core,
+      action: PaperFlowRequest
+    ): RunPaperFlowActionCall =
+      RunPaperFlowActionCallImpl(core, action)
   }
 
   private final case class RegisterSourceActionCallImpl(
@@ -413,6 +441,54 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       }
   }
 
+  private final case class RunPaperFlowActionCallImpl(
+    core: ActionCall.Core,
+    override val action: InformationImportService.PaperFlowRequest
+  ) extends InformationImportService.RunPaperFlowActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        core.component match {
+          case Some(component) =>
+            val information = component.informationSpace
+            val record = _paper_record(action.record)
+            val provider = new InformationKnowledgeEngineProvider(_runtime)
+            for {
+              batch <- information.registerImportBatch("paper", Vector(record))
+              importrecord <- Consequence.fromOption(
+                batch.recordIds.headOption.flatMap(information.importRecordOption),
+                "paper flow import record was not created"
+              )
+              validated <- information.validateInformationRecord(importrecord.id)
+              selectedcount <- _resolve_paper_candidate(provider, information, validated.id, validated.workingData, action.record)
+              ready <- information.validateInformationRecord(validated.id)
+              item <- information.confirmInformationRecord(ready.id)
+              publication <- _publish_information(provider, information, item)
+              publicationstate <- _record_publication_result(component, action.record, information, item, publication)
+            } yield {
+              val finalrecord = information.importRecordOption(importrecord.id).getOrElse(ready)
+              val finalitem = information.informationItemOption(item.id).getOrElse(item)
+              OperationResponse(Record.dataAuto(
+                "batchId" -> batch.id.print,
+                "recordId" -> finalrecord.id.print,
+                "itemId" -> finalitem.id.print,
+                "publicationId" -> publicationstate._2.id.print,
+                "recordState" -> finalrecord.state.label,
+                "itemState" -> finalitem.state.label,
+                "publicationState" -> publicationstate._2.state.label,
+                "selectedCandidateCount" -> selectedcount,
+                "knowledgeFrameId" -> publicationstate._2.knowledgeFrameId.map(_.print),
+                "knowledgeSpaceState" -> publicationstate._1,
+                "knowledgeCounts" -> _knowledge_counts_record(component.knowledgeSpace.counts),
+                "rdfStatus" -> publication.status.state.label,
+                "vectorStatus" -> publication.status.state.label
+              ))
+            }
+          case None =>
+            Consequence.failure("InformationImport.runPaperFlow requires a component context")
+        }
+      }
+  }
+
   private def _query_response_record(
     query: String,
     chunks: Vector[SemanticChunk],
@@ -681,6 +757,101 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
         case None =>
           Consequence.success("unavailable")
       }
+
+  private def _store_publication_snapshot(
+    component: Component,
+    record: Record,
+    snapshot: Option[KnowledgeWorkingSetSnapshot]
+  ): Consequence[String] =
+    if (!_register_knowledge_space(record))
+      Consequence.success("frame_only")
+    else
+      snapshot match {
+        case Some(value) => component.knowledgeSpace.replace(value).map(_.state.label)
+        case None => Consequence.success(component.knowledgeSpace.status.state.label)
+      }
+
+  private def _publish_information(
+    provider: InformationKnowledgeEngineProvider,
+    information: InformationSpace,
+    item: InformationItem
+  ): Consequence[InformationPublicationResult] =
+    provider.publishInformation(InformationPublicationRequest(item, target = "textus-sie")).recoverWith { conclusion =>
+      information.failInformationItemPublication(
+        item.id,
+        "textus-sie",
+        Some(conclusion.show),
+        None
+      )
+      Consequence.Failure(conclusion)
+    }
+
+  private def _record_publication_result(
+    component: Component,
+    record: Record,
+    information: InformationSpace,
+    item: InformationItem,
+    publication: InformationPublicationResult
+  ): Consequence[(String, InformationPublicationStatus)] =
+    _store_publication_snapshot(component, record, publication.snapshot) match {
+      case Consequence.Success(knowledgestate) =>
+        information.publishInformationItem(
+          item.id,
+          "textus-sie",
+          publication.status.message,
+          publication.status.knowledgeFrameId
+        ).map(status => (knowledgestate, status))
+      case Consequence.Failure(conclusion) =>
+        information.failInformationItemPublication(
+          item.id,
+          "textus-sie",
+          Some(s"knowledge-space materialization failed: ${conclusion.show}"),
+          publication.status.knowledgeFrameId
+        ).flatMap(_ => Consequence.Failure(conclusion))
+    }
+
+  private def _paper_record(record: Record): Record =
+    Record.dataAuto(
+      "title" -> _required_string(record, "title"),
+      "authors" -> _optional_string(record, "authors"),
+      "publicationIdentity" -> _optional_string(record, "publicationIdentity"),
+      "abstract" -> _optional_string(record, "abstract"),
+      "keywords" -> _optional_string(record, "keywords")
+    )
+
+  private def _resolve_paper_candidate(
+    provider: InformationKnowledgeEngineProvider,
+    information: InformationSpace,
+    recordid: InformationRecordId,
+    data: Record,
+    options: Record
+  ): Consequence[Int] = {
+    val resolvevalue = _optional_string(options, "resolveValue").getOrElse("KnowledgeSpace")
+    val item = InformationItem(
+      id = InformationItemId(s"pending-${recordid.print}"),
+      domain = "paper",
+      data = data,
+      sourceRecordId = Some(recordid)
+    )
+    provider.resolveAuthority(InformationAuthorityResolutionRequest(item, "paper", resolvevalue, limit = 1)).flatMap { result =>
+      result.candidates.headOption match {
+        case Some(candidate) =>
+          for {
+            stored <- information.addResolutionCandidate(
+              recordid,
+              candidate.fieldPath,
+              candidate.label,
+              candidate.binding,
+              candidate.confidence,
+              candidate.evidence
+            )
+            _ <- information.selectResolutionCandidate(stored.id)
+          } yield 1
+        case None =>
+          Consequence.success(0)
+      }
+    }
+  }
 
   private def _register_knowledge_space(record: Record): Boolean =
     record.getBoolean("registerKnowledgeSpace")

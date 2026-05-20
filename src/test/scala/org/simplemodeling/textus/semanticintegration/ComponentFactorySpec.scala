@@ -27,6 +27,7 @@ class ComponentFactorySpec extends AnyFunSuite with Matchers {
     assert(factory.SemanticRetrieval != null)
     assert(factory.Mcp != null)
     assert(factory.KnowledgeStoreAdmin != null)
+    assert(factory.InformationImport != null)
   }
 
   test("ComponentFactory wires MCP tool calls to handwritten runtime-backed actions") {
@@ -99,6 +100,65 @@ class ComponentFactorySpec extends AnyFunSuite with Matchers {
     assert(names.contains("initializeFuseki"))
     assert(names.contains("initializeChroma"))
     assert(names.contains("rebuildChroma"))
+  }
+
+  test("component operation definitions include InformationImport paper flow") {
+    val component = SemanticIntegrationEngineComponent()
+    val names = component.operationDefinitions.map(_.name).toSet
+    assert(names.contains("runPaperFlow"))
+  }
+
+  test("InformationImport runPaperFlow publishes paper information without registering KnowledgeSpace when disabled") {
+    import SemanticIntegrationEngineComponent.InformationImportService.*
+
+    val factory = new impl.ComponentFactory()
+    val component = SemanticIntegrationEngineComponent()
+    val action = PaperFlowRequest.unsafeForTest(null, Record.dataAuto(
+      "title" -> "Knowledge Import Paper",
+      "authors" -> "Alice Example",
+      "publicationIdentity" -> "https://example.test/papers/knowledge-import",
+      "abstract" -> "Knowledge import connects InformationSpace to KnowledgeSpace.",
+      "keywords" -> "KnowledgeSpace, InformationSpace",
+      "resolveValue" -> "KnowledgeSpace",
+      "registerKnowledgeSpace" -> false
+    ))
+    val core = ActionCall.Core(action, ExecutionContext.create(), Some(component), None)
+
+    val response = factory.InformationImport.createRunPaperFlowActionCall(core, action).execute().toOption.get
+    val record = response.asInstanceOf[OperationResponse.RecordResponse].record
+
+    record.getString("recordState") shouldBe Some("confirmed")
+    record.getString("itemState") shouldBe Some("published")
+    record.getString("publicationState") shouldBe Some("published")
+    record.getInt("selectedCandidateCount") shouldBe Some(0)
+    record.getString("knowledgeSpaceState") shouldBe Some("frame_only")
+    component.informationSpace.counts.itemCount shouldBe 1
+    component.informationSpace.counts.publicationStatusCount shouldBe 1
+    component.knowledgeSpace.counts.frameCount shouldBe 0
+  }
+
+  test("InformationImport runPaperFlow stores published KnowledgeSpace snapshot by default") {
+    import SemanticIntegrationEngineComponent.InformationImportService.*
+
+    val factory = new impl.ComponentFactory()
+    val component = SemanticIntegrationEngineComponent()
+    val action = PaperFlowRequest.unsafeForTest(null, Record.dataAuto(
+      "title" -> "Knowledge Import Paper",
+      "authors" -> "Alice Example",
+      "publicationIdentity" -> "https://example.test/papers/knowledge-import",
+      "abstract" -> "Knowledge import connects InformationSpace to KnowledgeSpace.",
+      "keywords" -> "KnowledgeSpace, InformationSpace"
+    ))
+    val core = ActionCall.Core(action, ExecutionContext.create(), Some(component), None)
+
+    val response = factory.InformationImport.createRunPaperFlowActionCall(core, action).execute().toOption.get
+    val record = response.asInstanceOf[OperationResponse.RecordResponse].record
+
+    record.getString("itemState") shouldBe Some("published")
+    record.getString("knowledgeSpaceState") shouldBe Some("ready")
+    record.getString("knowledgeFrameId").isDefined shouldBe true
+    component.knowledgeSpace.counts.frameCount shouldBe 1
+    component.knowledgeSpace.counts.nodeCount shouldBe 1
   }
 
   test("KnowledgeStoreAdmin initializeChroma performs source registration and indexing") {

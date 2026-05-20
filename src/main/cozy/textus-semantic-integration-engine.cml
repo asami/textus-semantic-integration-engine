@@ -388,6 +388,38 @@ JobResultResponse
 
 Rebuild the Chroma collection from configured source documents.
 
+## InformationImport
+
+### DESCRIPTION
+
+InformationImport groups Phase 26 smoke-driver operations that exercise the
+curated InformationSpace lifecycle through the configured SIE providers.
+
+### OPERATION
+
+#### runPaperFlow
+
+##### TYPE
+
+COMMAND
+
+##### INPUT
+
+###### TYPE
+
+PaperFlowRequest
+
+##### OUTPUT
+
+###### TYPE
+
+PaperFlowResponse
+
+##### DESCRIPTION
+
+Import, validate, resolve, confirm, publish, and optionally materialize one
+paper information record.
+
 # ENTITY
 
 ## SemanticDocument
@@ -542,6 +574,24 @@ Input command for Chroma collection rebuild.
 | chunkSize | int | ? |
 | overlap | int | ? |
 
+## PaperFlowRequest
+
+### DESCRIPTION
+
+Input command for the Phase 26 paper InformationSpace smoke flow.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| title | string | 1 |
+| authors | string | ? |
+| publicationIdentity | string | ? |
+| abstract | string | ? |
+| keywords | string | ? |
+| registerKnowledgeSpace | boolean | ? |
+| resolveValue | string | ? |
+
 # QUERY
 
 ## SemanticQueryRequest
@@ -691,6 +741,30 @@ Output query for rebuild execution result.
 | jobId | string | 1 |
 | status | string | 1 |
 | processedCount | int | 1 |
+
+## PaperFlowResponse
+
+### DESCRIPTION
+
+Output response for the Phase 26 paper InformationSpace smoke flow.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| batchId | string | 1 |
+| recordId | string | 1 |
+| itemId | string | 1 |
+| publicationId | string | 1 |
+| recordState | string | 1 |
+| itemState | string | 1 |
+| publicationState | string | 1 |
+| selectedCandidateCount | int | 1 |
+| knowledgeFrameId | string | ? |
+| knowledgeSpaceState | string | 1 |
+| knowledgeCounts | KnowledgeCounts | ? |
+| rdfStatus | string | 1 |
+| vectorStatus | string | 1 |
 
 ## McpInitializeResponse
 

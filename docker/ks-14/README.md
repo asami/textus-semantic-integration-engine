@@ -34,6 +34,12 @@ docker/ks-14/scripts/import-vector-provider.sh
 docker/ks-14/scripts/run-server-local.sh
 ```
 
+Local mode uses the CNCF developer launcher:
+
+```sh
+cncf dev server --project <textus-sie> --component-dev-dir <textus-sie>
+```
+
 The script sets the SIE provider environment to:
 
 - `TEXTUS_SIE_RDF_DB=fuseki`
@@ -42,6 +48,23 @@ The script sets the SIE provider environment to:
 - `TEXTUS_SIE_CHROMA_ENDPOINT=http://127.0.0.1:8081`
 
 Use CNCF client operations or MCP to verify `status`, `query`, and `explain`.
+
+## Run Phase 26 Paper Flow Smoke
+
+The KI-10 smoke starts the stores, imports vector seed data, starts the local
+CNCF server when needed, runs `InformationImport.runPaperFlow`, checks
+InformationSpace and KnowledgeSpace admin pages, and verifies `/mcp` calls for
+`sie.status` and `sie.query`:
+
+```sh
+docker/ks-14/scripts/run-ki10-smoke.sh
+```
+
+Expected final output:
+
+```text
+KI10_SMOKE_OK
+```
 
 ## Start Full Stack
 
