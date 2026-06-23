@@ -91,6 +91,22 @@ dispatch:
   validated through CNCF's generic `meta.mcp`, `spec.export.mcp`, and `/mcp`
   surfaces.
 
+## 1.5+hop RDF Explanation Integration
+
+SIE also validates the shared `1.5+hop` Information View concept. The SIE
+boundary is provider-side explanation and CNCF projection, not UI rendering.
+
+The concept layers are:
+
+- `informationView`: canonical metadata root for RDF-node-as-Information
+  interpretation.
+- `informationView.concept`: shared bounded explanation rule, normally
+  `1.5+hop`.
+- `informationView.informationSchemas`: concrete Information schemas selected
+  per node.
+
+Details are recorded in `docs/notes/rdf-1-5-hop-information-view.md`.
+
 ## KS-14 Docker Store Validation
 
 KS-14 validates SIE against concrete external stores while keeping CNCF and SIE
