@@ -8,13 +8,11 @@ import org.goldenport.Consequence
 import org.goldenport.cncf.action.ActionCall
 import org.goldenport.cncf.component.Component
 import org.goldenport.cncf.information.{
+  Information,
   InformationAuthorityResolutionRequest,
-  InformationItem,
-  InformationItemId,
   InformationPublicationResult,
   InformationPublicationStatus,
   InformationPublicationRequest,
-  InformationRecordId,
   InformationSpace
 }
 import org.goldenport.cncf.knowledge.KnowledgeRecordCodec
@@ -32,6 +30,9 @@ import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineCo
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.McpService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.SemanticRetrievalService
 import org.simplemodeling.textus.semanticintegration.runtime.{
+  BokKnowledgeSourceProjection,
+  BokKnowledgeSourceReader,
+  BokKnowledgeSourceReadResult,
   FusekiInitializationConfig,
   FusekiStoreInitializer,
   InformationKnowledgeEngineProvider,
@@ -46,7 +47,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
 
 /*
  * @since   May. 15, 2026
- * @version May. 20, 2026
+ * @version Jun. 28, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory {
@@ -150,6 +151,12 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       action: ChromaRebuildRequest
     ): RebuildChromaActionCall =
       RebuildChromaActionCallImpl(core, action)
+
+    override def createIngestBokKnowledgeSourceActionCall(
+      core: ActionCall.Core,
+      action: BokKnowledgeSourceIngestionRequest
+    ): IngestBokKnowledgeSourceActionCall =
+      IngestBokKnowledgeSourceActionCallImpl(core, action)
   }
 
   private final class InformationImportServiceFactoryImpl
@@ -441,6 +448,16 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       }
   }
 
+  private final case class IngestBokKnowledgeSourceActionCallImpl(
+    core: ActionCall.Core,
+    override val action: KnowledgeStoreAdminService.BokKnowledgeSourceIngestionRequest
+  ) extends KnowledgeStoreAdminService.IngestBokKnowledgeSourceActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        _ingest_bok_knowledge_source(core, action.record).map(OperationResponse(_))
+      }
+  }
+
   private final case class RunPaperFlowActionCallImpl(
     core: ActionCall.Core,
     override val action: InformationImportService.PaperFlowRequest
@@ -453,27 +470,23 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
             val record = _paper_record(action.record)
             val provider = new InformationKnowledgeEngineProvider(_runtime)
             for {
-              batch <- information.registerImportBatch("paper", Vector(record))
-              importrecord <- Consequence.fromOption(
-                batch.recordIds.headOption.flatMap(information.importRecordOption),
-                "paper flow import record was not created"
+              registered <- information.registerInformation("paper", Vector(record))
+              imported <- Consequence.fromOption(
+                registered.headOption,
+                "paper flow information was not created"
               )
-              validated <- information.validateInformationRecord(importrecord.id)
-              selectedcount <- _resolve_paper_candidate(provider, information, validated.id, validated.workingData, action.record)
-              ready <- information.validateInformationRecord(validated.id)
-              item <- information.confirmInformationRecord(ready.id)
-              publication <- _publish_information(provider, information, item)
-              publicationstate <- _record_publication_result(component, action.record, information, item, publication)
+              validated <- information.validateInformation(imported.id)
+              selectedcount <- _resolve_paper_candidate(provider, information, validated, action.record)
+              ready <- information.validateInformation(validated.id)
+              confirmed <- information.confirmInformation(ready.id)
+              publication <- _publish_information(provider, information, confirmed)
+              publicationstate <- _record_publication_result(component, action.record, information, confirmed, publication)
             } yield {
-              val finalrecord = information.importRecordOption(importrecord.id).getOrElse(ready)
-              val finalitem = information.informationItemOption(item.id).getOrElse(item)
+              val finalInformation = information.getInformation(confirmed.id).getOrElse(confirmed)
               OperationResponse(Record.dataAuto(
-                "batchId" -> batch.id.print,
-                "recordId" -> finalrecord.id.print,
-                "itemId" -> finalitem.id.print,
-                "publicationId" -> publicationstate._2.id.print,
-                "recordState" -> finalrecord.state.label,
-                "itemState" -> finalitem.state.label,
+                "informationId" -> finalInformation.id.print,
+                "publicationKey" -> publicationstate._2.publicationKey,
+                "informationState" -> finalInformation.state.label,
                 "publicationState" -> publicationstate._2.state.label,
                 "selectedCandidateCount" -> selectedcount,
                 "knowledgeFrameId" -> publicationstate._2.knowledgeFrameId.map(_.print),
@@ -554,6 +567,11 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
         "sie.rebuild",
         "Rebuild the semantic index for all sources or a scoped source.",
         """{"type":"object","properties":{"sourceId":{"type":"string"},"chunkSize":{"type":"integer"},"overlap":{"type":"integer"}}}"""
+      ),
+      McpToolDescriptor(
+        "sie.ingestBokKnowledgeSource",
+        "Read a BoK KnowledgeSource metadata endpoint and materialize glossary terms as KnowledgeNodes.",
+        """{"type":"object","required":["baseUri"],"properties":{"baseUri":{"type":"string"},"registerKnowledgeSpace":{"type":"boolean"},"includeKnowledgeFrame":{"type":"boolean"}}}"""
       )
     )
 
@@ -695,9 +713,80 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
           "status" -> Json.fromString(result.status),
           "processedCount" -> Json.fromInt(result.processedCount)
         ).noSpaces)
+      case "sie.ingestBokKnowledgeSource" =>
+        _json_string(args, "baseUri") match {
+          case Some(baseuri) =>
+            _mcp_call_result(name) {
+              val record = Record.dataAuto(
+                "baseUri" -> baseuri,
+                "includeKnowledgeFrame" -> _json_boolean(args, "includeKnowledgeFrame").getOrElse(false),
+                "registerKnowledgeSpace" -> _json_boolean(args, "registerKnowledgeSpace").getOrElse(true)
+              )
+              _ingest_bok_knowledge_source_result(core, record).map { result =>
+                _mcp_success(name, _bok_ingestion_json(result, _include_knowledge_frame(record)).noSpaces)
+              }
+            }
+          case None =>
+            _mcp_error(name, "missing baseUri")
+        }
       case other =>
         _mcp_error(other, s"unknown MCP tool: $other")
     }
+
+  private def _ingest_bok_knowledge_source(
+    core: ActionCall.Core,
+    record: Record
+  ): Consequence[Record] =
+    _ingest_bok_knowledge_source_result(core, record).map { result =>
+      _bok_ingestion_response_record(result.read, result.knowledge, result.knowledgeSpaceState, _include_knowledge_frame(record))
+    }
+
+  private def _ingest_bok_knowledge_source_result(
+    core: ActionCall.Core,
+    record: Record
+  ): Consequence[BokIngestionResult] =
+    for {
+      read <- BokKnowledgeSourceReader.read(_required_string(record, "baseUri"), _config.timeoutSeconds)
+      knowledge = BokKnowledgeSourceProjection.materialize(read)
+      knowledgestate <- _materialize_knowledge(core, record, knowledge)
+    } yield BokIngestionResult(read, knowledge, knowledgestate)
+
+  private final case class BokIngestionResult(
+    read: BokKnowledgeSourceReadResult,
+    knowledge: KnowledgeMaterializationResult,
+    knowledgeSpaceState: String
+  )
+
+  private def _bok_ingestion_response_record(
+    read: BokKnowledgeSourceReadResult,
+    knowledge: KnowledgeMaterializationResult,
+    knowledgestatus: String,
+    includeknowledgeframe: Boolean
+  ): Record =
+    Record.dataAuto(
+      "knowledgeFrameId" -> knowledge.frameId.print,
+      "knowledgeSpaceState" -> knowledgestatus,
+      "termCount" -> read.terms.size,
+      "warningCount" -> read.warnings.size,
+      "knowledgeCounts" -> _knowledge_counts_record(knowledge.counts),
+      "knowledgeFrame" -> Option.when(includeknowledgeframe)(_knowledge_frame_json_string(knowledge))
+    )
+
+  private def _bok_ingestion_json(
+    result: BokIngestionResult,
+    includeknowledgeframe: Boolean
+  ): Json = {
+    val base = Vector(
+      "knowledgeFrameId" -> Json.fromString(result.knowledge.frameId.print),
+      "knowledgeSpaceState" -> Json.fromString(result.knowledgeSpaceState),
+      "termCount" -> Json.fromInt(result.read.terms.size),
+      "warningCount" -> Json.fromInt(result.read.warnings.size),
+      "knowledgeCounts" -> _knowledge_counts_json(result.knowledge.counts)
+    )
+    Json.obj((base ++ Option.when(includeknowledgeframe)(
+      "knowledgeFrame" -> Json.fromString(_knowledge_frame_json_string(result.knowledge))
+    )): _*)
+  }
 
   private def _query_json(
     query: String,
@@ -774,11 +863,11 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   private def _publish_information(
     provider: InformationKnowledgeEngineProvider,
     information: InformationSpace,
-    item: InformationItem
+    targetInformation: Information
   ): Consequence[InformationPublicationResult] =
-    provider.publishInformation(InformationPublicationRequest(item, target = "textus-sie")).recoverWith { conclusion =>
-      information.failInformationItemPublication(
-        item.id,
+    provider.publishInformation(InformationPublicationRequest(targetInformation, target = "textus-sie")).recoverWith { conclusion =>
+      information.failInformationPublication(
+        targetInformation.id,
         "textus-sie",
         Some(conclusion.show),
         None
@@ -790,20 +879,20 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
     component: Component,
     record: Record,
     information: InformationSpace,
-    item: InformationItem,
+    targetInformation: Information,
     publication: InformationPublicationResult
   ): Consequence[(String, InformationPublicationStatus)] =
     _store_publication_snapshot(component, record, publication.snapshot) match {
       case Consequence.Success(knowledgestate) =>
-        information.publishInformationItem(
-          item.id,
+        information.publishInformation(
+          targetInformation.id,
           "textus-sie",
           publication.status.message,
           publication.status.knowledgeFrameId
         ).map(status => (knowledgestate, status))
       case Consequence.Failure(conclusion) =>
-        information.failInformationItemPublication(
-          item.id,
+        information.failInformationPublication(
+          targetInformation.id,
           "textus-sie",
           Some(s"knowledge-space materialization failed: ${conclusion.show}"),
           publication.status.knowledgeFrameId
@@ -822,30 +911,23 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   private def _resolve_paper_candidate(
     provider: InformationKnowledgeEngineProvider,
     information: InformationSpace,
-    recordid: InformationRecordId,
-    data: Record,
+    sourceInformation: Information,
     options: Record
   ): Consequence[Int] = {
     val resolvevalue = _optional_string(options, "resolveValue").getOrElse("KnowledgeSpace")
-    val item = InformationItem(
-      id = InformationItemId(s"pending-${recordid.print}"),
-      domain = "paper",
-      data = data,
-      sourceRecordId = Some(recordid)
-    )
-    provider.resolveAuthority(InformationAuthorityResolutionRequest(item, "paper", resolvevalue, limit = 1)).flatMap { result =>
+    provider.resolveAuthority(InformationAuthorityResolutionRequest(sourceInformation, "paper", resolvevalue, limit = 1)).flatMap { result =>
       result.candidates.headOption match {
         case Some(candidate) =>
           for {
             stored <- information.addResolutionCandidate(
-              recordid,
+              sourceInformation.id,
               candidate.fieldPath,
               candidate.label,
               candidate.binding,
               candidate.confidence,
               candidate.evidence
             )
-            _ <- information.selectResolutionCandidate(stored.id)
+            _ <- information.selectResolutionCandidate(sourceInformation.id, stored.candidateKey)
           } yield 1
         case None =>
           Consequence.success(0)

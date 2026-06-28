@@ -388,6 +388,29 @@ JobResultResponse
 
 Rebuild the Chroma collection from configured source documents.
 
+#### ingestBokKnowledgeSource
+
+##### TYPE
+
+COMMAND
+
+##### INPUT
+
+###### TYPE
+
+BokKnowledgeSourceIngestionRequest
+
+##### OUTPUT
+
+###### TYPE
+
+BokKnowledgeSourceIngestionResponse
+
+##### DESCRIPTION
+
+Read a BoK KnowledgeSource metadata endpoint and materialize glossary terms as
+GlossaryTerm-backed KnowledgeNodes.
+
 ## InformationImport
 
 ### DESCRIPTION
@@ -574,6 +597,20 @@ Input command for Chroma collection rebuild.
 | chunkSize | int | ? |
 | overlap | int | ? |
 
+## BokKnowledgeSourceIngestionRequest
+
+### DESCRIPTION
+
+Input command for BoK KnowledgeSource metadata ingestion.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| baseUri | string | 1 |
+| registerKnowledgeSpace | boolean | ? |
+| includeKnowledgeFrame | boolean | ? |
+
 ## PaperFlowRequest
 
 ### DESCRIPTION
@@ -741,6 +778,23 @@ Output query for rebuild execution result.
 | jobId | string | 1 |
 | status | string | 1 |
 | processedCount | int | 1 |
+
+## BokKnowledgeSourceIngestionResponse
+
+### DESCRIPTION
+
+Output response for BoK KnowledgeSource metadata ingestion.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| knowledgeFrameId | string | 1 |
+| knowledgeSpaceState | string | 1 |
+| termCount | int | 1 |
+| warningCount | int | 1 |
+| knowledgeCounts | KnowledgeCounts | ? |
+| knowledgeFrame | string | ? |
 
 ## PaperFlowResponse
 

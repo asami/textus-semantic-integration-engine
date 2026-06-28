@@ -8,7 +8,7 @@ current executable behavior supplied by handwritten Scala runtime code.
 Component:
 - artifact: `textus-semantic-integration-engine`
 - package: `org.simplemodeling.textus.semanticintegration`
-- version: `0.1.1-SNAPSHOT`
+- version: `0.1.2-SNAPSHOT`
 
 ## Current CAR Baseline
 

@@ -15,7 +15,7 @@ def sampleVersion(envname: String, filename: String, fallback: String): String =
     }
     .getOrElse(fallback)
 
-val cncfversion = sampleVersion("CNCF_VERSION", "cncf-version.conf", "0.4.9")
+val cncfversion = sampleVersion("CNCF_VERSION", "cncf-version.conf", "0.4.13-SNAPSHOT")
 
 lazy val cozyBundleFactoryClassName = settingKey[Option[String]]("Optional Component.BundleFactory implementation class for ServiceLoader discovery.")
 
@@ -25,7 +25,7 @@ lazy val root = project
   .settings(
     organization := "org.textus",
     name := "textus-semantic-integration-engine",
-    version := "0.1.1",
+    version := "0.1.2-SNAPSHOT",
 
     scalaVersion := scala3Version,
     useCoursier := false,

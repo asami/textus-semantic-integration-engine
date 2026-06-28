@@ -2,19 +2,16 @@ package org.simplemodeling.textus.semanticintegration.runtime
 
 import org.goldenport.Consequence
 import org.goldenport.cncf.information.{
+  Information,
   InformationAuthorityResolutionRequest,
   InformationAuthorityResolutionResult,
   InformationBindingStatus,
   InformationIdentityBinding,
-  InformationIdentityBindingId,
-  InformationPublicationId,
   InformationPublicationRequest,
   InformationPublicationResult,
   InformationPublicationState,
   InformationPublicationStatus,
-  InformationRecordId,
   InformationResolutionCandidate,
-  InformationResolutionCandidateId,
   InformationToKnowledgeProjection,
   KnowledgeEngineProvider,
   PaperInformation
@@ -29,7 +26,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
 
 /*
  * @since   May. 20, 2026
- * @version May. 20, 2026
+ * @version Jun. 28, 2026
  * @author  ASAMI, Tomoharu
  */
 final class InformationKnowledgeEngineProvider(
@@ -49,8 +46,9 @@ final class InformationKnowledgeEngineProvider(
   override def publishInformation(
     request: InformationPublicationRequest
   ): Consequence[InformationPublicationResult] = {
-    val paper = PaperInformation.from(request.item.data)
-    val sourceid = s"information-${request.item.id.print}"
+    val information = request.information
+    val paper = PaperInformation.from(information.data)
+    val sourceid = s"information-${information.id.print}"
     val documentid = Some(s"${sourceid}-document")
     val source = SemanticSource(
       sourceId = sourceid,
@@ -58,14 +56,14 @@ final class InformationKnowledgeEngineProvider(
       uri = paper.publicationIdentity,
       content = _paper_content(paper),
       mediaType = Some("text/plain"),
-      metadata = Some(s"domain=${request.item.domain}")
+      metadata = Some(s"domain=${information.domain}")
     )
     val concept = RdfConcept(
-      id = paper.publicationIdentity.getOrElse(s"urn:textus:information:${request.item.id.print}"),
+      id = paper.publicationIdentity.getOrElse(s"urn:textus:information:${information.id.print}"),
       label = paper.title,
       description = paper.abstractText,
       entityType = Some("https://schema.org/ScholarlyArticle"),
-      metadata = Some(s"domain=${request.item.domain};informationItem=${request.item.id.print}")
+      metadata = Some(s"domain=${information.domain};information=${information.id.print}")
     )
     for {
       _ <- runtime.publishRdfConcept(concept)
@@ -80,12 +78,11 @@ final class InformationKnowledgeEngineProvider(
         overlap = None,
         metadata = source.metadata
       )
-      snapshot <- materializeInformation(request.item)
+      snapshot <- materializeInformation(information)
     } yield {
       val frameid = snapshot.frames.headOption.map(_.id)
       val status = InformationPublicationStatus(
-        id = InformationPublicationId(s"publication-${request.item.id.print}"),
-        itemId = request.item.id,
+        publicationKey = s"publication-${information.id.print}",
         state = InformationPublicationState.Published,
         target = request.target,
         message = Some("published through textus-sie providers"),
@@ -97,19 +94,17 @@ final class InformationKnowledgeEngineProvider(
   }
 
   override def materializeInformation(
-    item: org.goldenport.cncf.information.InformationItem
+    information: Information
   ): Consequence[KnowledgeWorkingSetSnapshot] =
-    Consequence.success(InformationToKnowledgeProjection.materialize(item))
+    Consequence.success(InformationToKnowledgeProjection.materialize(information))
 
   private def _resolution_candidate(
     request: InformationAuthorityResolutionRequest,
     concept: RdfConcept,
     index: Int
   ): InformationResolutionCandidate = {
-    val recordid = request.item.sourceRecordId.getOrElse(InformationRecordId(s"record-${request.item.id.print}"))
+    val information = request.information
     val binding = InformationIdentityBinding(
-      id = InformationIdentityBindingId(s"binding-${request.item.id.print}-${index}"),
-      informationItemId = Some(request.item.id),
       rdfSubject = Some(RdfNodeName(concept.id)),
       externalIdentifiers = Vector(ExternalKnowledgeIdentifier("textus.sie.rdf", concept.id, concept.entityType)),
       knowledgeNodeId = Some(KnowledgeNodeId(s"rdf-${_safe_id(concept.id)}")),
@@ -118,10 +113,9 @@ final class InformationKnowledgeEngineProvider(
       status = InformationBindingStatus.Candidate
     )
     InformationResolutionCandidate(
-      id = InformationResolutionCandidateId(s"candidate-${request.item.id.print}-${index}"),
-      recordId = recordid,
+      candidateKey = s"candidate-${information.id.print}-${index}",
       fieldPath = request.fieldPath,
-      label = concept.label,
+      candidateLabel = concept.label,
       binding = binding,
       confidence = Some(1.0),
       evidence = concept.description.orElse(concept.metadata)

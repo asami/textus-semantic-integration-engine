@@ -1,264 +1,624 @@
 package org.simplemodeling.textus.semanticintegration
 
 import java.net.InetSocketAddress
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Path, Paths}
 import com.sun.net.httpserver.{HttpExchange, HttpHandler, HttpServer}
 
 import org.goldenport.cncf.action.ActionCall
 import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.record.Record
+import org.goldenport.record.io.RecordEncoder
 import org.goldenport.protocol.operation.OperationResponse
 import io.circe.parser.parse
-import org.scalatest.funsuite.AnyFunSuite
-import org.scalatest.matchers.should.Matchers
+import org.scalatest.GivenWhenThen
+import org.scalatest.wordspec.AnyWordSpec
 
 /*
  * @since   May. 18, 2026
- * @version May. 20, 2026
+ * @version Jun. 28, 2026
  * @author  ASAMI, Tomoharu
  */
-class ComponentFactorySpec extends AnyFunSuite with Matchers {
-  test("ComponentFactory exposes a primary factory") {
-    val factory = new impl.ComponentFactory()
-    assert(factory.primaryFactory != null)
-  }
+class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVocabulary {
+  "Component factory surface" should {
+    "expose generated service accessors" which {
+      "expose a primary factory" in {
+        Given("a freshly constructed component factory")
+        val factory = new impl.ComponentFactory()
 
-  test("ComponentFactory exposes separate semantic retrieval and MCP services") {
-    val factory = new impl.ComponentFactory()
-    assert(factory.SemanticRetrieval != null)
-    assert(factory.Mcp != null)
-    assert(factory.KnowledgeStoreAdmin != null)
-    assert(factory.InformationImport != null)
-  }
+        When("the primary factory is requested")
+        val primary = factory.primaryFactory
 
-  test("ComponentFactory wires MCP tool calls to handwritten runtime-backed actions") {
-    import SemanticIntegrationEngineComponent.McpService.*
+        Then("the generated component exposes a usable primary factory")
+        primary should not be null
+      }
 
-    val factory = new impl.ComponentFactory()
-    val action = McpToolCallRequest.unsafeForTest(null, Record.dataAuto(
-      "name" -> "sie.status",
-      "arguments" -> """{"detail":"summary"}"""
-    ))
-    val core = ActionCall.Core(action, null.asInstanceOf[ExecutionContext], None, None)
+      "expose separate semantic retrieval and MCP services" in {
+        Given("a freshly constructed component factory")
+        val factory = new impl.ComponentFactory()
 
-    val call = factory.Mcp.createCallToolActionCall(core, action)
+        When("the generated service accessors are used")
+        val semanticretrieval = factory.SemanticRetrieval
+        val mcp = factory.Mcp
+        val knowledgestoreadmin = factory.KnowledgeStoreAdmin
+        val informationimport = factory.InformationImport
 
-    assert(call.getClass.getName.contains("McpCallToolActionCallImpl"))
-  }
+        Then("each SIE service boundary is available independently")
+        semanticretrieval should not be null
+        mcp should not be null
+        knowledgestoreadmin should not be null
+        informationimport should not be null
+      }
 
-  test("MCP query can return a KnowledgeFrame without registering KnowledgeSpace") {
-    import SemanticIntegrationEngineComponent.McpService.*
+      "wire MCP tool calls to handwritten runtime-backed actions" in {
+        import SemanticIntegrationEngineComponent.McpService.*
 
-    val factory = new impl.ComponentFactory()
-    val component = SemanticIntegrationEngineComponent()
-    val action = McpToolCallRequest.unsafeForTest(null, Record.dataAuto(
-      "name" -> "sie.query",
-      "arguments" -> """{"text":"semantic retrieval","includeKnowledgeFrame":true,"registerKnowledgeSpace":false}"""
-    ))
-    val core = ActionCall.Core(action, ExecutionContext.create(), Some(component), None)
+        Given("an MCP callTool action targeting the handwritten status tool")
+        val factory = new impl.ComponentFactory()
+        val action = McpToolCallRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "name" -> "sie.status",
+            "arguments" -> """{"detail":"summary"}"""
+          )
+        )
+        val core =
+          ActionCall.Core(action, null.asInstanceOf[ExecutionContext], None, None)
 
-    val response = factory.Mcp.createCallToolActionCall(core, action).execute().toOption.get
-    val record = response.asInstanceOf[OperationResponse.RecordResponse].record
-    val content = record.getString("content").getOrElse("")
-    val json = parse(content).toOption.get
+        When("the generated MCP service creates an action call")
+        val call = factory.Mcp.createCallToolActionCall(core, action)
 
-    json.hcursor.get[String]("knowledgeSpaceState") shouldBe Right("frame_only")
-    json.hcursor.get[String]("knowledgeFrame").isRight shouldBe true
-    component.knowledgeSpace.counts.frameCount shouldBe 0
-  }
-
-  test("MCP status reports KnowledgeSpace state and counts") {
-    import SemanticIntegrationEngineComponent.McpService.*
-
-    val factory = new impl.ComponentFactory()
-    val component = SemanticIntegrationEngineComponent()
-    val action = McpToolCallRequest.unsafeForTest(null, Record.dataAuto(
-      "name" -> "sie.status",
-      "arguments" -> """{"detail":"summary"}"""
-    ))
-    val core = ActionCall.Core(action, ExecutionContext.create(), Some(component), None)
-
-    val response = factory.Mcp.createCallToolActionCall(core, action).execute().toOption.get
-    val record = response.asInstanceOf[OperationResponse.RecordResponse].record
-    val content = record.getString("content").getOrElse("")
-    val json = parse(content).toOption.get
-
-    json.hcursor.get[String]("knowledgeSpaceState").isRight shouldBe true
-    json.hcursor.downField("knowledgeCounts").get[Int]("nodeCount").isRight shouldBe true
-  }
-
-  test("component operation definitions include MCP operations") {
-    val component = SemanticIntegrationEngineComponent()
-    val names = component.operationDefinitions.map(_.name).toSet
-    assert(names.contains("initialize"))
-    assert(names.contains("listTools"))
-    assert(names.contains("callTool"))
-  }
-
-  test("component operation definitions include knowledge store admin commands") {
-    val component = SemanticIntegrationEngineComponent()
-    val names = component.operationDefinitions.map(_.name).toSet
-    assert(names.contains("initializeFuseki"))
-    assert(names.contains("initializeChroma"))
-    assert(names.contains("rebuildChroma"))
-  }
-
-  test("component operation definitions include InformationImport paper flow") {
-    val component = SemanticIntegrationEngineComponent()
-    val names = component.operationDefinitions.map(_.name).toSet
-    assert(names.contains("runPaperFlow"))
-  }
-
-  test("InformationImport runPaperFlow publishes paper information without registering KnowledgeSpace when disabled") {
-    import SemanticIntegrationEngineComponent.InformationImportService.*
-
-    val factory = new impl.ComponentFactory()
-    val component = SemanticIntegrationEngineComponent()
-    val action = PaperFlowRequest.unsafeForTest(null, Record.dataAuto(
-      "title" -> "Knowledge Import Paper",
-      "authors" -> "Alice Example",
-      "publicationIdentity" -> "https://example.test/papers/knowledge-import",
-      "abstract" -> "Knowledge import connects InformationSpace to KnowledgeSpace.",
-      "keywords" -> "KnowledgeSpace, InformationSpace",
-      "resolveValue" -> "KnowledgeSpace",
-      "registerKnowledgeSpace" -> false
-    ))
-    val core = ActionCall.Core(action, ExecutionContext.create(), Some(component), None)
-
-    val response = factory.InformationImport.createRunPaperFlowActionCall(core, action).execute().toOption.get
-    val record = response.asInstanceOf[OperationResponse.RecordResponse].record
-
-    record.getString("recordState") shouldBe Some("confirmed")
-    record.getString("itemState") shouldBe Some("published")
-    record.getString("publicationState") shouldBe Some("published")
-    record.getInt("selectedCandidateCount") shouldBe Some(0)
-    record.getString("knowledgeSpaceState") shouldBe Some("frame_only")
-    component.informationSpace.counts.itemCount shouldBe 1
-    component.informationSpace.counts.publicationStatusCount shouldBe 1
-    component.knowledgeSpace.counts.frameCount shouldBe 0
-  }
-
-  test("InformationImport runPaperFlow stores published KnowledgeSpace snapshot by default") {
-    import SemanticIntegrationEngineComponent.InformationImportService.*
-
-    val factory = new impl.ComponentFactory()
-    val component = SemanticIntegrationEngineComponent()
-    val action = PaperFlowRequest.unsafeForTest(null, Record.dataAuto(
-      "title" -> "Knowledge Import Paper",
-      "authors" -> "Alice Example",
-      "publicationIdentity" -> "https://example.test/papers/knowledge-import",
-      "abstract" -> "Knowledge import connects InformationSpace to KnowledgeSpace.",
-      "keywords" -> "KnowledgeSpace, InformationSpace"
-    ))
-    val core = ActionCall.Core(action, ExecutionContext.create(), Some(component), None)
-
-    val response = factory.InformationImport.createRunPaperFlowActionCall(core, action).execute().toOption.get
-    val record = response.asInstanceOf[OperationResponse.RecordResponse].record
-
-    record.getString("itemState") shouldBe Some("published")
-    record.getString("knowledgeSpaceState") shouldBe Some("ready")
-    record.getString("knowledgeFrameId").isDefined shouldBe true
-    component.knowledgeSpace.counts.frameCount shouldBe 1
-    component.knowledgeSpace.counts.nodeCount shouldBe 1
-  }
-
-  test("KnowledgeStoreAdmin initializeChroma performs source registration and indexing") {
-    import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
-
-    var sourceposts = 0
-    var documentposts = 0
-    val server = _server { exchange =>
-      exchange.getRequestURI.getPath match {
-        case path if path.endsWith("/sources") =>
-          sourceposts += 1
-          _send(exchange, 200, """{"status":"registered","sourceId":"ks14"}""")
-        case path if path.endsWith("/documents") =>
-          documentposts += 1
-          _send(exchange, 200, """{"documentId":"ks14","chunkCount":1,"status":"indexed"}""")
-        case path if path.endsWith("/heartbeat") =>
-          _send(exchange, 200, """{"status":"ok"}""")
-        case path if path.endsWith("/site.jsonld") =>
-          _send(exchange, 200, """{"@id":"https://example.test/ks14","name":"KS14"}""")
-        case _ =>
-          _send(exchange, 404, """{"error":"not found"}""")
+        Then("it routes to the handwritten runtime-backed action implementation")
+        call.getClass.getName should include("McpCallToolActionCallImpl")
       }
     }
-    try {
-      val factory = new impl.ComponentFactory()
-      val action = ChromaInitializationRequest.unsafeForTest(null, Record.dataAuto(
-        "endpoint" -> server.endpoint,
-        "collection" -> "testcollection",
-        "sourceKind" -> "ks14",
-        "sourceUrl" -> s"${server.endpoint}/site.jsonld",
-        "chunkSize" -> 120,
-        "overlap" -> 0
-      ))
-      val core = ActionCall.Core(action, ExecutionContext.create(), Some(SemanticIntegrationEngineComponent()), None)
-
-      val response = factory.KnowledgeStoreAdmin.createInitializeChromaActionCall(core, action).execute().toOption.get
-      val record = response.asInstanceOf[OperationResponse.RecordResponse].record
-
-      sourceposts shouldBe 1
-      documentposts shouldBe 1
-      record.getString("jobId").getOrElse("") should include("initialize-chroma")
-      record.getString("status").getOrElse("") should include("indexed")
-      record.getString("status").getOrElse("") should include("endpoint=" + server.endpoint)
-      record.getInt("processedCount").getOrElse(0) should be >= 1
-    } finally {
-      server.close()
-    }
   }
 
-  test("KnowledgeStoreAdmin initializeChroma fails explicit sourceUrl fetch failures") {
-    import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+  "MCP service" should {
+    "support query and status tools" which {
+      "return a KnowledgeFrame without registering KnowledgeSpace" in {
+        import SemanticIntegrationEngineComponent.McpService.*
 
-    val factory = new impl.ComponentFactory()
-    val action = ChromaInitializationRequest.unsafeForTest(null, Record.dataAuto(
-      "sourceKind" -> "ks14",
-      "sourceUrl" -> "http://127.0.0.1:1/missing"
-    ))
-    val core = ActionCall.Core(action, ExecutionContext.create(), Some(SemanticIntegrationEngineComponent()), None)
+        Given("an MCP query request that asks for a frame-only KnowledgeFrame")
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+        val action = McpToolCallRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "name" -> "sie.query",
+            "arguments" -> """{"text":"semantic retrieval","includeKnowledgeFrame":true,"registerKnowledgeSpace":false}"""
+          )
+        )
+        val core = ActionCall.Core(
+          action,
+          ExecutionContext.create(),
+          Some(component),
+          None
+        )
 
-    factory.KnowledgeStoreAdmin.createInitializeChromaActionCall(core, action).execute().toOption shouldBe None
-  }
+        When("the MCP callTool action is executed")
+        val response = factory.Mcp
+          .createCallToolActionCall(core, action)
+          .execute()
+          .toOption
+          .get
+        val record =
+          response.asInstanceOf[OperationResponse.RecordResponse].record
+        val json = json_content(record)
 
-  test("KnowledgeStoreAdmin initializeFuseki loads an empty dataset through the Graph Store protocol") {
-    import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+        Then("the response contains a KnowledgeFrame and leaves KnowledgeSpace unchanged")
+        json should have_json_string_value("knowledgeSpaceState", "frame_only")
+        json should have_json_string("knowledgeFrame")
+        component.knowledgeSpace.counts.frameCount shouldBe 0
+      }
 
-    var posted = 0
-    val server = _server { exchange =>
-      exchange.getRequestURI.getPath match {
-        case "/ds/query" =>
-          _send(exchange, 200, """{"results":{"bindings":[{"c":{"value":"0"}}]}}""")
-        case "/ds/data" =>
-          posted += 1
-          _send(exchange, 200, """{"status":"loaded"}""")
-        case _ =>
-          _send(exchange, 200, """{"dataset":"ds"}""")
+      "report KnowledgeSpace state and counts" in {
+        import SemanticIntegrationEngineComponent.McpService.*
+
+        Given("an MCP status request for a fresh component")
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+        val action = McpToolCallRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "name" -> "sie.status",
+            "arguments" -> """{"detail":"summary"}"""
+          )
+        )
+        val core = ActionCall.Core(
+          action,
+          ExecutionContext.create(),
+          Some(component),
+          None
+        )
+
+        When("the MCP status tool is executed")
+        val response = factory.Mcp
+          .createCallToolActionCall(core, action)
+          .execute()
+          .toOption
+          .get
+        val record =
+          response.asInstanceOf[OperationResponse.RecordResponse].record
+        val json = json_content(record)
+
+        Then("the status response reports KnowledgeSpace state and node counts")
+        json should have_json_string("knowledgeSpaceState")
+        json should have_json_nested_int("knowledgeCounts", "nodeCount")
+      }
+
+      "publish MCP operation definitions" in {
+        Given("the generated SIE component")
+        val component = SemanticIntegrationEngineComponent()
+
+        When("operation definitions are inspected")
+        val names = component.operationDefinitions.map(_.name).toSet
+
+        Then("MCP initialize, listTools, and callTool operations are present")
+        names should contain_operation("initialize")
+        names should contain_operation("listTools")
+        names should contain_operation("callTool")
       }
     }
-    try {
-      val factory = new impl.ComponentFactory()
-      val action = FusekiInitializationRequest.unsafeForTest(null, Record.dataAuto(
-        "endpoint" -> server.endpoint,
-        "dataset" -> "ds",
-        "siteJsonldUrl" -> "http://127.0.0.1:1/missing",
-        "skipIfNotEmpty" -> "false"
-      ))
-      val core = ActionCall.Core(action, ExecutionContext.create(), Some(SemanticIntegrationEngineComponent()), None)
 
-      val response = factory.KnowledgeStoreAdmin.createInitializeFusekiActionCall(core, action).execute().toOption.get
-      val record = response.asInstanceOf[OperationResponse.RecordResponse].record
+    "publish the BoK KnowledgeSource ingestion tool" which {
+      "is advertised and returns a frame-only ingestion result" in {
+        import SemanticIntegrationEngineComponent.McpService.*
 
-      posted shouldBe 1
-      record.getString("jobId").getOrElse("") should include("initialize-fuseki")
-      record.getString("status").getOrElse("") should include("loaded")
-    } finally {
-      server.close()
+        Given("a manifest-backed BoK KnowledgeSource and MCP service")
+        val root = _bok_root(withmanifest = true)
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+
+        When("MCP tools are listed")
+        val listaction =
+          McpListToolsRequest.unsafeForTest(null, Record.dataAuto())
+        val listcore = ActionCall.Core(
+          listaction,
+          ExecutionContext.create(),
+          Some(component),
+          None
+        )
+        val listresponse = factory.Mcp
+          .createListToolsActionCall(listcore, listaction)
+          .execute()
+          .toOption
+          .get
+        val listjson = parse(
+          RecordEncoder.json(
+            listresponse.asInstanceOf[OperationResponse.RecordResponse].record
+          )
+        ).toOption.get
+
+        Then("the BoK ingestion tool is advertised")
+        listjson should advertise_mcp_tool("sie.ingestBokKnowledgeSource")
+
+        When("the BoK ingestion tool is called with frame-only output")
+        val action = McpToolCallRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "name" -> "sie.ingestBokKnowledgeSource",
+            "arguments" -> s"""{"baseUri":"${root.toUri.toString}","registerKnowledgeSpace":false,"includeKnowledgeFrame":true}"""
+          )
+        )
+        val core = ActionCall.Core(
+          action,
+          ExecutionContext.create(),
+          Some(component),
+          None
+        )
+        val response = factory.Mcp
+          .createCallToolActionCall(core, action)
+          .execute()
+          .toOption
+          .get
+        val record =
+          response.asInstanceOf[OperationResponse.RecordResponse].record
+        val json = json_content(record)
+
+        Then("the MCP response contains the ingested KnowledgeFrame summary")
+        json should have_json_string_value("knowledgeSpaceState", "frame_only")
+        json should have_json_int_value("termCount", 1)
+        json should have_json_int_value("warningCount", 0)
+        json should have_json_string("knowledgeFrame")
+      }
+    }
+  }
+
+  "KnowledgeStoreAdmin service" should {
+    "publish operation definitions" which {
+      "publish knowledge store admin operation definitions" in {
+        Given("the generated SIE component")
+        val component = SemanticIntegrationEngineComponent()
+
+        When("operation definitions are inspected")
+        val names = component.operationDefinitions.map(_.name).toSet
+
+        Then("the KnowledgeStoreAdmin maintenance commands are present")
+        names should contain_operation("initializeFuseki")
+        names should contain_operation("initializeChroma")
+        names should contain_operation("rebuildChroma")
+        names should contain_operation("ingestBokKnowledgeSource")
+      }
+    }
+
+    "ingest BoK KnowledgeSource metadata" which {
+      "materializes manifest-backed BoK metadata" in {
+        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+
+        Given("a BoK KnowledgeSource with an explicit CNCF manifest")
+        val root = _bok_root(withmanifest = true)
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+        val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "baseUri" -> root.toUri.toString,
+            "registerKnowledgeSpace" -> false,
+            "includeKnowledgeFrame" -> true
+          )
+        )
+        val core = ActionCall.Core(
+          action,
+          ExecutionContext.create(),
+          Some(component),
+          None
+        )
+
+        When("ingestBokKnowledgeSource is executed without registering KnowledgeSpace")
+        val response = factory.KnowledgeStoreAdmin
+          .createIngestBokKnowledgeSourceActionCall(core, action)
+          .execute()
+          .toOption
+          .get
+        val record =
+          response.asInstanceOf[OperationResponse.RecordResponse].record
+
+        Then("it returns a frame-only materialization summary")
+        record should have_record_string_containing("knowledgeFrameId", "bok-knowledge-source-ingest")
+        record should be_frame_only_knowledge_space
+        record should have_record_int_value("termCount", 1)
+        record should have_record_int_value("warningCount", 0)
+        record should have_record_string("knowledgeFrame")
+        component.knowledgeSpace.counts.frameCount shouldBe 0
+      }
+
+      "records fallback warnings for current Cozy BoK layout" in {
+        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+
+        Given("a current Cozy BoK layout without a CNCF manifest")
+        val root = _bok_root(withmanifest = false)
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+        val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "baseUri" -> root.toUri.toString,
+            "registerKnowledgeSpace" -> false
+          )
+        )
+        val core = ActionCall.Core(
+          action,
+          ExecutionContext.create(),
+          Some(component),
+          None
+        )
+
+        When("BoK ingestion runs through the compatibility fallback")
+        val response = factory.KnowledgeStoreAdmin
+          .createIngestBokKnowledgeSourceActionCall(core, action)
+          .execute()
+          .toOption
+          .get
+        val record =
+          response.asInstanceOf[OperationResponse.RecordResponse].record
+
+        Then("the fallback succeeds and records one warning")
+        record should have_record_int_value("termCount", 1)
+        record should have_record_int_value("warningCount", 1)
+        record should be_frame_only_knowledge_space
+      }
+
+      "fails broken terms metadata" in {
+        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+
+        Given("malformed current Cozy BoK terms metadata")
+        val root = _test_work_root("sie-bok-broken-")
+        _write(
+          root.resolve("metadata/glossary/terms.json"),
+          """{"terms":[{"id":"broken"}]}"""
+        )
+        val factory = new impl.ComponentFactory()
+        val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "baseUri" -> root.toUri.toString
+          )
+        )
+        val core = ActionCall.Core(
+          action,
+          ExecutionContext.create(),
+          Some(SemanticIntegrationEngineComponent()),
+          None
+        )
+
+        When("BoK ingestion is executed")
+        val result = factory.KnowledgeStoreAdmin
+          .createIngestBokKnowledgeSourceActionCall(core, action)
+          .execute()
+          .toOption
+
+        Then("the operation fails deterministically")
+        result shouldBe None
+      }
+    }
+
+    "initialize Chroma indexing" which {
+      "performs source registration and indexing" in {
+        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+
+        Given("a Chroma-compatible HTTP endpoint and source document")
+        var sourceposts = 0
+        var documentposts = 0
+        val server = _server { exchange =>
+          exchange.getRequestURI.getPath match {
+            case path if path.endsWith("/sources") =>
+              sourceposts += 1
+              _send(
+                exchange,
+                200,
+                """{"status":"registered","sourceId":"ks14"}"""
+              )
+            case path if path.endsWith("/documents") =>
+              documentposts += 1
+              _send(
+                exchange,
+                200,
+                """{"documentId":"ks14","chunkCount":1,"status":"indexed"}"""
+              )
+            case path if path.endsWith("/heartbeat") =>
+              _send(exchange, 200, """{"status":"ok"}""")
+            case path if path.endsWith("/site.jsonld") =>
+              _send(
+                exchange,
+                200,
+                """{"@id":"https://example.test/ks14","name":"KS14"}"""
+              )
+            case _ =>
+              _send(exchange, 404, """{"error":"not found"}""")
+          }
+        }
+        try {
+          val factory = new impl.ComponentFactory()
+          val action = ChromaInitializationRequest.unsafeForTest(
+            null,
+            Record.dataAuto(
+              "endpoint" -> server.endpoint,
+              "collection" -> "testcollection",
+              "sourceKind" -> "ks14",
+              "sourceUrl" -> s"${server.endpoint}/site.jsonld",
+              "chunkSize" -> 120,
+              "overlap" -> 0
+            )
+          )
+          val core = ActionCall.Core(
+            action,
+            ExecutionContext.create(),
+            Some(SemanticIntegrationEngineComponent()),
+            None
+          )
+
+          When("initializeChroma is executed")
+          val response = factory.KnowledgeStoreAdmin
+            .createInitializeChromaActionCall(core, action)
+            .execute()
+            .toOption
+            .get
+          val record =
+            response.asInstanceOf[OperationResponse.RecordResponse].record
+
+          Then("it registers the source and indexes at least one document chunk")
+          sourceposts shouldBe 1
+          documentposts shouldBe 1
+          record should have_record_string_containing("jobId", "initialize-chroma")
+          record should have_record_string_containing("status", "indexed")
+          record should have_record_string_containing("status", "endpoint=" + server.endpoint)
+          record should have_record_int_at_least("processedCount", 1)
+        } finally {
+          server.close()
+        }
+      }
+
+      "fails explicit sourceUrl fetch failures" in {
+        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+
+        Given("a Chroma initialization request with an unreachable sourceUrl")
+        val factory = new impl.ComponentFactory()
+        val action = ChromaInitializationRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "sourceKind" -> "ks14",
+            "sourceUrl" -> "http://127.0.0.1:1/missing"
+          )
+        )
+        val core = ActionCall.Core(
+          action,
+          ExecutionContext.create(),
+          Some(SemanticIntegrationEngineComponent()),
+          None
+        )
+
+        When("initializeChroma is executed")
+        val result = factory.KnowledgeStoreAdmin
+          .createInitializeChromaActionCall(core, action)
+          .execute()
+          .toOption
+
+        Then("the operation fails instead of indexing an unknown source")
+        result shouldBe None
+      }
+    }
+
+    "initialize Fuseki graph storage" which {
+      "loads an empty dataset through the Graph Store protocol" in {
+        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+
+        Given("a Fuseki-compatible HTTP endpoint with an empty dataset")
+        var posted = 0
+        val server = _server { exchange =>
+          exchange.getRequestURI.getPath match {
+            case "/ds/query" =>
+              _send(
+                exchange,
+                200,
+                """{"results":{"bindings":[{"c":{"value":"0"}}]}}"""
+              )
+            case "/ds/data" =>
+              posted += 1
+              _send(exchange, 200, """{"status":"loaded"}""")
+            case _ =>
+              _send(exchange, 200, """{"dataset":"ds"}""")
+          }
+        }
+        try {
+          val factory = new impl.ComponentFactory()
+          val action = FusekiInitializationRequest.unsafeForTest(
+            null,
+            Record.dataAuto(
+              "endpoint" -> server.endpoint,
+              "dataset" -> "ds",
+              "siteJsonldUrl" -> "http://127.0.0.1:1/missing",
+              "skipIfNotEmpty" -> "false"
+            )
+          )
+          val core = ActionCall.Core(
+            action,
+            ExecutionContext.create(),
+            Some(SemanticIntegrationEngineComponent()),
+            None
+          )
+
+          When("initializeFuseki is executed")
+          val response = factory.KnowledgeStoreAdmin
+            .createInitializeFusekiActionCall(core, action)
+            .execute()
+            .toOption
+            .get
+          val record =
+            response.asInstanceOf[OperationResponse.RecordResponse].record
+
+          Then("it posts source data through the Graph Store protocol")
+          posted shouldBe 1
+          record should have_record_string_containing("jobId", "initialize-fuseki")
+          record should have_record_string_containing("status", "loaded")
+        } finally {
+          server.close()
+        }
+      }
+    }
+  }
+
+  "InformationImport service" should {
+    "publish the paper flow operation" which {
+      "is published in operation definitions" in {
+        Given("the generated SIE component")
+        val component = SemanticIntegrationEngineComponent()
+
+        When("operation definitions are inspected")
+        val names = component.operationDefinitions.map(_.name).toSet
+
+        Then("the paper import flow operation is present")
+        names should contain_operation("runPaperFlow")
+      }
+
+      "publishes paper information without registering KnowledgeSpace when disabled" in {
+        import SemanticIntegrationEngineComponent.InformationImportService.*
+
+        Given("a paper import request with KnowledgeSpace registration disabled")
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+        val action = PaperFlowRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "title" -> "Knowledge Import Paper",
+            "authors" -> "Alice Example",
+            "publicationIdentity" -> "https://example.test/papers/knowledge-import",
+            "abstract" -> "Knowledge import connects InformationSpace to KnowledgeSpace.",
+            "keywords" -> "KnowledgeSpace, InformationSpace",
+            "resolveValue" -> "KnowledgeSpace",
+            "registerKnowledgeSpace" -> false
+          )
+        )
+        val core = ActionCall.Core(
+          action,
+          ExecutionContext.create(),
+          Some(component),
+          None
+        )
+
+        When("the paper flow runs")
+        val response = factory.InformationImport
+          .createRunPaperFlowActionCall(core, action)
+          .execute()
+          .toOption
+          .get
+        val record =
+          response.asInstanceOf[OperationResponse.RecordResponse].record
+
+        Then("it publishes InformationSpace data without registering a KnowledgeFrame")
+        record should have_published_information
+        record should have_record_string_value("publicationState", "Published")
+        record should have_record_int_value("selectedCandidateCount", 0)
+        record should be_frame_only_knowledge_space
+        component.informationSpace.counts.informationCount shouldBe 1
+        component.informationSpace.counts.publicationStatusCount shouldBe 1
+        component.knowledgeSpace.counts.frameCount shouldBe 0
+      }
+
+      "stores published KnowledgeSpace snapshot by default" in {
+        import SemanticIntegrationEngineComponent.InformationImportService.*
+
+        Given("a paper import request with default KnowledgeSpace registration")
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+        val action = PaperFlowRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "title" -> "Knowledge Import Paper",
+            "authors" -> "Alice Example",
+            "publicationIdentity" -> "https://example.test/papers/knowledge-import",
+            "abstract" -> "Knowledge import connects InformationSpace to KnowledgeSpace.",
+            "keywords" -> "KnowledgeSpace, InformationSpace"
+          )
+        )
+        val core = ActionCall.Core(
+          action,
+          ExecutionContext.create(),
+          Some(component),
+          None
+        )
+
+        When("the paper flow runs")
+        val response = factory.InformationImport
+          .createRunPaperFlowActionCall(core, action)
+          .execute()
+          .toOption
+          .get
+        val record =
+          response.asInstanceOf[OperationResponse.RecordResponse].record
+
+        Then("it stores the published KnowledgeSpace snapshot")
+        record should have_published_information
+        record should be_ready_knowledge_space
+        record should have_record_string("knowledgeFrameId")
+        component.knowledgeSpace.counts.frameCount shouldBe 1
+        component.knowledgeSpace.counts.nodeCount shouldBe 1
+      }
     }
   }
 
   private final case class TestServer(
-    server: HttpServer
+      server: HttpServer
   ) {
     def endpoint: String =
       s"http://127.0.0.1:${server.getAddress.getPort}"
@@ -269,18 +629,21 @@ class ComponentFactorySpec extends AnyFunSuite with Matchers {
 
   private def _server(handler: HttpExchange => Unit): TestServer = {
     val server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0)
-    server.createContext("/", new HttpHandler {
-      override def handle(exchange: HttpExchange): Unit =
-        handler(exchange)
-    })
+    server.createContext(
+      "/",
+      new HttpHandler {
+        override def handle(exchange: HttpExchange): Unit =
+          handler(exchange)
+      }
+    )
     server.start()
     TestServer(server)
   }
 
   private def _send(
-    exchange: HttpExchange,
-    status: Int,
-    body: String
+      exchange: HttpExchange,
+      status: Int,
+      body: String
   ): Unit = {
     val bytes = body.getBytes("UTF-8")
     exchange.getResponseHeaders.add("Content-Type", "application/json")
@@ -292,4 +655,70 @@ class ComponentFactorySpec extends AnyFunSuite with Matchers {
       out.close()
     }
   }
+
+  private def _bok_root(withmanifest: Boolean): Path = {
+    val root = _test_work_root("sie-bok-component-")
+    if (withmanifest)
+      _write(
+        root.resolve("metadata/cncf/knowledge-source.json"),
+        """{
+          |  "schemaVersion": "cncf.knowledge-source.v1",
+          |  "kind": "bok-site",
+          |  "id": "knowledgehub",
+          |  "label": "KnowledgeHub",
+          |  "sourceRef": {
+          |    "kind": "bok-site",
+          |    "value": "knowledgehub",
+          |    "uri": "https://example.com/"
+          |  },
+          |  "resources": [
+          |    {
+          |      "kind": "glossary-terms",
+          |      "href": "metadata/glossary/terms.json",
+          |      "mediaType": "application/json"
+          |    }
+          |  ]
+          |}""".stripMargin
+      )
+    _write(root.resolve("metadata/glossary/terms.json"), _bok_terms_json)
+    root
+  }
+
+  private def _test_work_root(prefix: String): Path = {
+    val parent = Paths.get("target", "test-work", "component-factory")
+    Files.createDirectories(parent)
+    Files.createTempDirectory(parent, prefix)
+  }
+
+  private def _write(
+      path: Path,
+      content: String
+  ): Unit = {
+    Files.createDirectories(path.getParent)
+    Files.writeString(path, content, StandardCharsets.UTF_8)
+  }
+
+  private val _bok_terms_json =
+    """{
+      |  "terms": [
+      |    {
+      |      "id": "architecture:runtime",
+      |      "slug": "runtime",
+      |      "title": "Runtime",
+      |      "reading": "らんたいむ",
+      |      "category": "architecture",
+      |      "source_path": "glossary/architecture/runtime.dox",
+      |      "public_path": "glossary/architecture/runtime.html",
+      |      "definition_html": "<p>Runtime definition from SmartDox metadata.</p>",
+      |      "summary": "Runtime summary.",
+      |      "aliases": ["Execution Runtime"],
+      |      "term_type": "event",
+      |      "article_refs": [{"title": "Runtime Article", "path": "architecture/runtime-article.html", "relation": "article"}],
+      |      "term_refs": [],
+      |      "rdf_refs": [{"resource": "https://example.com/runtime-resource", "label": "runtime-resource", "predicate": "https://schema.org/about", "direction": "outgoing"}],
+      |      "video_refs": [{"title": "Runtime Video", "path": "/repository/video/runtime.mp4", "relation": "video"}],
+      |      "quality": {"isolated": false, "unreferenced": false, "weakly_connected": false}
+      |    }
+      |  ]
+      |}""".stripMargin
 }
