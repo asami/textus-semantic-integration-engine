@@ -1,8 +1,6 @@
 package org.simplemodeling.textus.semanticintegration.impl
 
 import java.time.Instant
-import java.net.URI
-import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 
 import org.goldenport.Consequence
 import org.goldenport.cncf.action.ActionCall
@@ -24,7 +22,6 @@ import org.goldenport.record.io.RecordEncoder
 import io.circe.{Json, JsonObject}
 import io.circe.parser.parse
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent
-import org.simplemodeling.textus.semanticintegration.meta.BuildVersion
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.InformationImportService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.KnowledgeStoreAdminService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.McpService
@@ -39,6 +36,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
   KnowledgeMaterializationResult,
   KnowledgeProjection,
   SemanticChunk,
+  SemanticHttp,
   SemanticIntegrationRuntime,
   SemanticRuntimeConfig,
   SemanticSource
@@ -47,7 +45,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
 
 /*
  * @since   May. 15, 2026
- * @version Jun. 28, 2026
+ *  version Jun. 28, 2026
+ * @version Jul. 14, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory {
@@ -321,8 +320,8 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
           .getOrElse("2024-11-05")
         Consequence.success(OperationResponse(Record.dataAuto(
           "protocolVersion" -> protocolversion,
-          "serverName" -> BuildVersion.name,
-          "serverVersion" -> BuildVersion.version,
+          "serverName" -> "textus-semantic-integration-engine",
+          "serverVersion" -> _implementation_version,
           "capabilities" -> """{"tools":true}"""
         )))
       }
@@ -1088,22 +1087,20 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
     url: String,
     allowfallback: Boolean
   ): Consequence[String] =
-    try {
-      val request = HttpRequest.newBuilder(URI.create(url)).GET().build()
-      val response = _http_client.send(request, HttpResponse.BodyHandlers.ofString())
-      if (response.statusCode() >= 200 && response.statusCode() < 300)
-        Consequence.success(response.body())
-      else if (allowfallback)
+    SemanticHttp.get(url, timeoutseconds = _config.timeoutSeconds) match {
+      case Consequence.Success(response) if response.statusCode >= 200 && response.statusCode < 300 =>
+        Consequence.success(response.body)
+      case _ if allowfallback =>
         Consequence.success(_fallback_source_text)
-      else
-        Consequence.failure(s"HTTP ${response.statusCode()} while fetching $url")
-    } catch {
-      case e: Exception if allowfallback => Consequence.success(_fallback_source_text)
-      case e: Exception => Consequence.failure(e.getMessage)
+      case Consequence.Success(response) =>
+        Consequence.failure(s"HTTP ${response.statusCode} while fetching $url")
+      case Consequence.Failure(conclusion) =>
+        Consequence.failure(conclusion.display)
     }
 
   private val _fallback_source_text: String =
     "Semantic Integration Engine provides RDF and vector knowledge retrieval for CNCF KnowledgeSpace."
 
-  private val _http_client = HttpClient.newHttpClient()
+  private def _implementation_version: String =
+    Option(getClass.getPackage.getImplementationVersion).getOrElse("development")
 }

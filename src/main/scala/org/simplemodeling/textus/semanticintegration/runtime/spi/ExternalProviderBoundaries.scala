@@ -1,10 +1,7 @@
 package org.simplemodeling.textus.semanticintegration.runtime.spi
 
 import java.time.Instant
-import java.time.Duration
-import java.net.URI
 import java.net.URLEncoder
-import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.nio.charset.StandardCharsets
 
 import org.goldenport.Consequence
@@ -13,13 +10,15 @@ import io.circe.parser.parse
 import org.simplemodeling.textus.semanticintegration.runtime.{
   IndexDocumentResult,
   JobResult,
+  SemanticHttp,
   SemanticChunk,
   SemanticSource
 }
 
 /*
  * @since   May. 15, 2026
- * @version May. 20, 2026
+ *  version May. 20, 2026
+ * @version Jul. 14, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class FusekiRdfDbConfig(
@@ -33,20 +32,20 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
 
   override def status(detail: Option[String]): ProviderStatus =
     _http_get(_dataset_url) match {
-      case Right(_) =>
+      case Consequence.Success(_) =>
         ProviderStatus(
           name = name,
           kind = "rdf",
           readiness = ProviderStatus.READY,
           detail = Some(s"endpoint=${config.endpoint}, dataset=${config.dataset}")
         )
-      case Left(error) =>
+      case Consequence.Failure(conclusion) =>
         ProviderStatus(
           name = name,
           kind = "rdf",
           readiness = ProviderStatus.UNAVAILABLE,
           detail = Some(s"endpoint=${config.endpoint}, dataset=${config.dataset}"),
-          error = Some(error)
+          error = Some(conclusion.display)
         )
     }
 
@@ -171,8 +170,9 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
   private def _chunk_id(value: String): String =
     value.toLowerCase.replaceAll("[^a-z0-9]+", "-").stripPrefix("-").stripSuffix("-")
 
-  private def _http_get(url: String): Either[String, String] =
-    ExternalProviderHttp.get(url, config.timeoutSeconds)
+  private def _http_get(url: String): Consequence[String] =
+    SemanticHttp.get(url, timeoutseconds = config.timeoutSeconds)
+      .flatMap(_.requireSuccess(url))
 
   private def _http_post(
     url: String,
@@ -180,7 +180,12 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
     contenttype: String,
     accept: String
   ): Consequence[String] =
-    ExternalProviderHttp.post(url, body, contenttype, accept, config.timeoutSeconds)
+    SemanticHttp.post(
+      url,
+      body,
+      Map("Content-Type" -> contenttype, "Accept" -> accept),
+      config.timeoutSeconds
+    ).flatMap(_.requireSuccess(url))
 }
 
 final case class ChromaVectorDbConfig(
@@ -194,20 +199,20 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
 
   override def status(detail: Option[String]): ProviderStatus =
     _http_get(s"${config.endpoint.stripSuffix("/")}/api/v1/heartbeat") match {
-      case Right(_) =>
+      case Consequence.Success(_) =>
         ProviderStatus(
           name = name,
           kind = "vector",
           readiness = ProviderStatus.READY,
           detail = Some(s"endpoint=${config.endpoint}, collection=${config.collection}")
         )
-      case Left(error) =>
+      case Consequence.Failure(conclusion) =>
         ProviderStatus(
           name = name,
           kind = "vector",
           readiness = ProviderStatus.UNAVAILABLE,
           detail = Some(s"endpoint=${config.endpoint}, collection=${config.collection}"),
-          error = Some(error)
+          error = Some(conclusion.display)
         )
     }
 
@@ -327,8 +332,9 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
         )
       }
 
-  private def _http_get(url: String): Either[String, String] =
-    ExternalProviderHttp.get(url, config.timeoutSeconds)
+  private def _http_get(url: String): Consequence[String] =
+    SemanticHttp.get(url, timeoutseconds = config.timeoutSeconds)
+      .flatMap(_.requireSuccess(url))
 
   private def _http_post(
     url: String,
@@ -336,57 +342,12 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
     contenttype: String,
     accept: String
   ): Consequence[String] =
-    ExternalProviderHttp.post(url, body, contenttype, accept, config.timeoutSeconds)
-}
-
-private object ExternalProviderHttp {
-  private val _client = HttpClient.newHttpClient()
-
-  def get(
-    url: String,
-    timeoutseconds: Int
-  ): Either[String, String] =
-    try {
-      val request = HttpRequest.newBuilder(URI.create(url))
-        .version(HttpClient.Version.HTTP_1_1)
-        .timeout(_timeout(timeoutseconds))
-        .GET()
-        .build()
-      val response = _client.send(request, HttpResponse.BodyHandlers.ofString())
-      if (response.statusCode() >= 200 && response.statusCode() < 300)
-        Right(response.body())
-      else
-        Left(s"HTTP ${response.statusCode()}")
-    } catch {
-      case e: Exception => Left(e.getMessage)
-    }
-
-  def post(
-    url: String,
-    body: String,
-    contenttype: String,
-    accept: String,
-    timeoutseconds: Int
-  ): Consequence[String] =
-    try {
-      val request = HttpRequest.newBuilder(URI.create(url))
-        .version(HttpClient.Version.HTTP_1_1)
-        .timeout(_timeout(timeoutseconds))
-        .header("Content-Type", contenttype)
-        .header("Accept", accept)
-        .POST(HttpRequest.BodyPublishers.ofString(body))
-        .build()
-      val response = _client.send(request, HttpResponse.BodyHandlers.ofString())
-      if (response.statusCode() >= 200 && response.statusCode() < 300)
-        Consequence.success(response.body())
-      else
-        Consequence.failure(s"HTTP ${response.statusCode()}: ${response.body()}")
-    } catch {
-      case e: Exception => Consequence.failure(e.getMessage)
-    }
-
-  private def _timeout(timeoutseconds: Int): Duration =
-    Duration.ofSeconds(timeoutseconds.max(1).toLong)
+    SemanticHttp.post(
+      url,
+      body,
+      Map("Content-Type" -> contenttype, "Accept" -> accept),
+      config.timeoutSeconds
+    ).flatMap(_.requireSuccess(url))
 }
 
 final case class SemanticProviderDescriptor(

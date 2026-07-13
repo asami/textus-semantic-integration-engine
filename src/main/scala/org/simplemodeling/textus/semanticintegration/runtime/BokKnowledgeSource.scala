@@ -1,10 +1,9 @@
 package org.simplemodeling.textus.semanticintegration.runtime
 
 import java.net.URI
-import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
-import java.time.{Duration, Instant}
+import java.time.Instant
 
 import io.circe.{Decoder, HCursor}
 import io.circe.parser.parse
@@ -13,7 +12,7 @@ import org.goldenport.cncf.knowledge.*
 
 /*
  * @since   Jun. 28, 2026
- * @version Jun. 28, 2026
+ * @version Jul. 14, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class BokKnowledgeSourceReadResult(
@@ -165,19 +164,15 @@ object BokKnowledgeSourceReader {
         else
           FetchResult.Missing(s"file not found: $uri")
       case "http" | "https" =>
-        try {
-          val request = HttpRequest.newBuilder(uri)
-            .timeout(Duration.ofSeconds(timeoutseconds.max(1).toLong))
-            .GET()
-            .build()
-          val response = _client.send(request, HttpResponse.BodyHandlers.ofString())
-          response.statusCode() match {
-            case code if code >= 200 && code < 300 => FetchResult.Found(response.body())
-            case 404 => FetchResult.Missing(s"HTTP 404: $uri")
-            case code => FetchResult.Failed(s"HTTP $code while fetching $uri")
-          }
-        } catch {
-          case e: Exception => FetchResult.Failed(e.getMessage)
+        SemanticHttp.get(uri.toString, timeoutseconds = timeoutseconds) match {
+          case Consequence.Success(response) =>
+            response.statusCode match {
+              case code if code >= 200 && code < 300 => FetchResult.Found(response.body)
+              case 404 => FetchResult.Missing(s"HTTP 404: $uri")
+              case code => FetchResult.Failed(s"HTTP $code while fetching $uri")
+            }
+          case Consequence.Failure(conclusion) =>
+            FetchResult.Failed(conclusion.display)
         }
       case other =>
         FetchResult.Failed(s"Unsupported BoK KnowledgeSource URI scheme: $other")
@@ -208,8 +203,6 @@ object BokKnowledgeSourceReader {
 
   private def _safe_id(value: String): String =
     value.trim.toLowerCase.replaceAll("[^a-z0-9]+", "-").stripPrefix("-").stripSuffix("-")
-
-  private val _client = HttpClient.newHttpClient()
 
   private sealed trait FetchResult
   private object FetchResult {

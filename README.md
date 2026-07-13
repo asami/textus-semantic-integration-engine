@@ -76,13 +76,25 @@ CNCF runtime range; component-owned runtime dependencies are not declared
 because the normal runtime libraries are supplied by CNCF.
 
 `src/main/catalog/car/textus-semantic-integration-engine.yaml` records the
-already published `0.1.0` CAR. The current `0.1.1-SNAPSHOT` build remains a
-development line and is not added to the published catalog until the `0.1.1`
+already published `0.1.0` CAR. The current `0.1.2-SNAPSHOT` build remains a
+development line and is not added to the published catalog until the `0.1.2`
 release.
 
-This repository uses `sbt-cozy 0.1.8-SNAPSHOT` during CS-16 development so the
-canonical `cozyBuildCar` / `cozyPublishCar` task names are available. Release
-preparation should switch this to a published non-SNAPSHOT plugin version.
+This repository uses the published `sbt-cozy 0.1.14` with Cozy CLI `0.2.25`.
+The plugin owns source generation and CAR packaging, including the canonical
+`cozyBuildCar`, `cozyPublishCar`, and `cozyPublishLocalCar` tasks.
+
+The minimal project build shape is:
+
+- project identity and Scala version in `build.sbt`;
+- component version and CNCF runtime compatibility in `project.yaml`;
+- direct library dependencies and project-specific Cozy manifest metadata in
+  `build.sbt`;
+- explicit `publish` / `publishLocal` delegation to the Cozy CAR tasks.
+
+Projects must not add local source generators for build metadata or
+ServiceLoader files. Normal CAR loading discovers the generated component and
+handwritten factory from `component/main.jar`.
 
 Local operator settings such as warehouse and publication output paths belong in
 `.cozy/config.yaml`. That directory is intentionally ignored by Git.
@@ -98,7 +110,7 @@ The normal CAR should not include `component-dependencies.yaml` or bundled
 dependency jars. Runtime compatibility is recorded in `project.yaml` and the CAR
 catalog; runtime libraries are provided by the selected CNCF runtime.
 
-CS-16 does not publish the `0.1.1-SNAPSHOT` CAR. During the later `0.1.1`
+Phase 3 does not publish the `0.1.2-SNAPSHOT` CAR. During the later `0.1.2`
 release, publish with:
 
 ```sh
@@ -159,6 +171,7 @@ Development state is tracked under `docs/phase/`.
 
 - Phase 1: CAR Component Baseline
 - Phase 2: Provider SPI and Descriptor Binding
+- Phase 3: BoK-Grounded Component Reuse via MCP
 
 The long-term strategy is documented in
 `docs/strategy/semantic-integration-engine-development-strategy.md`.

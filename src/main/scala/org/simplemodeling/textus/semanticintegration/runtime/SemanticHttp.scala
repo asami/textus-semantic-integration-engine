@@ -1,0 +1,135 @@
+package org.simplemodeling.textus.semanticintegration.runtime
+
+import cats.syntax.flatMap.*
+import cats.syntax.functor.*
+import cats.~>
+import org.goldenport.Consequence
+import org.goldenport.cncf.context.{ExecutionContext, RuntimeContext}
+import org.goldenport.cncf.http.HttpDriverFactory
+import org.goldenport.cncf.provider.{ProviderCall, ProviderEngine, ProviderRequest}
+import org.goldenport.cncf.unitofwork.{ExecUowM, UnitOfWork, UnitOfWorkInterpreter, UnitOfWorkOp}
+import org.goldenport.protocol.Property
+
+/*
+ * @since   Jul. 14, 2026
+ * @version Jul. 14, 2026
+ * @author  ASAMI, Tomoharu
+ */
+final case class SemanticHttpResponse(
+  statusCode: Int,
+  body: String
+) {
+  def requireSuccess(url: String): Consequence[String] =
+    if (statusCode >= 200 && statusCode < 300)
+      Consequence.success(body)
+    else
+      Consequence.failure(s"HTTP $statusCode while fetching $url: $body")
+}
+
+object SemanticHttp {
+  def get(
+    url: String,
+    headers: Map[String, String] = Map.empty,
+    timeoutseconds: Int = 10,
+    executioncontext: Option[ExecutionContext] = None
+  ): Consequence[SemanticHttpResponse] =
+    _execute("get", url, None, headers, timeoutseconds, executioncontext)
+
+  def post(
+    url: String,
+    body: String,
+    headers: Map[String, String] = Map.empty,
+    timeoutseconds: Int = 10,
+    executioncontext: Option[ExecutionContext] = None
+  ): Consequence[SemanticHttpResponse] =
+    _execute("post", url, Some(body), headers, timeoutseconds, executioncontext)
+
+  private def _execute(
+    method: String,
+    url: String,
+    body: Option[String],
+    headers: Map[String, String],
+    timeoutseconds: Int,
+    executioncontext: Option[ExecutionContext]
+  ): Consequence[SemanticHttpResponse] = {
+    val context = executioncontext.getOrElse(_standalone_execution_context())
+    ProviderEngine.execute(Call(
+      ProviderCall.Core(
+        ProviderRequest(
+          "semantic-http",
+          method,
+          Map("url" -> url, "timeout_seconds" -> timeoutseconds.max(1).toString)
+        ),
+        context,
+        None,
+        context.observability.correlationId
+      ),
+      method,
+      url,
+      body,
+      headers,
+      timeoutseconds.max(1)
+    ))
+  }
+
+  private def _standalone_execution_context(): ExecutionContext =
+    new StandaloneExecution().context
+
+  private final class StandaloneExecution {
+    private val _base = ExecutionContext.create()
+
+    lazy val context: ExecutionContext =
+      ExecutionContext.create(_runtime)
+
+    private lazy val _unit_of_work =
+      new UnitOfWork(context)
+
+    private lazy val _interpreter = new (UnitOfWorkOp ~> Consequence) {
+      def apply[A](operation: UnitOfWorkOp[A]): Consequence[A] =
+        new UnitOfWorkInterpreter(_unit_of_work).interpret(operation)
+    }
+
+    private lazy val _runtime = new RuntimeContext(
+      core = _base.runtime.core.copy(
+        name = "semantic-http",
+        httpDriverOption = Some(HttpDriverFactory.default)
+      ),
+      unitOfWorkSupplier = () => _unit_of_work,
+      unitOfWorkInterpreterFn = _interpreter,
+      commitAction = unitofwork => {
+        val _ = unitofwork.commit()
+        ()
+      },
+      abortAction = unitofwork => {
+        val _ = unitofwork.rollback()
+        ()
+      },
+      disposeAction = _ => (),
+      token = "semantic-http"
+    )
+  }
+
+  private final case class Call(
+    core: ProviderCall.Core,
+    method: String,
+    url: String,
+    body: Option[String],
+    headers: Map[String, String],
+    timeoutseconds: Int
+  ) extends ProviderCall[SemanticHttpResponse] {
+    protected def build_Program: ExecUowM[SemanticHttpResponse] =
+      for {
+        response <- method match {
+          case "get" => http_get(url, headers, _properties)
+          case "post" => http_post(url, body, headers, _properties)
+          case other => throw new IllegalArgumentException(s"Unsupported semantic HTTP method: $other")
+        }
+      } yield SemanticHttpResponse(
+        response.status.code,
+        response.getString.getOrElse("")
+      )
+
+    private def _properties: Vector[Property] =
+      Vector(Property("http.timeout-seconds", timeoutseconds.toString, None))
+  }
+}

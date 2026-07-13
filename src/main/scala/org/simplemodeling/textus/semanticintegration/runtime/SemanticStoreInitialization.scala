@@ -1,17 +1,14 @@
 package org.simplemodeling.textus.semanticintegration.runtime
 
-import java.net.URI
 import java.net.URLEncoder
-import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.nio.charset.StandardCharsets
-import java.time.Duration
 import java.time.Instant
 
 import org.goldenport.Consequence
 
 /*
  * @since   May. 18, 2026
- * @version May. 18, 2026
+ * @version Jul. 14, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class FusekiInitializationConfig(
@@ -125,19 +122,8 @@ object FusekiStoreInitializer {
       .getOrElse(0)
 
   private def _fetch(url: String, timeoutseconds: Int): Consequence[String] =
-    try {
-      val request = HttpRequest.newBuilder(URI.create(url))
-        .timeout(_timeout(timeoutseconds))
-        .GET()
-        .build()
-      val response = _client.send(request, HttpResponse.BodyHandlers.ofString())
-      if (response.statusCode() >= 200 && response.statusCode() < 300)
-        Consequence.success(response.body())
-      else
-        Consequence.failure(s"HTTP ${response.statusCode()} while fetching $url")
-    } catch {
-      case e: Exception => Consequence.failure(e.getMessage)
-    }
+    SemanticHttp.get(url, timeoutseconds = timeoutseconds)
+      .flatMap(_.requireSuccess(url))
 
   private def _post(
     url: String,
@@ -146,27 +132,13 @@ object FusekiStoreInitializer {
     accept: String,
     timeoutseconds: Int
   ): Consequence[String] =
-    try {
-      val request = HttpRequest.newBuilder(URI.create(url))
-        .timeout(_timeout(timeoutseconds))
-        .header("Content-Type", contenttype)
-        .header("Accept", accept)
-        .POST(HttpRequest.BodyPublishers.ofString(body))
-        .build()
-      val response = _client.send(request, HttpResponse.BodyHandlers.ofString())
-      if (response.statusCode() >= 200 && response.statusCode() < 300)
-        Consequence.success(response.body())
-      else
-        Consequence.failure(s"HTTP ${response.statusCode()}: ${response.body()}")
-    } catch {
-      case e: Exception => Consequence.failure(e.getMessage)
-    }
-
-  private def _timeout(timeoutseconds: Int): Duration =
-    Duration.ofSeconds(timeoutseconds.max(1).toLong)
+    SemanticHttp.post(
+      url,
+      body,
+      Map("Content-Type" -> contenttype, "Accept" -> accept),
+      timeoutseconds
+    ).flatMap(_.requireSuccess(url))
 
   private def _job_id(prefix: String): String =
     s"$prefix-${Instant.now().toEpochMilli}"
-
-  private val _client = HttpClient.newHttpClient()
 }

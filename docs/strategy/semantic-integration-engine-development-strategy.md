@@ -26,6 +26,12 @@ scope = internal development strategy
   operation surface.
 - In-memory providers are maintained for connection tests, baseline runtime
   behavior, and provider contract coverage.
+- BoK integration consumes explicit metadata contracts instead of scraping
+  rendered HTML.
+- MCP results carry source references, evidence, provenance, version, and
+  freshness so generative AI can distinguish curated knowledge from inference.
+- BoK terminology grounds generative AI context; it does not train or modify
+  model weights.
 - Legacy SIE providers integrated in stages, not copied wholesale into the
   baseline.
 
@@ -107,31 +113,40 @@ Done.
 **Artifact**
 - `docs/phase/phase-2.md`
 
-### Phase 3: Legacy SIE Provider Integration
+### Phase 3: BoK-Grounded Component Reuse via MCP
 
 **Goal**
-Reconnect the former standalone SIE provider capabilities behind the CAR
-runtime boundary.
+Use BoK-managed component and terminology knowledge to ground generative AI and
+promote CAR/SAR reuse during program design.
 
 **Scope**
-- legacy SIE Fuseki data-loading and RDF ingest behavior behind the RDF DB SPI
-- legacy SIE Chroma data-loading and HTML indexing behavior behind the Vector
-  DB SPI
-- embedding service integration
-- source/document fetch and indexing behavior carried forward from legacy SIE
-- compatibility checks against representative legacy queries
-- preservation of the Phase 2 provider boundary while migrating legacy behavior
+- maintain the repaired `sbt-cozy`/Cozy CAR packaging bridge and verified
+  `cozyBuildCAR` baseline
+- keep project `build.sbt` small and move reusable CAR mechanics to the owning
+  plugin, Cozy runtime, or generated descriptors
+- ingest explicit BoK CAR/SAR catalog, project, artifact, and release metadata
+- project components, versions, capabilities, dependencies, and evidence into
+  KnowledgeSpace through RDF DB and Vector DB SPI contracts
+- expose MCP component search, detail, and reuse recommendation tools
+- expose MCP terminology search and explanation as evidence-bearing grounding
+  context
+- retain real Fuseki and Chroma behavior behind the Phase 2 provider boundary
+- resolve legacy `HtmlIndexer`, embedding, and representative query
+  compatibility responsibilities
 
 **Non-goals**
-- changing the CML operation surface unless Phase 2 reveals a concrete gap
+- training or fine-tuning generative AI models
+- autonomous dependency or source-code modification
+- scraping rendered BoK HTML when explicit metadata is available
 - wholesale copying of the former standalone SIE runtime into the CAR baseline
 - product-facing demo polish
 
 **Status**
-Current, next focus.
+In progress.
 
 **Artifact**
 - `docs/phase/phase-3.md`
+- `docs/phase/phase-3-checklist.md`
 
 ### Phase 4: Development/Demo Verification Surface
 
@@ -177,8 +192,8 @@ Future.
 
 ## Current Priority
 
-The current active development focus is Phase 3: Legacy SIE Provider
-Integration.
+The current active development focus is Phase 3: BoK-Grounded Component Reuse
+via MCP.
 
 Phase 1 and Phase 2 are complete. The next capability work has moved to Phase
 3 because:
@@ -186,17 +201,19 @@ Phase 1 and Phase 2 are complete. The next capability work has moved to Phase
 - the repository has been generated as a Cozy CAR project
 - the CML operation surface exists
 - the handwritten runtime is now provider-bound
-- test and CAR packaging verification have run successfully
+- the test suite and CAR packaging pass with `sbt-cozy 0.1.14` and Cozy CLI
+  `0.2.25`
 - RDF DB and Vector DB SPI contracts exist
 - in-memory provider contracts preserve the local baseline
-- Fuseki and Chroma provider implementation boundaries exist
+- Fuseki and Chroma providers execute HTTP-shaped behavior
+- BoK glossary ingestion and KnowledgeNode projection exist
 
-The active Phase 3 slice is:
+Subphase 3.1 is complete. The active Phase 3 slice is now:
 
-1. implement real Fuseki RDF DB provider behavior behind the RDF DB SPI
-2. implement real Chroma Vector DB provider behavior behind the Vector DB SPI
-3. move legacy SIE data loading, HTML indexing, and embedding behavior behind
-   the provider boundary
+1. define and ingest explicit BoK CAR/SAR component metadata
+2. expose evidence-bearing MCP component discovery and reuse recommendations
+3. expose BoK terminology as MCP grounding context
+4. close the legacy `HtmlIndexer`, embedding, and query compatibility gaps
 
 The Phase 1 and Phase 2 runtime scopes are closed and should not be expanded
 outside their recorded boundaries.
