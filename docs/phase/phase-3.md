@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 3.2 - define the BoK CAR/SAR component metadata
-  contract.
+- Current step: Subphase 3.3 - materialize normalized CAR/SAR component
+  profiles into KnowledgeSpace.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-3-checklist.md` changes, or when verification evidence is added.
@@ -28,9 +28,9 @@ Phase 3 has two product outcomes:
 Grounding means supplying explicit BoK knowledge in MCP tool results and query
 context. It does not mean training, fine-tuning, or modifying model weights.
 
-The phase also closes the current delivery blockers: CAR packaging failure,
-project-local `build.sbt` complexity, and unresolved legacy SIE indexing and
-embedding responsibilities.
+The CAR packaging and project-local build complexity blockers are closed.
+Phase 3 continues with component knowledge materialization, MCP retrieval, and
+the unresolved legacy SIE indexing and embedding responsibilities.
 
 ## Current State
 
@@ -41,6 +41,11 @@ The following implementation already exists:
 - Knowledge store administration operations for Fuseki and Chroma.
 - BoK KnowledgeSource manifest and Cozy `metadata/glossary/terms.json`
   ingestion.
+- BoK KnowledgeSource component resources for catalog, canonical project,
+  repository artifact, and release metadata.
+- A normalized CAR/SAR component profile reader with compatibility,
+  capability, dependency, reference, freshness, evidence, provenance, and
+  warning fields.
 - GlossaryTerm projection into KnowledgeNodes, KnowledgeFrames, evidence, and
   provenance.
 - MCP dispatch for `sie.query`, `sie.explain`, `sie.status`, and
@@ -48,17 +53,19 @@ The following implementation already exists:
 - InformationSpace and KnowledgeSpace projection used by the paper import
   flow.
 
-Verification on 2026-07-14 produced 39 successful tests. CAR packaging then
-failed with `Missing --save` while using `sbt-cozy 0.1.8` and `cozy 0.2.25`.
+Verification on 2026-07-14 repaired the `Missing --save` bridge failure,
+simplified the build, and produced a loadable CAR. Subphase 3.2 focused specs
+then verified the explicit component metadata contract.
 
 The main capability gaps are:
 
-- no BoK CAR/SAR component catalog reader or component KnowledgeNode profile;
+- no component KnowledgeNode/KnowledgeFrame materialization or provider
+  publication;
 - no MCP component search/detail/recommendation tools;
 - no dedicated MCP terminology search/explanation profile;
 - no recorded disposition for legacy `HtmlIndexer`, embedding, and legacy
   query compatibility;
-- duplicated project-local build mechanics and a broken CAR packaging bridge.
+- no recorded disposition for legacy component query compatibility.
 
 ## Execution Procedure
 
@@ -138,6 +145,21 @@ Step 3 - implement and validate readers (`P3-22`):
 - preserve partial component records with warnings when optional metadata is
   missing;
 - avoid downloading or inspecting CAR/SAR binaries on the normal query path.
+
+Completion evidence:
+
+- Cozy emits four relative component resource kinds only for generated
+  publication metadata files.
+- `BokComponentMetadataReader` joins those resources by canonical component
+  identity and accepts both CAR and SAR profiles.
+- Required identity, schema, type, and kind mismatches fail deterministically.
+- Missing optional artifact, release, runtime, capability, dependency, and
+  provenance fields remain observable as profile warnings.
+- Live-shaped current Cozy fixtures distinguish fields emitted by the producer
+  from optional enrichment fields that require a future producer extension or
+  another authoritative resource.
+- The static contract is recorded in
+  `docs/spec/bok-component-metadata-contract.md`.
 
 ### Subphase 3.3: Component Knowledge Materialization
 
@@ -273,7 +295,7 @@ Verified on 2026-07-14 JST:
 | Scala | 3.3.8 |
 | sbt-cozy | 0.1.14 |
 | Cozy CLI | 0.2.25 |
-| CNCF runtime | 0.4.13-SNAPSHOT |
+| CNCF runtime | 0.5.1-SNAPSHOT |
 
 Evidence:
 
@@ -282,7 +304,7 @@ Evidence:
   CNCF build dependency is independent of the CNCF runtime minimum.
 - `sbt show organization`, `name`, `version`, `scalaVersion`, and
   `libraryDependencies` resolved the `project.yaml` values, including Scala
-  `3.3.8`, CAR `0.2.0-SNAPSHOT`, and CNCF `0.4.13-SNAPSHOT`.
+  `3.3.8`, CAR `0.2.0-SNAPSHOT`, and CNCF `0.5.1-SNAPSHOT`.
 - `sbt clean test cozyBuildCar` succeeded with 39 tests and 0 failures.
 - CAR output:
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
@@ -312,7 +334,25 @@ Evidence:
   semantic-integration-engine.mcp.call-tool --name sie.status --arguments '{}'`
   returned `healthy` with `in-memory-rdf`, `in-memory-vector`, and `lexical`.
 
-Subphase 3.1 is complete. Phase 3 remains `IN_PROGRESS` at Subphase 3.2.
+### Subphase 3.2 BoK Component Metadata Contract
+
+Verified on 2026-07-14 JST:
+
+- Cozy `CozyBokKnowledgeSourceSpec` passed 6 tests, including publication of
+  the four relative component metadata resource kinds.
+- SIE `BokComponentMetadataSpec` passed 8 tests covering live-shaped CAR/SAR
+  profiles, explicit enrichment, partial optional metadata, unsupported schema,
+  identity mismatch, absolute-resource rejection, BoK base traversal rejection,
+  and invalid base URI containment through `Consequence`.
+- Full Cozy `sbt -batch test` passed 491 tests in 38 suites.
+- SIE `sbt -batch test cozyBuildCar` passed 47 tests in 6 suites and built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+- SIE resolves `goldenport-cncf 0.5.1-SNAPSHOT` from `project.yaml` and keeps
+  the same version as its declared CNCF runtime minimum and tested version.
+- The reader records artifact URIs but does not fetch CAR/SAR binaries.
+
+Subphase 3.1 and Subphase 3.2 are complete. Phase 3 remains `IN_PROGRESS` at
+Subphase 3.3.
 
 ## Handoff
 

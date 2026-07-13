@@ -172,6 +172,15 @@ that local repository first. Set `TEXTUS_SIE_WAREHOUSE` to use another
 warehouse. After registration, the same setup can resolve from
 `https://www.simplemodeling.org/repository/car`.
 
+## BoK Component Metadata
+
+SIE reads CAR/SAR publication knowledge from relative resources declared by a
+BoK `cncf.knowledge-source.v1` manifest. Cozy publishes catalog, canonical
+project, repository artifact, and release history resources; SIE joins them
+into evidence-bearing component profiles without scraping HTML or downloading
+CAR/SAR archives. The normative resource and profile contract is documented in
+`docs/spec/bok-component-metadata-contract.md`.
+
 ## Development Plan
 
 Development state is tracked under `docs/phase/`.

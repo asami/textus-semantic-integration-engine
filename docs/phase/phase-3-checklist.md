@@ -51,13 +51,13 @@ Closure condition:
 
 ## BoK Component Metadata Contract
 
-- [ ] `P3-20` An explicit BoK resource contract identifies CAR/SAR catalog,
+- [x] `P3-20` An explicit BoK resource contract identifies CAR/SAR catalog,
   canonical project, repository artifact, and release metadata without HTML
   scraping.
-- [ ] `P3-21` A normalized component profile covers identity, CAR/SAR kind,
+- [x] `P3-21` A normalized component profile covers identity, CAR/SAR kind,
   versions, runtime compatibility, capabilities, dependencies, references,
   freshness, evidence, provenance, and warnings.
-- [ ] `P3-22` Component metadata readers accept valid Cozy publication
+- [x] `P3-22` Component metadata readers accept valid Cozy publication
   fixtures, preserve optional-data warnings, and fail malformed required
   identities deterministically.
 - [ ] `P3-23` CAR/SAR components, versions, capabilities, dependencies, and

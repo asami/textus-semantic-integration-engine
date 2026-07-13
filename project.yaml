@@ -23,7 +23,7 @@ build:
   scalaVersion: "3.3.8"
   dependencies:
     compile:
-      - "org.goldenport::goldenport-cncf:0.4.13-SNAPSHOT"
+      - "org.goldenport::goldenport-cncf:0.5.1-SNAPSHOT"
     test:
       - "org.scalatest::scalatest:3.2.10"
 
@@ -39,10 +39,10 @@ packaging:
       domain: "semantic-integration"
     runtime:
       cncf:
-        minimum: "0.4.13-SNAPSHOT"
+        minimum: "0.5.1-SNAPSHOT"
         excluded: []
         tested:
-          - "0.4.13-SNAPSHOT"
+          - "0.5.1-SNAPSHOT"
 
 warehouse:
   repository_artifacts:
