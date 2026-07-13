@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 3.3 - materialize normalized CAR/SAR component
-  profiles into KnowledgeSpace.
+- Current step: Subphase 3.4 - expose evidence-bearing MCP component reuse
+  tools over the materialized CAR/SAR knowledge.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-3-checklist.md` changes, or when verification evidence is added.
@@ -46,6 +46,12 @@ The following implementation already exists:
 - A normalized CAR/SAR component profile reader with compatibility,
   capability, dependency, reference, freshness, evidence, provenance, and
   warning fields.
+- CAR/SAR component, version, capability, dependency, and artifact projection
+  into one validated KnowledgeSpace snapshot alongside glossary terms.
+- Source-owned RDF and Vector dataset replacement/removal contracts with
+  in-memory, Fuseki, and Chroma implementations.
+- Idempotent component provider publication with observable replacement and
+  removal results.
 - GlossaryTerm projection into KnowledgeNodes, KnowledgeFrames, evidence, and
   provenance.
 - MCP dispatch for `sie.query`, `sie.explain`, `sie.status`, and
@@ -59,8 +65,6 @@ then verified the explicit component metadata contract.
 
 The main capability gaps are:
 
-- no component KnowledgeNode/KnowledgeFrame materialization or provider
-  publication;
 - no MCP component search/detail/recommendation tools;
 - no dedicated MCP terminology search/explanation profile;
 - no recorded disposition for legacy `HtmlIndexer`, embedding, and legacy
@@ -179,6 +183,23 @@ Step 2 - index and refresh (`P3-24`, `P3-25`):
 - publish searchable summaries and capabilities through the Vector DB SPI;
 - define idempotent refresh and removal behavior for replaced BoK metadata;
 - keep the in-memory providers usable for contract tests.
+
+Completion evidence:
+
+- `BokComponentKnowledgeProjection` materializes component, version,
+  capability, dependency, and artifact nodes plus structured relationships,
+  runtime/freshness facts, evidence, provenance, and warnings.
+- `ingestBokKnowledgeSource` combines glossary and component materialization
+  into one validated snapshot before replacing KnowledgeSpace.
+- `RdfDbProvider` and `VectorDbProvider` own dataset-scoped `replaceDataset`
+  and `removeDataset` contracts.
+- In-memory providers replace records without duplicates and remove stale
+  records; Fuseki uses a source-owned named graph and Chroma uses source-owned
+  document-set mutation endpoints.
+- KnowledgeStoreAdmin and MCP ingestion responses expose component count,
+  dataset identity, complete/degraded publication state, RDF/Vector status, and
+  provider-specific errors. A degraded update is recovered by retrying the
+  same idempotent BoK ingestion request.
 
 ### Subphase 3.4: MCP Component Reuse Tools
 
@@ -351,8 +372,32 @@ Verified on 2026-07-14 JST:
   the same version as its declared CNCF runtime minimum and tested version.
 - The reader records artifact URIs but does not fetch CAR/SAR binaries.
 
-Subphase 3.1 and Subphase 3.2 are complete. Phase 3 remains `IN_PROGRESS` at
-Subphase 3.3.
+### Subphase 3.3 Component Knowledge Materialization
+
+Verified on 2026-07-14 JST:
+
+- `BokComponentKnowledgeSpec` verifies valid structured snapshots, RDF/Vector
+  publication, duplicate-free repeated replacement, stale-record replacement,
+  and explicit removal with in-memory providers.
+- `ProviderDatasetLifecycleSpec` verifies HTTP-shaped Fuseki named-graph and
+  Chroma document-set replacement/removal contracts.
+- `ComponentFactorySpec` verifies combined glossary/component ingestion,
+  KnowledgeSpace registration, component counts, dataset identity, and both
+  provider publication statuses.
+- Focused Subphase 3.3 validation passed 23 tests in 3 suites, including a
+  one-provider failure and idempotent degraded-state retry.
+- The deployed `docker/ks-14` Chroma adapter implements dataset replacement and
+  removal, deletes stale chunks by `datasetId`, and passes 2 standard-library
+  lifecycle unit tests.
+- Full `sbt --batch test cozyBuildCAR` validation passed 53 tests in 8 suites
+  and built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+- Normal `cncf-car-lint` completed with no FAIL findings. Its remaining WARN
+  entries are the source-tree ABI manifest advisory and the existing raw-string
+  CML value-object advisories; the generated CAR contains its ABI manifest.
+
+Subphase 3.1, Subphase 3.2, and Subphase 3.3 are complete. Phase 3 remains
+`IN_PROGRESS` at Subphase 3.4.
 
 ## Handoff
 

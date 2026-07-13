@@ -13,8 +13,7 @@ import org.goldenport.cncf.information.{
   InformationPublicationRequest,
   InformationSpace
 }
-import org.goldenport.cncf.knowledge.KnowledgeRecordCodec
-import org.goldenport.cncf.knowledge.KnowledgeWorkingSetSnapshot
+import org.goldenport.cncf.knowledge.{KnowledgeRecordCodec, KnowledgeWorkingSet, KnowledgeWorkingSetSnapshot}
 import org.goldenport.cncf.unitofwork.ExecUowM
 import org.goldenport.protocol.operation.OperationResponse
 import org.goldenport.record.Record
@@ -30,6 +29,12 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
   BokKnowledgeSourceProjection,
   BokKnowledgeSourceReader,
   BokKnowledgeSourceReadResult,
+  BokComponentKnowledgeProjection,
+  BokComponentMetadataReader,
+  BokComponentProfile,
+  BokComponentProviderProjection,
+  BokComponentProviderPublisher,
+  BokComponentPublicationResult,
   FusekiInitializationConfig,
   FusekiStoreInitializer,
   InformationKnowledgeEngineProvider,
@@ -569,7 +574,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       ),
       McpToolDescriptor(
         "sie.ingestBokKnowledgeSource",
-        "Read a BoK KnowledgeSource metadata endpoint and materialize glossary terms as KnowledgeNodes.",
+        "Read BoK glossary and CAR/SAR metadata, materialize KnowledgeNodes, and replace provider datasets.",
         """{"type":"object","required":["baseUri"],"properties":{"baseUri":{"type":"string"},"registerKnowledgeSpace":{"type":"boolean"},"includeKnowledgeFrame":{"type":"boolean"}}}"""
       )
     )
@@ -737,38 +742,55 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
     record: Record
   ): Consequence[Record] =
     _ingest_bok_knowledge_source_result(core, record).map { result =>
-      _bok_ingestion_response_record(result.read, result.knowledge, result.knowledgeSpaceState, _include_knowledge_frame(record))
+      _bok_ingestion_response_record(result, _include_knowledge_frame(record))
     }
 
   private def _ingest_bok_knowledge_source_result(
     core: ActionCall.Core,
     record: Record
-  ): Consequence[BokIngestionResult] =
+  ): Consequence[BokIngestionResult] = {
+    val baseuri = _required_string(record, "baseUri")
     for {
-      read <- BokKnowledgeSourceReader.read(_required_string(record, "baseUri"), _config.timeoutSeconds)
-      knowledge = BokKnowledgeSourceProjection.materialize(read)
+      read <- BokKnowledgeSourceReader.read(baseuri, _config.timeoutSeconds)
+      profiles <- read.manifestUri match {
+        case Some(_) => BokComponentMetadataReader.read(baseuri, _config.timeoutSeconds)
+        case None => Consequence.success(Vector.empty[BokComponentProfile])
+      }
+      componentknowledge = BokComponentKnowledgeProjection.materialize(profiles, read.sourceRef, read.baseUri)
+      knowledge = BokKnowledgeSourceProjection.materialize(read).append(componentknowledge)
+      _ <- KnowledgeWorkingSet.load(knowledge.snapshot).map(_ => ())
+      datasetid = BokComponentProviderProjection.datasetId(read.sourceRef)
+      publication <- BokComponentProviderPublisher.replace(_runtime, datasetid, profiles, componentknowledge)
       knowledgestate <- _materialize_knowledge(core, record, knowledge)
-    } yield BokIngestionResult(read, knowledge, knowledgestate)
+    } yield BokIngestionResult(read, profiles, knowledge, publication, knowledgestate)
+  }
 
   private final case class BokIngestionResult(
     read: BokKnowledgeSourceReadResult,
+    profiles: Vector[BokComponentProfile],
     knowledge: KnowledgeMaterializationResult,
+    publication: BokComponentPublicationResult,
     knowledgeSpaceState: String
   )
 
   private def _bok_ingestion_response_record(
-    read: BokKnowledgeSourceReadResult,
-    knowledge: KnowledgeMaterializationResult,
-    knowledgestatus: String,
+    result: BokIngestionResult,
     includeknowledgeframe: Boolean
   ): Record =
     Record.dataAuto(
-      "knowledgeFrameId" -> knowledge.frameId.print,
-      "knowledgeSpaceState" -> knowledgestatus,
-      "termCount" -> read.terms.size,
-      "warningCount" -> read.warnings.size,
-      "knowledgeCounts" -> _knowledge_counts_record(knowledge.counts),
-      "knowledgeFrame" -> Option.when(includeknowledgeframe)(_knowledge_frame_json_string(knowledge))
+      "knowledgeFrameId" -> result.knowledge.frameId.print,
+      "knowledgeSpaceState" -> result.knowledgeSpaceState,
+      "termCount" -> result.read.terms.size,
+      "componentCount" -> result.profiles.size,
+      "warningCount" -> _bok_warning_count(result),
+      "componentDatasetId" -> result.publication.datasetId,
+      "providerPublicationState" -> result.publication.providerPublicationState,
+      "rdfPublicationStatus" -> result.publication.rdf.status,
+      "vectorPublicationStatus" -> result.publication.vector.status,
+      "rdfPublicationError" -> result.publication.rdf.error,
+      "vectorPublicationError" -> result.publication.vector.error,
+      "knowledgeCounts" -> _knowledge_counts_record(result.knowledge.counts),
+      "knowledgeFrame" -> Option.when(includeknowledgeframe)(_knowledge_frame_json_string(result.knowledge))
     )
 
   private def _bok_ingestion_json(
@@ -779,13 +801,23 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       "knowledgeFrameId" -> Json.fromString(result.knowledge.frameId.print),
       "knowledgeSpaceState" -> Json.fromString(result.knowledgeSpaceState),
       "termCount" -> Json.fromInt(result.read.terms.size),
-      "warningCount" -> Json.fromInt(result.read.warnings.size),
+      "componentCount" -> Json.fromInt(result.profiles.size),
+      "warningCount" -> Json.fromInt(_bok_warning_count(result)),
+      "componentDatasetId" -> Json.fromString(result.publication.datasetId),
+      "providerPublicationState" -> Json.fromString(result.publication.providerPublicationState),
+      "rdfPublicationStatus" -> Json.fromString(result.publication.rdf.status),
+      "vectorPublicationStatus" -> Json.fromString(result.publication.vector.status),
+      "rdfPublicationError" -> result.publication.rdf.error.map(Json.fromString).getOrElse(Json.Null),
+      "vectorPublicationError" -> result.publication.vector.error.map(Json.fromString).getOrElse(Json.Null),
       "knowledgeCounts" -> _knowledge_counts_json(result.knowledge.counts)
     )
     Json.obj((base ++ Option.when(includeknowledgeframe)(
       "knowledgeFrame" -> Json.fromString(_knowledge_frame_json_string(result.knowledge))
     )): _*)
   }
+
+  private def _bok_warning_count(result: BokIngestionResult): Int =
+    result.read.warnings.size + result.profiles.map(_.warnings.size).sum
 
   private def _query_json(
     query: String,

@@ -181,6 +181,16 @@ into evidence-bearing component profiles without scraping HTML or downloading
 CAR/SAR archives. The normative resource and profile contract is documented in
 `docs/spec/bok-component-metadata-contract.md`.
 
+`ingestBokKnowledgeSource` materializes those profiles together with glossary
+terms in one KnowledgeSpace snapshot. Component, version, capability,
+dependency, and artifact structure is replaced as one source-owned RDF dataset,
+while searchable component summaries and capabilities are replaced as one
+source-owned Vector dataset. Repeated ingestion is idempotent, and replacement
+or removal of BoK component metadata removes stale provider records.
+Provider mutations return `complete` only when both RDF and Vector updates
+succeed. A one-sided failure returns `degraded` with provider-specific errors;
+the same idempotent ingestion request is the recovery operation.
+
 ## Development Plan
 
 Development state is tracked under `docs/phase/`.

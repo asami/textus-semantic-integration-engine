@@ -10,7 +10,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 
 /*
  * @since   May. 15, 2026
- * @version May. 20, 2026
+ *  version May. 20, 2026
+ * @version Jul. 14, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class ProviderStatus(
@@ -44,12 +45,49 @@ final case class RdfConcept(
   metadata: Option[String]
 )
 
+final case class RdfRelation(
+  subject: String,
+  predicate: String,
+  target: String,
+  metadata: Option[String] = None
+)
+
+final case class RdfDataset(
+  datasetId: String,
+  concepts: Vector[RdfConcept],
+  relations: Vector[RdfRelation]
+)
+
+final case class VectorDocument(
+  documentId: String,
+  title: Option[String],
+  uri: Option[String],
+  content: String,
+  metadata: Option[String]
+)
+
+final case class VectorDataset(
+  datasetId: String,
+  documents: Vector[VectorDocument]
+)
+
+final case class ProviderMutationResult(
+  datasetId: String,
+  status: String,
+  recordCount: Int,
+  error: Option[String] = None
+)
+
 trait RdfDbProvider {
   def name: String
 
   def status(detail: Option[String]): ProviderStatus
 
   def publishConcept(concept: RdfConcept): Consequence[String]
+
+  def replaceDataset(dataset: RdfDataset): Consequence[ProviderMutationResult]
+
+  def removeDataset(datasetid: String): Consequence[ProviderMutationResult]
 
   def searchConcepts(
     text: String,
@@ -80,6 +118,10 @@ trait VectorDbProvider {
     overlap: Option[Int],
     metadata: Option[String]
   ): Consequence[IndexDocumentResult]
+
+  def replaceDataset(dataset: VectorDataset): Consequence[ProviderMutationResult]
+
+  def removeDataset(datasetid: String): Consequence[ProviderMutationResult]
 
   def search(
     text: String,

@@ -60,12 +60,12 @@ Closure condition:
 - [x] `P3-22` Component metadata readers accept valid Cozy publication
   fixtures, preserve optional-data warnings, and fail malformed required
   identities deterministically.
-- [ ] `P3-23` CAR/SAR components, versions, capabilities, dependencies, and
+- [x] `P3-23` CAR/SAR components, versions, capabilities, dependencies, and
   artifacts are materialized as structured KnowledgeSpace objects with source
   evidence.
-- [ ] `P3-24` Component structure is published through RDF DB SPI and searchable
+- [x] `P3-24` Component structure is published through RDF DB SPI and searchable
   component text/capabilities are published through Vector DB SPI.
-- [ ] `P3-25` Component ingestion is idempotent and has observable refresh,
+- [x] `P3-25` Component ingestion is idempotent and has observable refresh,
   replacement, and removal behavior.
 
 ## MCP Component Reuse

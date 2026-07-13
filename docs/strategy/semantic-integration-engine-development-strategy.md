@@ -214,16 +214,16 @@ Phase 1 and Phase 2 are complete. The next capability work has moved to Phase
 - Fuseki and Chroma providers execute HTTP-shaped behavior
 - BoK glossary ingestion and KnowledgeNode projection exist
 
-Subphase 3.1 and Subphase 3.2 are complete. Cozy now advertises explicit
-component publication resources, and SIE normalizes their CAR/SAR metadata
-without HTML or archive inspection. The active Phase 3 slice is now:
+Subphase 3.1 through Subphase 3.3 are complete. Cozy advertises explicit
+component publication resources; SIE normalizes their CAR/SAR metadata,
+materializes structured component knowledge, and replaces source-owned RDF and
+Vector datasets without HTML or archive inspection. The active Phase 3 slice
+is now:
 
-1. materialize normalized component profiles through the RDF DB and Vector DB
-   provider boundaries
-2. define idempotent component metadata refresh, replacement, and removal
-3. expose evidence-bearing MCP component discovery and reuse recommendations
-4. expose BoK terminology as MCP grounding context
-5. close the legacy `HtmlIndexer`, embedding, and query compatibility gaps
+1. expose evidence-bearing MCP component discovery and reuse recommendations
+2. expose BoK terminology as MCP grounding context
+3. close the legacy `HtmlIndexer`, embedding, and query compatibility gaps
+4. verify component reuse and terminology grounding end to end
 
 The Phase 1 and Phase 2 runtime scopes are closed and should not be expanded
 outside their recorded boundaries.

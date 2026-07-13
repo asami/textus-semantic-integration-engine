@@ -12,7 +12,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 
 /*
  * @since   May. 15, 2026
- * @version May. 20, 2026
+ *  version May. 20, 2026
+ * @version Jul. 14, 2026
  * @author  ASAMI, Tomoharu
  */
 final class InMemoryRdfDbProvider(
@@ -20,14 +21,17 @@ final class InMemoryRdfDbProvider(
 ) extends RdfDbProvider {
   override val name: String = "in-memory-rdf"
 
-  private var _concepts: Vector[RdfConcept] = initialconcepts
+  private var _legacy_concepts: Vector[RdfConcept] = initialconcepts
+  private var _datasets: Map[String, RdfDataset] = Map.empty
 
   override def status(detail: Option[String]): ProviderStatus = synchronized {
     ProviderStatus(
       name = name,
       kind = "rdf",
       readiness = ProviderStatus.READY,
-      detail = detail.map(_ => s"concepts=${_concepts.size}")
+      detail = detail.map(_ =>
+        s"concepts=${_all_concepts.size}, relations=${_datasets.valuesIterator.map(_.relations.size).sum}, datasets=${_datasets.size}"
+      )
     )
   }
 
@@ -36,7 +40,7 @@ final class InMemoryRdfDbProvider(
     limit: Int
   ): Consequence[Vector[RdfConcept]] = synchronized {
     val terms = _terms(text)
-    val result = _concepts
+    val result = _all_concepts
       .map(concept => concept -> _score(terms, _concept_text(concept)))
       .filter(_._2 > 0.0)
       .sortBy { case (concept, score) => (-score, concept.id) }
@@ -46,8 +50,23 @@ final class InMemoryRdfDbProvider(
   }
 
   override def publishConcept(concept: RdfConcept): Consequence[String] = synchronized {
-    _concepts = _concepts.filterNot(_.id == concept.id) :+ concept
+    _legacy_concepts = _legacy_concepts.filterNot(_.id == concept.id) :+ concept
     Consequence.success("published")
+  }
+
+  override def replaceDataset(dataset: RdfDataset): Consequence[ProviderMutationResult] = synchronized {
+    _datasets = _datasets.updated(dataset.datasetId, dataset)
+    Consequence.success(ProviderMutationResult(
+      dataset.datasetId,
+      "replaced",
+      dataset.concepts.size + dataset.relations.size
+    ))
+  }
+
+  override def removeDataset(datasetid: String): Consequence[ProviderMutationResult] = synchronized {
+    val removed = _datasets.get(datasetid).toVector.map(x => x.concepts.size + x.relations.size).sum
+    _datasets = _datasets.removed(datasetid)
+    Consequence.success(ProviderMutationResult(datasetid, "removed", removed))
   }
 
   override def explainEntity(
@@ -55,7 +74,7 @@ final class InMemoryRdfDbProvider(
     id: String,
     limit: Int
   ): Consequence[Vector[SemanticChunk]] = synchronized {
-    val matched = _concepts.filter { concept =>
+    val matched = _all_concepts.filter { concept =>
       val idmatched = concept.id == id || concept.label == id
       val typematched = concept.entityType.forall(_.equalsIgnoreCase(entitytype))
       idmatched && typematched
@@ -88,6 +107,13 @@ final class InMemoryRdfDbProvider(
       metadata = concept.metadata.orElse(Some("provider=in-memory-rdf"))
     )
 
+  private def _all_concepts: Vector[RdfConcept] =
+    (_legacy_concepts ++ _datasets.valuesIterator.flatMap(_.concepts).toVector)
+      .groupBy(_.id)
+      .valuesIterator
+      .map(_.last)
+      .toVector
+
   private def _concept_text(concept: RdfConcept): String =
     Vector(
       Some(concept.id),
@@ -119,13 +145,17 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
 
   private var _sources: Map[String, SemanticSource] = Map.empty
   private var _chunks: Vector[SemanticChunk] = Vector.empty
+  private var _datasets: Map[String, VectorDataset] = Map.empty
+  private var _dataset_chunks: Map[String, Vector[SemanticChunk]] = Map.empty
 
   override def status(detail: Option[String]): ProviderStatus = synchronized {
     ProviderStatus(
       name = name,
       kind = "vector",
       readiness = ProviderStatus.READY,
-      detail = detail.map(_ => s"sources=${_sources.size}, chunks=${_chunks.size}")
+      detail = detail.map(_ =>
+        s"sources=${_sources.size}, chunks=${_all_chunks.size}, datasets=${_datasets.size}"
+      )
     )
   }
 
@@ -163,15 +193,30 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
     }
   }
 
+  override def replaceDataset(dataset: VectorDataset): Consequence[ProviderMutationResult] = synchronized {
+    val chunks = _chunks_for_dataset(dataset, 800, 100)
+    _datasets = _datasets.updated(dataset.datasetId, dataset)
+    _dataset_chunks = _dataset_chunks.updated(dataset.datasetId, chunks)
+    Consequence.success(ProviderMutationResult(dataset.datasetId, "replaced", dataset.documents.size))
+  }
+
+  override def removeDataset(datasetid: String): Consequence[ProviderMutationResult] = synchronized {
+    val removed = _datasets.get(datasetid).map(_.documents.size).getOrElse(0)
+    _datasets = _datasets.removed(datasetid)
+    _dataset_chunks = _dataset_chunks.removed(datasetid)
+    Consequence.success(ProviderMutationResult(datasetid, "removed", removed))
+  }
+
   override def search(
     text: String,
     sourceid: Option[String],
     limit: Option[Int]
   ): Consequence[Vector[SemanticChunk]] = synchronized {
     val terms = _terms(text)
+    val chunks = _all_chunks
     val scoped = sourceid match {
-      case Some(id) => _chunks.filter(_.sourceId == id)
-      case None => _chunks
+      case Some(id) => chunks.filter(_.sourceId == id)
+      case None => chunks
     }
     val result = scoped
       .map(chunk => chunk.copy(score = Some(_score(terms, chunk))))
@@ -199,8 +244,46 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
         _chunks.filterNot(c => targetids.contains(c.sourceId)) ++ rebuilt
       else
         rebuilt
-    JobResult(_job_id(), "rebuilt", rebuilt.size)
+    val datasets = sourceid match {
+      case Some(id) => _datasets.get(id).toVector
+      case None => _datasets.values.toVector
+    }
+    val datasetchunks = datasets.map(x => x.datasetId -> _chunks_for_dataset(
+      x,
+      chunksize.getOrElse(800),
+      overlap.getOrElse(100)
+    ))
+    _dataset_chunks =
+      if (sourceid.isDefined)
+        _dataset_chunks ++ datasetchunks
+      else
+        datasetchunks.toMap
+    JobResult(_job_id(), "rebuilt", rebuilt.size + datasetchunks.map(_._2.size).sum)
   }
+
+  private def _all_chunks: Vector[SemanticChunk] =
+    _chunks ++ _dataset_chunks.valuesIterator.flatten.toVector
+
+  private def _chunks_for_dataset(
+    dataset: VectorDataset,
+    chunksize: Int,
+    overlap: Int
+  ): Vector[SemanticChunk] =
+    dataset.documents.flatMap { document =>
+      _chunk(
+        SemanticSource(
+          sourceId = dataset.datasetId,
+          title = document.title,
+          uri = document.uri,
+          content = document.content,
+          mediaType = Some("text/plain"),
+          metadata = document.metadata
+        ),
+        document.documentId,
+        chunksize,
+        overlap
+      )
+    }
 
   private def _chunk(
     source: SemanticSource,

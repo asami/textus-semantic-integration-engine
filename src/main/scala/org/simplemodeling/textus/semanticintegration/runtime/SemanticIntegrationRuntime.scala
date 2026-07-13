@@ -3,16 +3,20 @@ package org.simplemodeling.textus.semanticintegration.runtime
 import org.goldenport.Consequence
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderStatus,
+  ProviderMutationResult,
   RdfDbProvider,
   RdfConcept,
+  RdfDataset,
   SemanticProviderFactory,
   SemanticProviderSet,
+  VectorDataset,
   VectorDbProvider
 }
 
 /*
  * @since   May. 15, 2026
- * @version May. 20, 2026
+ *  version May. 20, 2026
+ * @version Jul. 14, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class SemanticSource(
@@ -115,6 +119,18 @@ final class SemanticIntegrationRuntime(
 
   def publishRdfConcept(concept: RdfConcept): Consequence[String] =
     rdfdb.publishConcept(concept)
+
+  def replaceRdfDataset(dataset: RdfDataset): Consequence[ProviderMutationResult] =
+    rdfdb.replaceDataset(dataset)
+
+  def removeRdfDataset(datasetid: String): Consequence[ProviderMutationResult] =
+    rdfdb.removeDataset(datasetid)
+
+  def replaceVectorDataset(dataset: VectorDataset): Consequence[ProviderMutationResult] =
+    vectordb.replaceDataset(dataset)
+
+  def removeVectorDataset(datasetid: String): Consequence[ProviderMutationResult] =
+    vectordb.removeDataset(datasetid)
 
   def explain(
     entitytype: String,

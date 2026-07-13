@@ -16,7 +16,8 @@ import org.scalatest.wordspec.AnyWordSpec
 
 /*
  * @since   May. 18, 2026
- * @version Jun. 28, 2026
+ *  version Jun. 28, 2026
+ * @version Jul. 14, 2026
  * @author  ASAMI, Tomoharu
  */
 class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVocabulary {
@@ -281,6 +282,44 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         record should have_record_int_value("warningCount", 0)
         record should have_record_string("knowledgeFrame")
         component.knowledgeSpace.counts.frameCount shouldBe 0
+      }
+
+      "materializes glossary and CAR metadata as one provider-backed snapshot" in {
+        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+
+        Given("a BoK KnowledgeSource containing glossary and reusable CAR metadata")
+        val root = _bok_component_root()
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+        val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
+          null,
+          Record.dataAuto("baseUri" -> root.toUri.toString)
+        )
+        val core = ActionCall.Core(
+          action,
+          ExecutionContext.create(),
+          Some(component),
+          None
+        )
+
+        When("the complete BoK source is ingested")
+        val response = factory.KnowledgeStoreAdmin
+          .createIngestBokKnowledgeSourceActionCall(core, action)
+          .execute()
+          .toOption
+          .get
+        val record = response.asInstanceOf[OperationResponse.RecordResponse].record
+
+        Then("one combined snapshot and both provider replacement results are observable")
+        record should have_record_int_value("termCount", 1)
+        record should have_record_int_value("componentCount", 1)
+        record should have_record_string_containing("componentDatasetId", "bok-components")
+        record should have_record_string_containing("providerPublicationState", "complete")
+        record should have_record_string_containing("rdfPublicationStatus", "replaced")
+        record should have_record_string_containing("vectorPublicationStatus", "replaced")
+        component.knowledgeSpace.status.isReady shouldBe true
+        component.knowledgeSpace.counts.nodeCount should be > 3
+        component.knowledgeSpace.counts.relationshipCount should be > 1
       }
 
       "records fallback warnings for current Cozy BoK layout" in {
@@ -681,6 +720,59 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           |}""".stripMargin
       )
     _write(root.resolve("metadata/glossary/terms.json"), _bok_terms_json)
+    root
+  }
+
+  private def _bok_component_root(): Path = {
+    val root = _bok_root(withmanifest = true)
+    _write(
+      root.resolve("metadata/cncf/knowledge-source.json"),
+      """{
+        |  "schemaVersion": "cncf.knowledge-source.v1",
+        |  "kind": "bok-site",
+        |  "id": "knowledgehub",
+        |  "sourceRef": {"kind": "bok-site", "value": "knowledgehub", "uri": "https://example.com/"},
+        |  "resources": [
+        |    {"kind": "glossary-terms", "href": "metadata/glossary/terms.json", "mediaType": "application/json"},
+        |    {"kind": "component-catalog-project", "href": "metadata/catalog/projects/textus-account.json", "mediaType": "application/json"},
+        |    {"kind": "component-project-metadata", "href": "metadata/projects/textus-account/metadata.json", "mediaType": "application/json"}
+        |  ]
+        |}""".stripMargin
+    )
+    _write(
+      root.resolve("metadata/catalog/projects/textus-account.json"),
+      """{
+        |  "schema": "cozy.publish-project.v1",
+        |  "type": "catalog-project",
+        |  "project": {
+        |    "name": "textus-account",
+        |    "title": "Textus Account",
+        |    "kind": "car",
+        |    "metadata": "metadata/projects/textus-account/metadata"
+        |  }
+        |}""".stripMargin
+    )
+    _write(
+      root.resolve("metadata/projects/textus-account/metadata.json"),
+      """{
+        |  "schema": "cozy.publish-project.v1",
+        |  "type": "project-metadata",
+        |  "sourceRepository": "textus-account",
+        |  "sourcePath": ".",
+        |  "sourceCommit": "0123456789abcdef",
+        |  "project": {
+        |    "name": "textus-account",
+        |    "title": "Textus Account",
+        |    "kind": "car",
+        |    "version": "0.2.0",
+        |    "summary": "Reusable account component.",
+        |    "runtime": {"cncf": {"minimum": "0.5.1-SNAPSHOT", "tested": ["0.5.1-SNAPSHOT"]}},
+        |    "services": [{"name": "Account", "operations": ["signup"]}],
+        |    "dependencies": [{"name": "textus-core", "version": "0.1.0", "kind": "car"}]
+        |  },
+        |  "publication": {"path": "components/textus/textus-account"}
+        |}""".stripMargin
+    )
     root
   }
 

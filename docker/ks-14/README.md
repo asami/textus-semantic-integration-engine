@@ -28,6 +28,16 @@ the dataset is empty. Vector data is loaded through the adapter API:
 docker/ks-14/scripts/import-vector-provider.sh
 ```
 
+The adapter also owns source-scoped component dataset lifecycle endpoints used
+by BoK ingestion:
+
+- `POST /api/v1/collections/{collection}/datasets/replace`
+- `POST /api/v1/collections/{collection}/datasets/remove`
+
+Replacement deletes stale chunks for the same `datasetId` before indexing the
+current component documents. Removal deletes every chunk owned by that
+`datasetId`.
+
 ## Start Local CNCF / textus-sie
 
 ```sh

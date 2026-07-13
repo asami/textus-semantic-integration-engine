@@ -408,8 +408,8 @@ BokKnowledgeSourceIngestionResponse
 
 ##### DESCRIPTION
 
-Read a BoK KnowledgeSource metadata endpoint and materialize glossary terms as
-GlossaryTerm-backed KnowledgeNodes.
+Read a BoK KnowledgeSource metadata endpoint, materialize glossary terms and
+CAR/SAR component metadata, and replace the corresponding provider datasets.
 
 ## InformationImport
 
@@ -858,7 +858,14 @@ Output response for BoK KnowledgeSource metadata ingestion.
 | knowledgeFrameId | string | 1 |
 | knowledgeSpaceState | string | 1 |
 | termCount | int | 1 |
+| componentCount | int | 1 |
 | warningCount | int | 1 |
+| componentDatasetId | string | 1 |
+| providerPublicationState | string | 1 |
+| rdfPublicationStatus | string | 1 |
+| vectorPublicationStatus | string | 1 |
+| rdfPublicationError | string | ? |
+| vectorPublicationError | string | ? |
 | knowledgeCounts | KnowledgeCounts | ? |
 | knowledgeFrame | string | ? |
 

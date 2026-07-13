@@ -55,10 +55,19 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
   ): Consequence[Vector[RdfConcept]] = {
     val sparql =
       s"""SELECT ?s ?label ?description ?type WHERE {
-         |  ?s ?p ?o .
-         |  OPTIONAL { ?s <http://www.w3.org/2000/01/rdf-schema#label> ?label . }
-         |  OPTIONAL { ?s <http://www.w3.org/2000/01/rdf-schema#comment> ?description . }
-         |  OPTIONAL { ?s a ?type . }
+         |  {
+         |    ?s ?p ?o .
+         |    OPTIONAL { ?s <http://www.w3.org/2000/01/rdf-schema#label> ?label . }
+         |    OPTIONAL { ?s <http://www.w3.org/2000/01/rdf-schema#comment> ?description . }
+         |    OPTIONAL { ?s a ?type . }
+         |  } UNION {
+         |    GRAPH ?graph {
+         |      ?s ?p ?o .
+         |      OPTIONAL { ?s <http://www.w3.org/2000/01/rdf-schema#label> ?label . }
+         |      OPTIONAL { ?s <http://www.w3.org/2000/01/rdf-schema#comment> ?description . }
+         |      OPTIONAL { ?s a ?type . }
+         |    }
+         |  }
          |  FILTER(CONTAINS(LCASE(CONCAT(STR(?s), " ", STR(?label), " ", STR(?description))), LCASE("${_sparql_string(text)}")))
          |} LIMIT ${limit.max(0)}""".stripMargin
     _sparql(sparql).map { json =>
@@ -84,6 +93,29 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
     ).map(_ => "published")
   }
 
+  override def replaceDataset(dataset: RdfDataset): Consequence[ProviderMutationResult] = {
+    val graph = _dataset_iri(dataset.datasetId)
+    val triples = (
+      dataset.concepts.flatMap(_concept_triples_vector) ++
+        dataset.relations.map(_relation_triple)
+    ).mkString(" ")
+    val delete = s"DELETE WHERE { GRAPH <$graph> { ?s ?p ?o . } }"
+    val update =
+      if (triples.isEmpty)
+        delete
+      else
+        s"$delete; INSERT DATA { GRAPH <$graph> { $triples } }"
+    _update(update).map(_ => ProviderMutationResult(
+      dataset.datasetId,
+      "replaced",
+      dataset.concepts.size + dataset.relations.size
+    ))
+  }
+
+  override def removeDataset(datasetid: String): Consequence[ProviderMutationResult] =
+    _update(s"DELETE WHERE { GRAPH <${_dataset_iri(datasetid)}> { ?s ?p ?o . } }")
+      .map(_ => ProviderMutationResult(datasetid, "removed", 0))
+
   override def explainEntity(
     entitytype: String,
     id: String,
@@ -91,7 +123,9 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
   ): Consequence[Vector[SemanticChunk]] = {
     val sparql =
       s"""SELECT ?p ?o WHERE {
-         |  <${_iri(id)}> ?p ?o .
+         |  { <${_iri(id)}> ?p ?o . }
+         |  UNION
+         |  { GRAPH ?graph { <${_iri(id)}> ?p ?o . } }
          |} LIMIT ${limit.max(0)}""".stripMargin
     _sparql(sparql).map { json =>
       _bindings(json).zipWithIndex.map { case (binding, index) =>
@@ -133,6 +167,14 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
     }
   }
 
+  private def _update(update: String): Consequence[String] =
+    _http_post(
+      _update_url,
+      "update=" + URLEncoder.encode(update, StandardCharsets.UTF_8),
+      "application/x-www-form-urlencoded",
+      "application/json"
+    )
+
   private def _bindings(json: Json): Vector[JsonObject] =
     json.hcursor.downField("results").downField("bindings").focus
       .flatMap(_.asArray)
@@ -152,7 +194,10 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
   private def _sparql_string(value: String): String =
     value.replace("\\", "\\\\").replace("\"", "\\\"")
 
-  private def _concept_triples(concept: RdfConcept): String = {
+  private def _concept_triples(concept: RdfConcept): String =
+    _concept_triples_vector(concept).mkString(" ")
+
+  private def _concept_triples_vector(concept: RdfConcept): Vector[String] = {
     val subject = s"<${_iri(concept.id)}>"
     val label = s"""$subject <http://www.w3.org/2000/01/rdf-schema#label> "${_sparql_string(concept.label)}" ."""
     val description = concept.description.toVector.map(x =>
@@ -161,8 +206,20 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
     val entitytype = concept.entityType.toVector.map(x =>
       s"""$subject a <${_iri(x)}> ."""
     )
-    (Vector(label) ++ description ++ entitytype).mkString(" ")
+    val metadata = concept.metadata.toVector.map(x =>
+      s"""$subject <urn:textus:sie:metadata> "${_sparql_string(x)}" ."""
+    )
+    Vector(label) ++ description ++ entitytype ++ metadata
   }
+
+  private def _relation_triple(relation: RdfRelation): String =
+    s"<${_iri(relation.subject)}> <${_iri(relation.predicate)}> <${_iri(relation.target)}> ."
+
+  private def _dataset_iri(datasetid: String): String =
+    if (datasetid.startsWith("http://") || datasetid.startsWith("https://") || datasetid.startsWith("urn:"))
+      _iri(datasetid)
+    else
+      s"urn:textus:sie:dataset:${_chunk_id(datasetid)}"
 
   private def _iri(value: String): String =
     value.replace("<", "").replace(">", "")
@@ -257,6 +314,41 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
         documentId = cursor.downField("documentId").as[String].getOrElse(documentid.getOrElse(sourceid)),
         chunkCount = cursor.downField("chunkCount").as[Int].getOrElse(0),
         status = cursor.downField("status").as[String].getOrElse("indexed")
+      )
+    }
+
+  override def replaceDataset(dataset: VectorDataset): Consequence[ProviderMutationResult] =
+    _post_json(
+      "datasets/replace",
+      Json.obj(
+        "datasetId" -> Json.fromString(dataset.datasetId),
+        "documents" -> Json.fromValues(dataset.documents.map { document =>
+          Json.obj(
+            "documentId" -> Json.fromString(document.documentId),
+            "title" -> document.title.map(Json.fromString).getOrElse(Json.Null),
+            "uri" -> document.uri.map(Json.fromString).getOrElse(Json.Null),
+            "content" -> Json.fromString(document.content),
+            "metadata" -> document.metadata.map(Json.fromString).getOrElse(Json.Null)
+          )
+        })
+      )
+    ).map { json =>
+      ProviderMutationResult(
+        dataset.datasetId,
+        json.hcursor.downField("status").as[String].getOrElse("replaced"),
+        json.hcursor.downField("recordCount").as[Int].getOrElse(dataset.documents.size)
+      )
+    }
+
+  override def removeDataset(datasetid: String): Consequence[ProviderMutationResult] =
+    _post_json(
+      "datasets/remove",
+      Json.obj("datasetId" -> Json.fromString(datasetid))
+    ).map { json =>
+      ProviderMutationResult(
+        datasetid,
+        json.hcursor.downField("status").as[String].getOrElse("removed"),
+        json.hcursor.downField("recordCount").as[Int].getOrElse(0)
       )
     }
 

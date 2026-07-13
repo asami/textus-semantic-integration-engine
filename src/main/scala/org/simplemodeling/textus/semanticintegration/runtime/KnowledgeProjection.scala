@@ -7,7 +7,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
 
 /*
  * @since   May. 18, 2026
- * @version May. 18, 2026
+ * @version Jul. 14, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class KnowledgeMaterializationResult(
@@ -19,6 +19,16 @@ final case class KnowledgeMaterializationResult(
       case org.goldenport.Consequence.Success(workingset) => workingset.counts
       case _ => KnowledgeWorkingSetCounts()
     }
+
+  def append(rhs: KnowledgeMaterializationResult): KnowledgeMaterializationResult =
+    copy(snapshot = KnowledgeWorkingSetSnapshot(
+      nodes = snapshot.nodes ++ rhs.snapshot.nodes,
+      relationships = snapshot.relationships ++ rhs.snapshot.relationships,
+      evidence = snapshot.evidence ++ rhs.snapshot.evidence,
+      provenance = snapshot.provenance ++ rhs.snapshot.provenance,
+      frames = snapshot.frames ++ rhs.snapshot.frames,
+      facts = snapshot.facts ++ rhs.snapshot.facts
+    ))
 }
 
 object KnowledgeProjection {

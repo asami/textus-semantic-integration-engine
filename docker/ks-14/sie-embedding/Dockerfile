@@ -14,6 +14,7 @@ RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r /app/requirements.txt
 
 COPY chroma_adapter.py /app/chroma_adapter.py
+COPY dataset_lifecycle.py /app/dataset_lifecycle.py
 
 EXPOSE 8081
 
