@@ -124,6 +124,12 @@ promote CAR/SAR reuse during program design.
   `cozyBuildCAR` baseline
 - keep project `build.sbt` small and move reusable CAR mechanics to the owning
   plugin, Cozy runtime, or generated descriptors
+- keep CAR identity, Scala version, exact development dependencies, descriptor
+  metadata, and runtime compatibility centralized in `project.yaml`
+- distinguish the CNCF version used to compile/test the CAR from the CNCF
+  runtime compatibility range required to execute it
+- remain aligned with Cozy's CAR project scaffold contract rather than
+  maintaining an SIE-specific build shape
 - ingest explicit BoK CAR/SAR catalog, project, artifact, and release metadata
 - project components, versions, capabilities, dependencies, and evidence into
   KnowledgeSpace through RDF DB and Vector DB SPI contracts

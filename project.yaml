@@ -9,7 +9,7 @@ project:
     name: "textus-semantic-integration-engine"
     className: "SemanticIntegrationEngine"
     displayName: "Textus Semantic Integration Engine"
-    version: "0.1.2-SNAPSHOT"
+    version: "0.2.0-SNAPSHOT"
   summary: "Semantic retrieval and knowledge integration component for Textus applications."
   summary_i18n:
     ja: Textus アプリケーション向けの意味検索・知識統合コンポーネントです。
@@ -19,6 +19,14 @@ project:
       RDF DB、Vector DB、意味検索、KnowledgeFrame 投影、KnowledgeSpace 登録、
       MCP 向け query/explain/status 操作を再利用可能な CNCF コンポーネントとして提供します。
 
+build:
+  scalaVersion: "3.3.8"
+  dependencies:
+    compile:
+      - "org.goldenport::goldenport-cncf:0.4.13-SNAPSHOT"
+    test:
+      - "org.scalatest::scalatest:3.2.10"
+
 publication:
   source_manifest:
     enabled: false
@@ -26,6 +34,9 @@ publication:
 packaging:
   kind: car
   car:
+    manifest_metadata:
+      boundedContext: "knowledge"
+      domain: "semantic-integration"
     runtime:
       cncf:
         minimum: "0.4.13-SNAPSHOT"

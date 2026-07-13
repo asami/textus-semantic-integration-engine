@@ -28,11 +28,13 @@ Closure condition:
   matrix is recorded with one verified combination.
 - [x] `P3-11` `cozyBuildCAR` no longer fails with `Missing --save`, and a
   regression test covers the sbt bridge package output argument.
-- [x] `P3-12` `build.sbt` contains only project identity, direct dependencies,
-  and project-specific plugin settings; reusable CAR mechanics are owned by
-  `sbt-cozy`, Cozy, or generated descriptors.
-- [x] `P3-13` Version and runtime compatibility values have an explicit source
-  of truth and are not duplicated by project-local lookup code.
+- [x] `P3-12` `project.yaml` owns CAR identity, Scala version, direct build
+  dependencies, descriptor metadata, and runtime compatibility; `build.sbt`
+  only projects that metadata into SBT and selects project-specific Cozy
+  behavior.
+- [x] `P3-13` The exact CNCF development dependency and the CNCF runtime
+  compatibility contract are represented by separate `project.yaml` fields;
+  no dependency version is sourced from the runtime minimum.
 - [x] `P3-14` The simplified build preserves generated source reuse, normal CAR
   class-scan discovery, runtime metadata, and expected CAR contents.
 - [x] `P3-15` `project.yaml` supplies the component identity, Scala package,
@@ -41,6 +43,11 @@ Closure condition:
 - [x] `P3-16` No invalid ServiceLoader metadata is emitted, normal CAR
   class-scan discovery succeeds, and standard `publish` / `publishLocal`
   delegate to Cozy CAR publication tasks.
+- [x] `P3-17` Cozy `init component` and `car-sbt-project` generate the same
+  `project.yaml` metadata-ownership contract for `car` and `car-sar` layouts.
+- [x] `P3-18` Mandatory CAR lint recognizes `project.yaml` development
+  dependencies and `sbt-cozy` standard publication wiring without obsolete
+  static `build.sbt` failures.
 
 ## BoK Component Metadata Contract
 

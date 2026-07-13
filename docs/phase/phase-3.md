@@ -79,8 +79,13 @@ Step 1 - establish the compatibility baseline (`P3-10`, `P3-11`):
 
 Step 2 - simplify `build.sbt` (`P3-12`, `P3-13`):
 
-- retain only project identity, Scala version, direct dependencies, and
-  project-specific Cozy settings;
+- make `project.yaml` the source of project/component identity, Scala version,
+  exact development dependencies, descriptor metadata, and runtime
+  compatibility;
+- retain only metadata projection, resolvers, and project-specific Cozy
+  settings in `build.sbt`;
+- keep the exact CNCF compile dependency separate from the CNCF runtime
+  minimum, excluded versions, and tested versions;
 - move reusable version lookup, CAR packaging, manifest, and ServiceLoader
   behavior into `sbt-cozy`, Cozy, or generated descriptors where those tools
   own the behavior;
@@ -89,8 +94,7 @@ Step 2 - simplify `build.sbt` (`P3-12`, `P3-13`):
 - remove the local `BuildVersion` and ServiceLoader generators after confirming
   that the generated CAR/runtime supplies equivalent metadata and normal
   class-scan discovery;
-- make `project.yaml` the runtime compatibility contract and avoid duplicating
-  that contract in custom build logic.
+- use the Cozy Phase 15 scaffold contract for future CAR project generation.
 
 Step 3 - protect the simplified build (`P3-14`, `P3-15`, `P3-16`):
 
@@ -100,8 +104,8 @@ Step 3 - protect the simplified build (`P3-14`, `P3-15`, `P3-16`):
   `project.yaml`;
 - do not emit ServiceLoader metadata for the single-participant
   `Component.Factory`; use normal CAR class scanning;
-- make standard `publish` and `publishLocal` delegate to the corresponding Cozy
-  CAR publication tasks;
+- verify that standard `publish` and `publishLocal` are supplied by `sbt-cozy`
+  for `packaging.kind: car`;
 - document the smallest supported project build template for future Cozy CAR
   projects.
 
@@ -266,27 +270,41 @@ Verified on 2026-07-14 JST:
 |-----------------|------------------|
 | Java | Eclipse Adoptium 21.0.2 |
 | sbt | 1.9.7 |
-| Scala | 3.3.7 |
+| Scala | 3.3.8 |
 | sbt-cozy | 0.1.14 |
 | Cozy CLI | 0.2.25 |
 | CNCF runtime | 0.4.13-SNAPSHOT |
 
 Evidence:
 
-- `sbt clean test cozyBuildCAR` succeeded with 39 tests and 0 failures.
+- `project.yaml` is the source of CAR identity, Scala version, exact compile and
+  test dependencies, descriptor metadata, and runtime compatibility. The exact
+  CNCF build dependency is independent of the CNCF runtime minimum.
+- `sbt show organization`, `name`, `version`, `scalaVersion`, and
+  `libraryDependencies` resolved the `project.yaml` values, including Scala
+  `3.3.8`, CAR `0.2.0-SNAPSHOT`, and CNCF `0.4.13-SNAPSHOT`.
+- `sbt clean test cozyBuildCar` succeeded with 39 tests and 0 failures.
 - CAR output:
-  `target/textus-semantic-integration-engine-0.1.2-SNAPSHOT.car`.
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
 - The CAR contains `component-descriptor.json`, `abi-manifest.json`,
   `component/main.jar`, `web/web.yaml`, and empty config/lib/SPI placeholders.
+- `sbt inspect publish` and `sbt inspect publishLocal` identify the standard
+  `sbt-cozy` task definitions, so `build.sbt` does not duplicate publication
+  delegation.
 - The clean CAR contains the current `SemanticHttp` internal-DSL adapter and no
   removed `BuildVersion`, `ExternalProviderHttp`, or ServiceLoader classes.
 - `sbt-cozy` 0.1.14 `BridgeContractSpec` passed 10 tests, including the
   `package-car --save` request contract, and this project no longer reproduces
   the former `Missing --save` failure.
-- CAR lint completed with no FAIL findings. Remaining warnings concern
-  advisory value-object refinement and lint's inability to infer the CNCF
-  version setting sourced from `project.yaml`; the CAR itself contains its ABI
-  manifest.
+- Cozy Phase 15 now generates this same `project.yaml` ownership model for both
+  `cozy init component` and `cozy car-sbt-project`, including `car-sar`
+  layouts.
+- Cozy CAR lint completed with no FAIL findings. Remaining warnings concern
+  advisory value-object refinement and the source-tree ABI manifest check; the
+  generated CAR itself contains the validated ABI manifest. The mandatory
+  Python CAR lint also recognizes `project.yaml` development dependencies and
+  plugin-owned standard `publish` / `publishLocal` tasks, and completes with no
+  FAIL findings.
 - `cncf command --component-file <car> meta.help
   textus-semantic-integration-engine --format yaml` discovered
   `SemanticIntegrationEngine` and its four handwritten services.
