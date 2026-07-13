@@ -224,6 +224,121 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         json should have_json_string("knowledgeFrame")
       }
     }
+
+    "publish BoK component reuse tools" which {
+      "searches, retrieves, recommends, and reports no-match through MCP" in {
+        import SemanticIntegrationEngineComponent.McpService.*
+
+        Given("an MCP service with one ingested BoK-managed CAR profile")
+        val root = _bok_component_root()
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+
+        def _call_(toolname: String, arguments: String) = {
+          val action = McpToolCallRequest.unsafeForTest(
+            null,
+            Record.dataAuto("name" -> toolname, "arguments" -> arguments)
+          )
+          val core = ActionCall.Core(
+            action,
+            ExecutionContext.create(),
+            Some(component),
+            None
+          )
+          val response = factory.Mcp
+            .createCallToolActionCall(core, action)
+            .execute()
+            .toOption
+            .get
+          json_content(response.asInstanceOf[OperationResponse.RecordResponse].record)
+        }
+
+        _call_(
+          "sie.ingestBokKnowledgeSource",
+          s"""{"baseUri":"${root.toUri.toString}"}"""
+        )
+
+        When("the MCP tool catalog is listed")
+        val listaction = McpListToolsRequest.unsafeForTest(null, Record.dataAuto())
+        val listcore = ActionCall.Core(
+          listaction,
+          ExecutionContext.create(),
+          Some(component),
+          None
+        )
+        val listresponse = factory.Mcp
+          .createListToolsActionCall(listcore, listaction)
+          .execute()
+          .toOption
+          .get
+        val listjson = parse(RecordEncoder.json(
+          listresponse.asInstanceOf[OperationResponse.RecordResponse].record
+        )).toOption.get
+
+        Then("all three component reuse tools are advertised")
+        listjson should advertise_mcp_tool("sie.searchComponents")
+        listjson should advertise_mcp_tool("sie.getComponent")
+        listjson should advertise_mcp_tool("sie.recommendComponents")
+
+        When("the exact signup capability is searched with runtime and version filters")
+        val search = _call_(
+          "sie.searchComponents",
+          """{"query":"signup","kind":"car","runtimeVersion":"0.5.1-SNAPSHOT","version":"0.2.0"}"""
+        )
+
+        Then("the result contains exact classification and the reusable component identity")
+        search.hcursor.get[String]("status").toOption shouldBe Some("matched")
+        search.hcursor.downField("results").downArray.get[String]("matchKind").toOption shouldBe Some("exact")
+        search.hcursor.downField("results").downArray.downField("component")
+          .downField("identity").get[String]("name").toOption shouldBe Some("textus-account")
+
+        When("the exact component profile is requested")
+        val detail = _call_(
+          "sie.getComponent",
+          """{"name":"textus-account","version":"0.2.0"}"""
+        )
+
+        Then("versions, compatibility, dependencies, references, evidence, provenance, and warnings are present")
+        detail.hcursor.get[String]("status").toOption shouldBe Some("matched")
+        detail.hcursor.downField("component").downField("versions").as[Vector[String]].toOption shouldBe Some(Vector("0.2.0"))
+        detail.hcursor.downField("component").downField("runtimeCompatibility")
+          .get[String]("minimum").toOption shouldBe Some("0.5.1-SNAPSHOT")
+        detail.hcursor.downField("component").downField("dependencies").downArray
+          .get[String]("name").toOption shouldBe Some("textus-core")
+        detail.hcursor.downField("component").downField("references")
+          .get[String]("project").toOption should not be empty
+        detail.hcursor.downField("component").downField("evidence").downArray
+          .get[String]("kind").toOption should not be empty
+        detail.hcursor.downField("component").downField("provenance")
+          .get[String]("sourceCommit").toOption shouldBe Some("0123456789abcdef")
+        detail.hcursor.downField("component").downField("warnings").focus.flatMap(_.asArray) should not be empty
+
+        When("the component is recommended for multiple design requirements")
+        val recommendation = _call_(
+          "sie.recommendComponents",
+          """{"requirements":["signup","account component"],"kind":"car"}"""
+        )
+
+        Then("the candidate includes a match rationale without overstating an exact match")
+        recommendation.hcursor.get[String]("status").toOption shouldBe Some("matched")
+        recommendation.hcursor.downField("results").downArray.get[String]("matchKind").toOption shouldBe Some("candidate")
+        recommendation.hcursor.downField("results").downArray.get[String]("rationale").toOption
+          .exists(_.contains("Semantic candidate")) shouldBe true
+
+        When("an unavailable component and unrelated requirement are requested")
+        val missingdetail = _call_("sie.getComponent", """{"name":"missing-component"}""")
+        val missingrecommendation = _call_(
+          "sie.recommendComponents",
+          """{"requirements":["quantum teleportation"]}"""
+        )
+
+        Then("both operations return explicit no-match results without synthetic components")
+        missingdetail.hcursor.get[String]("status").toOption shouldBe Some("no-match")
+        missingdetail.hcursor.downField("component").focus.exists(_.isNull) shouldBe true
+        missingrecommendation.hcursor.get[String]("status").toOption shouldBe Some("no-match")
+        missingrecommendation.hcursor.get[Int]("resultCount").toOption shouldBe Some(0)
+      }
+    }
   }
 
   "KnowledgeStoreAdmin service" should {

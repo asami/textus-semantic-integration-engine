@@ -488,7 +488,7 @@ object BokComponentProviderProjection {
       datasetid,
       profiles.map { profile =>
         VectorDocument(
-          documentId = s"bok-component-${_safe_id(profile.name)}",
+          documentId = documentId(profile),
           title = Some(profile.title),
           uri = Some(profile.references.project.toString),
           content = _component_text(profile),
@@ -501,6 +501,9 @@ object BokComponentProviderProjection {
         )
       }
     )
+
+  def documentId(profile: BokComponentProfile): String =
+    s"bok-component-${_safe_id(profile.name)}"
 
   private def _component_text(profile: BokComponentProfile): String =
     Vector(

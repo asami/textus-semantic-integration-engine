@@ -70,12 +70,12 @@ Closure condition:
 
 ## MCP Component Reuse
 
-- [ ] `P3-30` MCP publishes `sie.searchComponents`, `sie.getComponent`, and
+- [x] `P3-30` MCP publishes `sie.searchComponents`, `sie.getComponent`, and
   `sie.recommendComponents` with stable input and output contracts.
-- [ ] `P3-31` Component results include identity, kind, versions, compatibility,
+- [x] `P3-31` Component results include identity, kind, versions, compatibility,
   capabilities, dependencies, match rationale, source references, evidence,
   provenance, and warnings.
-- [ ] `P3-32` Component recommendation distinguishes exact and candidate
+- [x] `P3-32` Component recommendation distinguishes exact and candidate
   matches, returns explicit no-match results, and never fabricates unavailable
   components or versions.
 

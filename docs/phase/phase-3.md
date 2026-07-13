@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 3.4 - expose evidence-bearing MCP component reuse
-  tools over the materialized CAR/SAR knowledge.
+- Current step: Subphase 3.5 - expose evidence-bearing MCP terminology
+  grounding over the materialized BoK glossary knowledge.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-3-checklist.md` changes, or when verification evidence is added.
@@ -56,6 +56,9 @@ The following implementation already exists:
   provenance.
 - MCP dispatch for `sie.query`, `sie.explain`, `sie.status`, and
   `sie.ingestBokKnowledgeSource`.
+- MCP component reuse dispatch for `sie.searchComponents`, `sie.getComponent`,
+  and `sie.recommendComponents`, backed by a typed profile catalog and
+  dataset-scoped Vector DB SPI candidate search.
 - InformationSpace and KnowledgeSpace projection used by the paper import
   flow.
 
@@ -65,7 +68,6 @@ then verified the explicit component metadata contract.
 
 The main capability gaps are:
 
-- no MCP component search/detail/recommendation tools;
 - no dedicated MCP terminology search/explanation profile;
 - no recorded disposition for legacy `HtmlIndexer`, embedding, and legacy
   query compatibility;
@@ -396,8 +398,41 @@ Verified on 2026-07-14 JST:
   entries are the source-tree ABI manifest advisory and the existing raw-string
   CML value-object advisories; the generated CAR contains its ABI manifest.
 
-Subphase 3.1, Subphase 3.2, and Subphase 3.3 are complete. Phase 3 remains
-`IN_PROGRESS` at Subphase 3.4.
+### Subphase 3.4 MCP Component Reuse Tools
+
+Verified on 2026-07-14 JST:
+
+- `sie.searchComponents`, `sie.getComponent`, and `sie.recommendComponents`
+  are advertised and executed through the existing MCP `callTool` operation.
+- Component ingestion replaces a typed dataset-scoped catalog without parsing
+  provider metadata strings back into component profiles.
+- Search and recommendation use Vector DB SPI results for semantic candidates
+  while exact identity, capability, version, kind, and runtime compatibility
+  checks remain deterministic.
+- Semantic candidates require a normalized provider score of at least `0.6`,
+  so low-score Chroma nearest neighbours remain explicit `no-match` results.
+- Typed catalog generations advance only after the corresponding Vector
+  replacement succeeds; degraded updates retain the previous catalog/Vector
+  generation until an idempotent retry succeeds.
+- Runtime compatibility filters compare numeric core and prerelease
+  identifiers, including RC, SNAPSHOT, minimum, maximum, and exclusion
+  boundaries.
+- MCP results expose complete component identity, versions, runtime
+  compatibility, capabilities, dependencies, references, freshness, evidence,
+  provenance, warnings, match kind, score, matched requirements, and rationale.
+- Exact and candidate results are distinct; unavailable identities, versions,
+  and unrelated requirements return explicit `no-match` results.
+- Focused `BokComponentRetrievalSpec` and `ComponentFactorySpec` validation
+  passed 22 tests in 2 suites.
+- Review-fix focused validation passed 28 tests in 3 suites, covering the
+  provider score threshold, catalog/Vector generation commit, and
+  qualifier-aware runtime version boundaries.
+- Full `sbt --batch test cozyBuildCAR` validation passed 60 tests in 9 suites
+  and built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+
+Subphase 3.1 through Subphase 3.4 are complete. Phase 3 remains `IN_PROGRESS`
+at Subphase 3.5.
 
 ## Handoff
 

@@ -191,6 +191,32 @@ Provider mutations return `complete` only when both RDF and Vector updates
 succeed. A one-sided failure returns `degraded` with provider-specific errors;
 the same idempotent ingestion request is the recovery operation.
 
+After ingestion, the MCP service exposes the BoK-managed component catalog
+through:
+
+- `sie.searchComponents`: searches a design requirement with optional `kind`,
+  `runtimeVersion`, `capability`, `version`, and `limit` filters;
+- `sie.getComponent`: retrieves one exact component identity with an optional
+  version constraint;
+- `sie.recommendComponents`: ranks reusable components for a non-empty list of
+  design requirements using dataset-scoped Vector DB SPI candidates.
+
+Search and recommendation results distinguish `exact` capability or identity
+matches from semantic `candidate` matches. A provider result becomes a
+candidate only when its normalized score is at least `0.6`; an unqualified
+Chroma nearest neighbour remains `no-match`. Every match includes its rationale,
+score, matched requirements, and the typed component profile with versions,
+runtime compatibility, capabilities, dependencies, references, freshness,
+evidence, provenance, and warnings. Missing identities, unavailable versions,
+and unrelated requirements return `no-match`; SIE does not construct synthetic
+component or version data. Runtime filters compare core and prerelease version
+identifiers, so an RC does not satisfy a final-release minimum.
+
+The typed catalog advances only after the matching Vector dataset replacement
+succeeds. A degraded Vector update keeps the previous profile generation paired
+with the previous Vector generation until the same idempotent ingestion request
+succeeds on retry.
+
 ## Development Plan
 
 Development state is tracked under `docs/phase/`.

@@ -29,12 +29,17 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
   BokKnowledgeSourceProjection,
   BokKnowledgeSourceReader,
   BokKnowledgeSourceReadResult,
+  BokComponentCatalog,
+  BokComponentLookupResult,
+  BokComponentMatch,
   BokComponentKnowledgeProjection,
   BokComponentMetadataReader,
   BokComponentProfile,
   BokComponentProviderProjection,
   BokComponentProviderPublisher,
   BokComponentPublicationResult,
+  BokComponentSearchFilters,
+  BokComponentSearchResult,
   FusekiInitializationConfig,
   FusekiStoreInitializer,
   InformationKnowledgeEngineProvider,
@@ -57,6 +62,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
 final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory {
   private val _config = SemanticRuntimeConfig.load()
   private val _runtime = SemanticIntegrationRuntime.create(_config)
+  private val _component_catalog = new BokComponentCatalog()
 
   override val SemanticRetrieval: SemanticIntegrationEngineComponent.SemanticRetrievalServiceFactory =
     SemanticRetrievalServiceFactoryImpl()
@@ -576,6 +582,21 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
         "sie.ingestBokKnowledgeSource",
         "Read BoK glossary and CAR/SAR metadata, materialize KnowledgeNodes, and replace provider datasets.",
         """{"type":"object","required":["baseUri"],"properties":{"baseUri":{"type":"string"},"registerKnowledgeSpace":{"type":"boolean"},"includeKnowledgeFrame":{"type":"boolean"}}}"""
+      ),
+      McpToolDescriptor(
+        "sie.searchComponents",
+        "Search BoK-managed CAR and SAR components by design requirement and compatibility filters.",
+        """{"type":"object","required":["query"],"properties":{"query":{"type":"string"},"kind":{"type":"string"},"runtimeVersion":{"type":"string"},"capability":{"type":"string"},"version":{"type":"string"},"limit":{"type":"integer"}}}"""
+      ),
+      McpToolDescriptor(
+        "sie.getComponent",
+        "Return one evidence-bearing BoK component profile by exact identity.",
+        """{"type":"object","required":["name"],"properties":{"name":{"type":"string"},"version":{"type":"string"}}}"""
+      ),
+      McpToolDescriptor(
+        "sie.recommendComponents",
+        "Rank reusable BoK components for explicit program design requirements.",
+        """{"type":"object","required":["requirements"],"properties":{"requirements":{"type":"array","items":{"type":"string"},"minItems":1},"kind":{"type":"string"},"runtimeVersion":{"type":"string"},"capability":{"type":"string"},"version":{"type":"string"},"limit":{"type":"integer"}}}"""
       )
     )
 
@@ -733,6 +754,47 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
           case None =>
             _mcp_error(name, "missing baseUri")
         }
+      case "sie.searchComponents" =>
+        _json_string(args, "query").filter(_.trim.nonEmpty) match {
+          case Some(query) =>
+            _mcp_call_result(name) {
+              _component_catalog.searchComponents(
+                _runtime,
+                query,
+                _component_search_filters(args),
+                _json_int(args, "limit").getOrElse(10)
+              ).map(result => _mcp_success(name, _component_search_json(result, Vector(query)).noSpaces))
+            }
+          case None =>
+            _mcp_error(name, "missing query")
+        }
+      case "sie.getComponent" =>
+        _json_string(args, "name").filter(_.trim.nonEmpty) match {
+          case Some(componentname) =>
+            _mcp_success(
+              name,
+              _component_lookup_json(
+                componentname,
+                _json_string(args, "version"),
+                _component_catalog.getComponent(componentname, _json_string(args, "version"))
+              ).noSpaces
+            )
+          case None =>
+            _mcp_error(name, "missing name")
+        }
+      case "sie.recommendComponents" =>
+        val requirements = _json_strings(args, "requirements").map(_.trim).filter(_.nonEmpty).distinct
+        if (requirements.nonEmpty)
+          _mcp_call_result(name) {
+            _component_catalog.recommendComponents(
+              _runtime,
+              requirements,
+              _component_search_filters(args),
+              _json_int(args, "limit").getOrElse(10)
+            ).map(result => _mcp_success(name, _component_search_json(result, requirements).noSpaces))
+          }
+        else
+          _mcp_error(name, "missing requirements")
       case other =>
         _mcp_error(other, s"unknown MCP tool: $other")
     }
@@ -761,6 +823,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       _ <- KnowledgeWorkingSet.load(knowledge.snapshot).map(_ => ())
       datasetid = BokComponentProviderProjection.datasetId(read.sourceRef)
       publication <- BokComponentProviderPublisher.replace(_runtime, datasetid, profiles, componentknowledge)
+      _ = _component_catalog.commitVectorDataset(publication, profiles)
       knowledgestate <- _materialize_knowledge(core, record, knowledge)
     } yield BokIngestionResult(read, profiles, knowledge, publication, knowledgestate)
   }
@@ -1026,6 +1089,120 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       "tagBindingCount" -> Json.fromInt(counts.tagBindingCount)
     )
 
+  private def _component_search_filters(args: JsonObject): BokComponentSearchFilters =
+    BokComponentSearchFilters(
+      kind = _json_string(args, "kind"),
+      runtimeVersion = _json_string(args, "runtimeVersion"),
+      capability = _json_string(args, "capability"),
+      componentVersion = _json_string(args, "version")
+    )
+
+  private def _component_search_json(
+    result: BokComponentSearchResult,
+    requirements: Vector[String]
+  ): Json =
+    Json.obj(
+      "status" -> Json.fromString(result.status),
+      "requirements" -> Json.fromValues(requirements.map(Json.fromString)),
+      "resultCount" -> Json.fromInt(result.results.size),
+      "results" -> Json.fromValues(result.results.map(_component_match_json))
+    )
+
+  private def _component_lookup_json(
+    name: String,
+    version: Option[String],
+    result: BokComponentLookupResult
+  ): Json =
+    Json.obj(
+      "status" -> Json.fromString(result.status),
+      "requestedName" -> Json.fromString(name),
+      "requestedVersion" -> version.map(Json.fromString).getOrElse(Json.Null),
+      "datasetId" -> result.datasetId.map(Json.fromString).getOrElse(Json.Null),
+      "component" -> result.profile.map(_component_profile_json).getOrElse(Json.Null)
+    )
+
+  private def _component_match_json(result: BokComponentMatch): Json =
+    Json.obj(
+      "datasetId" -> Json.fromString(result.datasetId),
+      "matchKind" -> Json.fromString(result.matchKind),
+      "score" -> Json.fromDoubleOrNull(result.score),
+      "matchedRequirements" -> Json.fromValues(result.matchedRequirements.map(Json.fromString)),
+      "rationale" -> Json.fromString(result.rationale),
+      "component" -> _component_profile_json(result.profile)
+    )
+
+  private def _component_profile_json(profile: BokComponentProfile): Json = {
+    val compatibility = profile.runtimeCompatibility.map { value =>
+      Json.obj(
+        "minimum" -> value.minimum.map(Json.fromString).getOrElse(Json.Null),
+        "maximum" -> value.maximum.map(Json.fromString).getOrElse(Json.Null),
+        "excluded" -> Json.fromValues(value.excluded.map(Json.fromString)),
+        "tested" -> Json.fromValues(value.tested.map(Json.fromString))
+      )
+    }.getOrElse(Json.Null)
+    Json.obj(
+      "identity" -> Json.obj(
+        "name" -> Json.fromString(profile.name),
+        "title" -> Json.fromString(profile.title),
+        "organization" -> profile.organization.map(Json.fromString).getOrElse(Json.Null)
+      ),
+      "kind" -> Json.fromString(profile.kind),
+      "summary" -> profile.summary.map(Json.fromString).getOrElse(Json.Null),
+      "description" -> profile.description.map(Json.fromString).getOrElse(Json.Null),
+      "versions" -> Json.fromValues(profile.versions.map(Json.fromString)),
+      "latestRelease" -> profile.latestRelease.map(Json.fromString).getOrElse(Json.Null),
+      "runtimeCompatibility" -> compatibility,
+      "capabilities" -> Json.fromValues(profile.capabilities.map { capability =>
+        Json.obj(
+          "name" -> Json.fromString(capability.name),
+          "service" -> capability.service.map(Json.fromString).getOrElse(Json.Null),
+          "operation" -> capability.operation.map(Json.fromString).getOrElse(Json.Null),
+          "description" -> capability.description.map(Json.fromString).getOrElse(Json.Null)
+        )
+      }),
+      "dependencies" -> Json.fromValues(profile.dependencies.map { dependency =>
+        Json.obj(
+          "name" -> Json.fromString(dependency.name),
+          "version" -> dependency.version.map(Json.fromString).getOrElse(Json.Null),
+          "kind" -> dependency.kind.map(Json.fromString).getOrElse(Json.Null)
+        )
+      }),
+      "references" -> Json.obj(
+        "catalog" -> Json.fromString(profile.references.catalog.toString),
+        "project" -> Json.fromString(profile.references.project.toString),
+        "repositoryArtifact" -> profile.references.repositoryArtifact.map(x => Json.fromString(x.toString)).getOrElse(Json.Null),
+        "releaseHistory" -> profile.references.releaseHistory.map(x => Json.fromString(x.toString)).getOrElse(Json.Null),
+        "artifacts" -> Json.fromValues(profile.references.artifacts.map(x => Json.fromString(x.toString))),
+        "documentation" -> profile.references.documentation.map(x => Json.fromString(x.toString)).getOrElse(Json.Null),
+        "source" -> profile.references.source.map(x => Json.fromString(x.toString)).getOrElse(Json.Null),
+        "bok" -> profile.references.bok.map(x => Json.fromString(x.toString)).getOrElse(Json.Null)
+      ),
+      "freshness" -> Json.obj(
+        "projectVersion" -> profile.freshness.projectVersion.map(Json.fromString).getOrElse(Json.Null),
+        "latestRelease" -> profile.freshness.latestRelease.map(Json.fromString).getOrElse(Json.Null),
+        "sourceCommit" -> profile.freshness.sourceCommit.map(Json.fromString).getOrElse(Json.Null),
+        "publishedAt" -> profile.freshness.publishedAt.map(Json.fromString).getOrElse(Json.Null),
+        "releaseCurrent" -> profile.freshness.releaseCurrent.map(Json.fromBoolean).getOrElse(Json.Null)
+      ),
+      "evidence" -> Json.fromValues(profile.evidence.map { evidence =>
+        Json.obj(
+          "kind" -> Json.fromString(evidence.kind),
+          "uri" -> Json.fromString(evidence.uri.toString)
+        )
+      }),
+      "provenance" -> Json.obj(
+        "sourceKind" -> Json.fromString(profile.provenance.sourceRef.kind),
+        "sourceValue" -> Json.fromString(profile.provenance.sourceRef.value),
+        "sourceUri" -> profile.provenance.sourceRef.uri.map(Json.fromString).getOrElse(Json.Null),
+        "sourceRepository" -> profile.provenance.sourceRepository.map(Json.fromString).getOrElse(Json.Null),
+        "sourcePath" -> profile.provenance.sourcePath.map(Json.fromString).getOrElse(Json.Null),
+        "sourceCommit" -> profile.provenance.sourceCommit.map(Json.fromString).getOrElse(Json.Null),
+        "manifestUri" -> Json.fromString(profile.provenance.manifestUri.toString)
+      ),
+      "warnings" -> Json.fromValues(profile.warnings.map(Json.fromString))
+    )
+  }
+
   private def _mcp_options_record(args: JsonObject): Record =
     Record.dataAuto(
       "includeRdf" -> _json_boolean(args, "includeRdf").getOrElse(true),
@@ -1077,6 +1254,9 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
 
   private def _json_string(args: JsonObject, key: String): Option[String] =
     args(key).flatMap(_.asString).map(_.trim).filter(_.nonEmpty)
+
+  private def _json_strings(args: JsonObject, key: String): Vector[String] =
+    args(key).flatMap(_.asArray).toVector.flatten.flatMap(_.asString)
 
   private def _json_int(args: JsonObject, key: String): Option[Int] =
     args(key).flatMap(_.asNumber).flatMap(_.toInt)
