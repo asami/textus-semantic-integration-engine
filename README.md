@@ -217,6 +217,23 @@ succeeds. A degraded Vector update keeps the previous profile generation paired
 with the previous Vector generation until the same idempotent ingestion request
 succeeds on retry.
 
+Glossary ingestion also replaces a separate source-owned RDF and Vector term
+dataset. The typed term catalog advances only with the matching Vector
+generation and is exposed through:
+
+- `sie.searchTerms`: searches identities, labels, readings, aliases,
+  definitions, categories, and related references with an optional category
+  filter;
+- `sie.explainTerm`: returns one curated definition or an explicit ambiguity,
+  conflict, insufficient-evidence, or no-match state.
+
+Terminology responses contain compact `groundingContext` data for generative AI
+prompts. BoK definitions and explicit relationships are returned as curated
+statements, while Vector DB SPI candidates are isolated under inferred
+relationships with their score and rationale. Each result carries aliases,
+source links, evidence, provenance, ingestion freshness, and quality warnings.
+SIE never fills missing definitions from model knowledge.
+
 ## Development Plan
 
 Development state is tracked under `docs/phase/`.

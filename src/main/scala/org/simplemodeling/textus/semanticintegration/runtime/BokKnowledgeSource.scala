@@ -92,6 +92,21 @@ final case class BokTermQuality(
   weaklyConnected: Boolean = false
 )
 
+object BokGlossaryTerms {
+  def validate(terms: Vector[BokGlossaryTerm]): Consequence[Unit] = {
+    val ids = terms.map(_.id.trim)
+    val duplicates = ids.filter(_.nonEmpty).groupBy(identity).collect {
+      case (id, values) if values.size > 1 => id
+    }.toVector.sorted
+    if (ids.exists(_.isEmpty))
+      Consequence.failure("BoK glossary term id must not be empty.")
+    else if (duplicates.nonEmpty)
+      Consequence.failure(s"BoK glossary term ids must be unique: ${duplicates.mkString(", ")}")
+    else
+      Consequence.success(())
+  }
+}
+
 object BokKnowledgeSourceReader {
   def read(
     baseuri: String,
@@ -138,7 +153,7 @@ object BokKnowledgeSourceReader {
 
   private def _parse_terms(value: String): Consequence[Vector[BokGlossaryTerm]] =
     parse(value).left.map(_.message).flatMap(_.as[BokTermIndex]) match {
-      case Right(x) => Consequence.success(x.terms)
+      case Right(x) => BokGlossaryTerms.validate(x.terms).map(_ => x.terms)
       case Left(e) => Consequence.failure(s"Invalid Cozy BoK terms.json: $e")
     }
 

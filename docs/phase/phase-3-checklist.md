@@ -83,11 +83,11 @@ Closure condition:
 
 - [x] `P3-40` Current Cozy glossary terms can be ingested and projected as
   GlossaryTerm-backed KnowledgeNodes with evidence and provenance.
-- [ ] `P3-41` MCP publishes `sie.searchTerms` and `sie.explainTerm` with stable
+- [x] `P3-41` MCP publishes `sie.searchTerms` and `sie.explainTerm` with stable
   input and output contracts.
-- [ ] `P3-42` Terminology responses contain compact curated grounding context,
+- [x] `P3-42` Terminology responses contain compact curated grounding context,
   aliases, relationships, source links, evidence, provenance, and freshness.
-- [ ] `P3-43` Terminology retrieval distinguishes curated statements,
+- [x] `P3-43` Terminology retrieval distinguishes curated statements,
   inference, ambiguity, conflict, insufficient evidence, and no-match states.
 
 ## Legacy Provider Disposition

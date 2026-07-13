@@ -40,6 +40,16 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
   BokComponentPublicationResult,
   BokComponentSearchFilters,
   BokComponentSearchResult,
+  BokTermCatalog,
+  BokTermGrounding,
+  BokTermInference,
+  BokTermMatch,
+  BokTermProviderProjection,
+  BokTermProviderPublisher,
+  BokTermPublicationResult,
+  BokTermRelationship,
+  BokTermSearchResult,
+  BokTermStatement,
   FusekiInitializationConfig,
   FusekiStoreInitializer,
   InformationKnowledgeEngineProvider,
@@ -63,6 +73,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   private val _config = SemanticRuntimeConfig.load()
   private val _runtime = SemanticIntegrationRuntime.create(_config)
   private val _component_catalog = new BokComponentCatalog()
+  private val _term_catalog = new BokTermCatalog()
 
   override val SemanticRetrieval: SemanticIntegrationEngineComponent.SemanticRetrievalServiceFactory =
     SemanticRetrievalServiceFactoryImpl()
@@ -584,6 +595,16 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
         """{"type":"object","required":["baseUri"],"properties":{"baseUri":{"type":"string"},"registerKnowledgeSpace":{"type":"boolean"},"includeKnowledgeFrame":{"type":"boolean"}}}"""
       ),
       McpToolDescriptor(
+        "sie.searchTerms",
+        "Search curated BoK terminology by identity, label, alias, definition, category, and related terms.",
+        """{"type":"object","required":["query"],"properties":{"query":{"type":"string"},"category":{"type":"string"},"limit":{"type":"integer"}}}"""
+      ),
+      McpToolDescriptor(
+        "sie.explainTerm",
+        "Return one evidence-bearing curated BoK term definition or an explicit ambiguity, conflict, insufficient-evidence, or no-match state.",
+        """{"type":"object","required":["term"],"properties":{"term":{"type":"string"}}}"""
+      ),
+      McpToolDescriptor(
         "sie.searchComponents",
         "Search BoK-managed CAR and SAR components by design requirement and compatibility filters.",
         """{"type":"object","required":["query"],"properties":{"query":{"type":"string"},"kind":{"type":"string"},"runtimeVersion":{"type":"string"},"capability":{"type":"string"},"version":{"type":"string"},"limit":{"type":"integer"}}}"""
@@ -754,6 +775,27 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
           case None =>
             _mcp_error(name, "missing baseUri")
         }
+      case "sie.searchTerms" =>
+        _json_string(args, "query").filter(_.trim.nonEmpty) match {
+          case Some(query) =>
+            _mcp_call_result(name) {
+              _term_catalog.searchTerms(
+                _runtime,
+                query,
+                _json_string(args, "category"),
+                _json_int(args, "limit").getOrElse(10)
+              ).map(result => _mcp_success(name, _term_search_json(result).noSpaces))
+            }
+          case None =>
+            _mcp_error(name, "missing query")
+        }
+      case "sie.explainTerm" =>
+        _json_string(args, "term").filter(_.trim.nonEmpty) match {
+          case Some(term) =>
+            _mcp_success(name, _term_search_json(_term_catalog.explainTerm(term)).noSpaces)
+          case None =>
+            _mcp_error(name, "missing term")
+        }
       case "sie.searchComponents" =>
         _json_string(args, "query").filter(_.trim.nonEmpty) match {
           case Some(query) =>
@@ -818,22 +860,27 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
         case Some(_) => BokComponentMetadataReader.read(baseuri, _config.timeoutSeconds)
         case None => Consequence.success(Vector.empty[BokComponentProfile])
       }
+      termknowledge = BokKnowledgeSourceProjection.materialize(read)
       componentknowledge = BokComponentKnowledgeProjection.materialize(profiles, read.sourceRef, read.baseUri)
-      knowledge = BokKnowledgeSourceProjection.materialize(read).append(componentknowledge)
+      knowledge = termknowledge.append(componentknowledge)
       _ <- KnowledgeWorkingSet.load(knowledge.snapshot).map(_ => ())
-      datasetid = BokComponentProviderProjection.datasetId(read.sourceRef)
-      publication <- BokComponentProviderPublisher.replace(_runtime, datasetid, profiles, componentknowledge)
-      _ = _component_catalog.commitVectorDataset(publication, profiles)
+      componentdatasetid = BokComponentProviderProjection.datasetId(read.sourceRef)
+      componentpublication <- BokComponentProviderPublisher.replace(_runtime, componentdatasetid, profiles, componentknowledge)
+      _ = _component_catalog.commitVectorDataset(componentpublication, profiles)
+      termdatasetid = BokTermProviderProjection.datasetId(read.sourceRef)
+      termpublication <- BokTermProviderPublisher.replace(_runtime, termdatasetid, read, termknowledge)
+      _ = _term_catalog.commitVectorDataset(termpublication, read)
       knowledgestate <- _materialize_knowledge(core, record, knowledge)
-    } yield BokIngestionResult(read, profiles, knowledge, publication, knowledgestate)
+    } yield BokIngestionResult(read, profiles, knowledge, componentpublication, termpublication, knowledgestate)
   }
 
   private final case class BokIngestionResult(
     read: BokKnowledgeSourceReadResult,
     profiles: Vector[BokComponentProfile],
     knowledge: KnowledgeMaterializationResult,
-    publication: BokComponentPublicationResult,
-    knowledgeSpaceState: String
+    componentpublication: BokComponentPublicationResult,
+    termpublication: BokTermPublicationResult,
+    knowledgespacestate: String
   )
 
   private def _bok_ingestion_response_record(
@@ -842,16 +889,24 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   ): Record =
     Record.dataAuto(
       "knowledgeFrameId" -> result.knowledge.frameId.print,
-      "knowledgeSpaceState" -> result.knowledgeSpaceState,
+      "knowledgeSpaceState" -> result.knowledgespacestate,
       "termCount" -> result.read.terms.size,
       "componentCount" -> result.profiles.size,
       "warningCount" -> _bok_warning_count(result),
-      "componentDatasetId" -> result.publication.datasetId,
-      "providerPublicationState" -> result.publication.providerPublicationState,
-      "rdfPublicationStatus" -> result.publication.rdf.status,
-      "vectorPublicationStatus" -> result.publication.vector.status,
-      "rdfPublicationError" -> result.publication.rdf.error,
-      "vectorPublicationError" -> result.publication.vector.error,
+      "componentDatasetId" -> result.componentpublication.datasetId,
+      "componentProviderPublicationState" -> result.componentpublication.providerPublicationState,
+      "termDatasetId" -> result.termpublication.datasetId,
+      "termProviderPublicationState" -> result.termpublication.providerPublicationState,
+      "providerPublicationState" -> result.componentpublication.providerPublicationState,
+      "overallProviderPublicationState" -> _provider_publication_state(result),
+      "rdfPublicationStatus" -> result.componentpublication.rdf.status,
+      "vectorPublicationStatus" -> result.componentpublication.vector.status,
+      "rdfPublicationError" -> result.componentpublication.rdf.error,
+      "vectorPublicationError" -> result.componentpublication.vector.error,
+      "termRdfPublicationStatus" -> result.termpublication.rdf.status,
+      "termVectorPublicationStatus" -> result.termpublication.vector.status,
+      "termRdfPublicationError" -> result.termpublication.rdf.error,
+      "termVectorPublicationError" -> result.termpublication.vector.error,
       "knowledgeCounts" -> _knowledge_counts_record(result.knowledge.counts),
       "knowledgeFrame" -> Option.when(includeknowledgeframe)(_knowledge_frame_json_string(result.knowledge))
     )
@@ -862,16 +917,24 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   ): Json = {
     val base = Vector(
       "knowledgeFrameId" -> Json.fromString(result.knowledge.frameId.print),
-      "knowledgeSpaceState" -> Json.fromString(result.knowledgeSpaceState),
+      "knowledgeSpaceState" -> Json.fromString(result.knowledgespacestate),
       "termCount" -> Json.fromInt(result.read.terms.size),
       "componentCount" -> Json.fromInt(result.profiles.size),
       "warningCount" -> Json.fromInt(_bok_warning_count(result)),
-      "componentDatasetId" -> Json.fromString(result.publication.datasetId),
-      "providerPublicationState" -> Json.fromString(result.publication.providerPublicationState),
-      "rdfPublicationStatus" -> Json.fromString(result.publication.rdf.status),
-      "vectorPublicationStatus" -> Json.fromString(result.publication.vector.status),
-      "rdfPublicationError" -> result.publication.rdf.error.map(Json.fromString).getOrElse(Json.Null),
-      "vectorPublicationError" -> result.publication.vector.error.map(Json.fromString).getOrElse(Json.Null),
+      "componentDatasetId" -> Json.fromString(result.componentpublication.datasetId),
+      "componentProviderPublicationState" -> Json.fromString(result.componentpublication.providerPublicationState),
+      "termDatasetId" -> Json.fromString(result.termpublication.datasetId),
+      "termProviderPublicationState" -> Json.fromString(result.termpublication.providerPublicationState),
+      "providerPublicationState" -> Json.fromString(result.componentpublication.providerPublicationState),
+      "overallProviderPublicationState" -> Json.fromString(_provider_publication_state(result)),
+      "rdfPublicationStatus" -> Json.fromString(result.componentpublication.rdf.status),
+      "vectorPublicationStatus" -> Json.fromString(result.componentpublication.vector.status),
+      "rdfPublicationError" -> result.componentpublication.rdf.error.map(Json.fromString).getOrElse(Json.Null),
+      "vectorPublicationError" -> result.componentpublication.vector.error.map(Json.fromString).getOrElse(Json.Null),
+      "termRdfPublicationStatus" -> Json.fromString(result.termpublication.rdf.status),
+      "termVectorPublicationStatus" -> Json.fromString(result.termpublication.vector.status),
+      "termRdfPublicationError" -> result.termpublication.rdf.error.map(Json.fromString).getOrElse(Json.Null),
+      "termVectorPublicationError" -> result.termpublication.vector.error.map(Json.fromString).getOrElse(Json.Null),
       "knowledgeCounts" -> _knowledge_counts_json(result.knowledge.counts)
     )
     Json.obj((base ++ Option.when(includeknowledgeframe)(
@@ -881,6 +944,12 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
 
   private def _bok_warning_count(result: BokIngestionResult): Int =
     result.read.warnings.size + result.profiles.map(_.warnings.size).sum
+
+  private def _provider_publication_state(result: BokIngestionResult): String =
+    if (result.componentpublication.isComplete && result.termpublication.isComplete)
+      "complete"
+    else
+      "degraded"
 
   private def _query_json(
     query: String,
@@ -1202,6 +1271,121 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       "warnings" -> Json.fromValues(profile.warnings.map(Json.fromString))
     )
   }
+
+  private def _term_search_json(result: BokTermSearchResult): Json =
+    Json.obj(
+      "status" -> Json.fromString(result.status),
+      "query" -> Json.fromString(result.query),
+      "resultCount" -> Json.fromInt(result.results.size),
+      "warnings" -> Json.fromValues(result.warnings.map(Json.fromString)),
+      "groundingContext" -> _term_grounding_context_json(result),
+      "results" -> Json.fromValues(result.results.map(_term_match_json))
+    )
+
+  private def _term_grounding_context_json(result: BokTermSearchResult): Json =
+    Json.obj(
+      "policy" -> Json.fromString(
+        "Use curatedStatements as BoK base knowledge. Treat inferredRelationships as retrieval candidates, not curated facts."
+      ),
+      "curatedStatements" -> Json.fromValues(result.results.flatMap { matched =>
+        matched.grounding.curatedStatements.map { statement =>
+          _term_statement_json(statement).deepMerge(Json.obj(
+            "termId" -> Json.fromString(matched.grounding.id),
+            "label" -> Json.fromString(matched.grounding.title)
+          ))
+        }
+      }),
+      "inferredRelationships" -> Json.fromValues(result.results.flatMap { matched =>
+        matched.grounding.inferredRelationships.map { inference =>
+          _term_inference_json(inference).deepMerge(Json.obj(
+            "termId" -> Json.fromString(matched.grounding.id),
+            "label" -> Json.fromString(matched.grounding.title)
+          ))
+        }
+      })
+    )
+
+  private def _term_match_json(result: BokTermMatch): Json =
+    Json.obj(
+      "datasetId" -> Json.fromString(result.datasetId),
+      "matchKind" -> Json.fromString(result.matchKind),
+      "score" -> Json.fromDoubleOrNull(result.score),
+      "rationale" -> Json.fromString(result.rationale),
+      "term" -> _term_grounding_json(result.grounding)
+    )
+
+  private def _term_grounding_json(grounding: BokTermGrounding): Json =
+    Json.obj(
+      "identity" -> Json.obj(
+        "id" -> Json.fromString(grounding.id),
+        "slug" -> Json.fromString(grounding.slug),
+        "title" -> Json.fromString(grounding.title),
+        "reading" -> grounding.reading.map(Json.fromString).getOrElse(Json.Null)
+      ),
+      "category" -> grounding.category.map(Json.fromString).getOrElse(Json.Null),
+      "termType" -> Json.fromString(grounding.termType),
+      "definition" -> Json.fromString(grounding.definition),
+      "summary" -> grounding.summary.map(Json.fromString).getOrElse(Json.Null),
+      "aliases" -> Json.fromValues(grounding.aliases.map(Json.fromString)),
+      "curatedStatements" -> Json.fromValues(grounding.curatedStatements.map(_term_statement_json)),
+      "relationships" -> Json.obj(
+        "curated" -> Json.fromValues(grounding.curatedRelationships.map(_term_relationship_json)),
+        "inferred" -> Json.fromValues(grounding.inferredRelationships.map(_term_inference_json))
+      ),
+      "sourceLinks" -> Json.obj(
+        "sourcePath" -> Json.fromString(grounding.sourceLinks.sourcePath),
+        "publicPath" -> Json.fromString(grounding.sourceLinks.publicPath),
+        "sourceUri" -> grounding.sourceLinks.sourceUri.map(Json.fromString).getOrElse(Json.Null),
+        "publicUri" -> grounding.sourceLinks.publicUri.map(Json.fromString).getOrElse(Json.Null),
+        "termsUri" -> Json.fromString(grounding.sourceLinks.termsUri),
+        "manifestUri" -> grounding.sourceLinks.manifestUri.map(Json.fromString).getOrElse(Json.Null)
+      ),
+      "evidence" -> Json.fromValues(grounding.evidence.map { evidence =>
+        Json.obj(
+          "kind" -> Json.fromString(evidence.kind),
+          "uri" -> Json.fromString(evidence.uri),
+          "summary" -> evidence.summary.map(Json.fromString).getOrElse(Json.Null)
+        )
+      }),
+      "provenance" -> Json.obj(
+        "sourceKind" -> Json.fromString(grounding.provenance.sourceKind),
+        "sourceValue" -> Json.fromString(grounding.provenance.sourceValue),
+        "sourceUri" -> grounding.provenance.sourceUri.map(Json.fromString).getOrElse(Json.Null),
+        "manifestUri" -> grounding.provenance.manifestUri.map(Json.fromString).getOrElse(Json.Null)
+      ),
+      "freshness" -> Json.obj(
+        "state" -> Json.fromString(grounding.freshness.state),
+        "observedAt" -> Json.fromString(grounding.freshness.observedAt),
+        "sourceUri" -> Json.fromString(grounding.freshness.sourceUri)
+      ),
+      "warnings" -> Json.fromValues(grounding.warnings.map(Json.fromString))
+    )
+
+  private def _term_statement_json(statement: BokTermStatement): Json =
+    Json.obj(
+      "kind" -> Json.fromString(statement.kind),
+      "predicate" -> Json.fromString(statement.predicate),
+      "value" -> Json.fromString(statement.value),
+      "source" -> Json.fromString(statement.source)
+    )
+
+  private def _term_relationship_json(relationship: BokTermRelationship): Json =
+    Json.obj(
+      "kind" -> Json.fromString(relationship.kind),
+      "relation" -> Json.fromString(relationship.relation),
+      "title" -> Json.fromString(relationship.title),
+      "target" -> Json.fromString(relationship.target),
+      "predicate" -> relationship.predicate.map(Json.fromString).getOrElse(Json.Null),
+      "direction" -> relationship.direction.map(Json.fromString).getOrElse(Json.Null)
+    )
+
+  private def _term_inference_json(inference: BokTermInference): Json =
+    Json.obj(
+      "kind" -> Json.fromString(inference.kind),
+      "basis" -> Json.fromString(inference.basis),
+      "score" -> Json.fromDoubleOrNull(inference.score),
+      "rationale" -> Json.fromString(inference.rationale)
+    )
 
   private def _mcp_options_record(args: JsonObject): Record =
     Record.dataAuto(

@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 3.5 - expose evidence-bearing MCP terminology
-  grounding over the materialized BoK glossary knowledge.
+- Current step: Subphase 3.6 - record the legacy `HtmlIndexer`, production
+  embedding, and query compatibility disposition.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-3-checklist.md` changes, or when verification evidence is added.
@@ -54,11 +54,16 @@ The following implementation already exists:
   removal results.
 - GlossaryTerm projection into KnowledgeNodes, KnowledgeFrames, evidence, and
   provenance.
+- Source-owned glossary term publication through RDF and Vector DB SPI, with a
+  typed catalog committed only after the matching Vector generation succeeds.
 - MCP dispatch for `sie.query`, `sie.explain`, `sie.status`, and
   `sie.ingestBokKnowledgeSource`.
 - MCP component reuse dispatch for `sie.searchComponents`, `sie.getComponent`,
   and `sie.recommendComponents`, backed by a typed profile catalog and
   dataset-scoped Vector DB SPI candidate search.
+- MCP terminology grounding dispatch for `sie.searchTerms` and
+  `sie.explainTerm`, with compact curated context, explicit inference, evidence,
+  provenance, source links, freshness, and unreliable-result states.
 - InformationSpace and KnowledgeSpace projection used by the paper import
   flow.
 
@@ -68,7 +73,6 @@ then verified the explicit component metadata contract.
 
 The main capability gaps are:
 
-- no dedicated MCP terminology search/explanation profile;
 - no recorded disposition for legacy `HtmlIndexer`, embedding, and legacy
   query compatibility;
 - no recorded disposition for legacy component query compatibility.
@@ -431,8 +435,35 @@ Verified on 2026-07-14 JST:
   and built
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
 
-Subphase 3.1 through Subphase 3.4 are complete. Phase 3 remains `IN_PROGRESS`
-at Subphase 3.5.
+### Subphase 3.5 MCP Terminology Grounding
+
+Verified on 2026-07-14 JST:
+
+- BoK glossary terms replace separate source-owned RDF and Vector datasets;
+  the typed term catalog advances only after the corresponding Vector
+  replacement succeeds.
+- `sie.searchTerms` searches identity, label, reading, alias, definition,
+  category, and related-reference text through deterministic identity checks
+  and Vector DB SPI candidates.
+- `sie.explainTerm` returns exact curated definitions and never constructs a
+  definition from unverified model knowledge.
+- MCP `groundingContext` keeps curated statements separate from provider-backed
+  inferred relationships and includes score and rationale for every inference.
+- Results include aliases, curated relationships, source links, evidence,
+  provenance, observed-at-ingestion freshness, and quality warnings.
+- Result status distinguishes `matched`, `ambiguous`, `conflict`,
+  `insufficient-evidence`, and `no-match`; each match remains classified as
+  `exact` or `candidate`.
+- The MCP component spec verifies that terminology grounding and component
+  recommendation retain independent BoK evidence in one ingested runtime.
+- Focused `BokTermRetrievalSpec` and `ComponentFactorySpec` validation passed
+  28 tests in 2 suites.
+- Full `sbt --batch test cozyBuildCAR` validation passed 69 tests in 10 suites
+  and built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+
+Subphase 3.1 through Subphase 3.5 are complete. Phase 3 remains `IN_PROGRESS`
+at Subphase 3.6.
 
 ## Handoff
 

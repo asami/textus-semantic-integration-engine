@@ -339,6 +339,126 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         missingrecommendation.hcursor.get[Int]("resultCount").toOption shouldBe Some(0)
       }
     }
+
+    "publish BoK terminology grounding tools" which {
+      "searches, explains, combines, and refuses unsupported grounding through MCP" in {
+        import SemanticIntegrationEngineComponent.McpService.*
+
+        Given("an MCP service with one ingested glossary term and reusable component")
+        val root = _bok_component_root()
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+
+        def _call_(toolname: String, arguments: String) = {
+          val action = McpToolCallRequest.unsafeForTest(
+            null,
+            Record.dataAuto("name" -> toolname, "arguments" -> arguments)
+          )
+          val core = ActionCall.Core(
+            action,
+            ExecutionContext.create(),
+            Some(component),
+            None
+          )
+          val response = factory.Mcp
+            .createCallToolActionCall(core, action)
+            .execute()
+            .toOption
+            .get
+          json_content(response.asInstanceOf[OperationResponse.RecordResponse].record)
+        }
+
+        _call_(
+          "sie.ingestBokKnowledgeSource",
+          s"""{"baseUri":"${root.toUri.toString}"}"""
+        )
+
+        When("the MCP tool catalog is listed")
+        val listaction = McpListToolsRequest.unsafeForTest(null, Record.dataAuto())
+        val listcore = ActionCall.Core(
+          listaction,
+          ExecutionContext.create(),
+          Some(component),
+          None
+        )
+        val listresponse = factory.Mcp
+          .createListToolsActionCall(listcore, listaction)
+          .execute()
+          .toOption
+          .get
+        val listjson = parse(RecordEncoder.json(
+          listresponse.asInstanceOf[OperationResponse.RecordResponse].record
+        )).toOption.get
+
+        Then("term search and explanation contracts are advertised")
+        listjson should advertise_mcp_tool("sie.searchTerms")
+        listjson should advertise_mcp_tool("sie.explainTerm")
+
+        When("an alias is searched and its canonical term is explained")
+        val exact = _call_(
+          "sie.searchTerms",
+          """{"query":"Execution Runtime","category":"architecture"}"""
+        )
+        val explanation = _call_(
+          "sie.explainTerm",
+          """{"term":"architecture:runtime"}"""
+        )
+
+        Then("the response carries compact curated grounding, evidence, provenance, sources, and freshness")
+        exact.hcursor.get[String]("status").toOption shouldBe Some("matched")
+        exact.hcursor.downField("results").downArray.get[String]("matchKind").toOption shouldBe Some("exact")
+        exact.hcursor.downField("groundingContext").downField("curatedStatements")
+          .focus.flatMap(_.asArray) should not be empty
+        exact.hcursor.downField("groundingContext").downField("inferredRelationships")
+          .focus.flatMap(_.asArray) shouldBe Some(Vector.empty)
+        explanation.hcursor.downField("results").downArray.downField("term")
+          .get[String]("definition").toOption.exists(_.contains("SmartDox metadata")) shouldBe true
+        explanation.hcursor.downField("results").downArray.downField("term")
+          .downField("relationships").downField("curated").focus.flatMap(_.asArray) should not be empty
+        explanation.hcursor.downField("results").downArray.downField("term")
+          .downField("evidence").downArray.get[String]("kind").toOption shouldBe Some("glossary-term")
+        explanation.hcursor.downField("results").downArray.downField("term")
+          .downField("provenance").get[String]("sourceValue").toOption shouldBe Some("knowledgehub")
+        explanation.hcursor.downField("results").downArray.downField("term")
+          .downField("freshness").get[String]("state").toOption shouldBe Some("observed-at-ingestion")
+
+        When("a definition phrase is searched semantically")
+        val candidate = _call_(
+          "sie.searchTerms",
+          """{"query":"SmartDox metadata"}"""
+        )
+
+        Then("the provider candidate is isolated from curated statements as an inferred relationship")
+        candidate.hcursor.get[String]("status").toOption shouldBe Some("matched")
+        candidate.hcursor.downField("results").downArray.get[String]("matchKind").toOption shouldBe Some("candidate")
+        candidate.hcursor.downField("groundingContext").downField("curatedStatements")
+          .focus.flatMap(_.asArray) should not be empty
+        candidate.hcursor.downField("groundingContext").downField("inferredRelationships")
+          .downArray.get[String]("basis").toOption shouldBe Some("vector-db-spi")
+
+        When("the same design request uses terminology grounding and component recommendation")
+        val recommendation = _call_(
+          "sie.recommendComponents",
+          """{"requirements":["signup"],"kind":"car"}"""
+        )
+
+        Then("both results retain independent BoK evidence for generative AI reasoning")
+        recommendation.hcursor.get[String]("status").toOption shouldBe Some("matched")
+        recommendation.hcursor.downField("results").downArray.downField("component")
+          .downField("evidence").focus.flatMap(_.asArray) should not be empty
+        explanation.hcursor.downField("results").downArray.downField("term")
+          .downField("evidence").focus.flatMap(_.asArray) should not be empty
+
+        When("an unknown term is explained")
+        val missing = _call_("sie.explainTerm", """{"term":"missing-term"}""")
+
+        Then("MCP returns no-match without a generated definition")
+        missing.hcursor.get[String]("status").toOption shouldBe Some("no-match")
+        missing.hcursor.get[Int]("resultCount").toOption shouldBe Some(0)
+        missing.hcursor.downField("groundingContext").downField("curatedStatements")
+          .focus.flatMap(_.asArray) shouldBe Some(Vector.empty)
+      }
+    }
   }
 
   "KnowledgeStoreAdmin service" should {
@@ -429,9 +549,15 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         record should have_record_int_value("termCount", 1)
         record should have_record_int_value("componentCount", 1)
         record should have_record_string_containing("componentDatasetId", "bok-components")
+        record should have_record_string_containing("termDatasetId", "bok-terms")
+        record should have_record_string_containing("componentProviderPublicationState", "complete")
+        record should have_record_string_containing("termProviderPublicationState", "complete")
         record should have_record_string_containing("providerPublicationState", "complete")
+        record should have_record_string_containing("overallProviderPublicationState", "complete")
         record should have_record_string_containing("rdfPublicationStatus", "replaced")
         record should have_record_string_containing("vectorPublicationStatus", "replaced")
+        record should have_record_string_containing("termRdfPublicationStatus", "replaced")
+        record should have_record_string_containing("termVectorPublicationStatus", "replaced")
         component.knowledgeSpace.status.isReady shouldBe true
         component.knowledgeSpace.counts.nodeCount should be > 3
         component.knowledgeSpace.counts.relationshipCount should be > 1

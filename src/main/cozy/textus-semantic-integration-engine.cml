@@ -861,11 +861,19 @@ Output response for BoK KnowledgeSource metadata ingestion.
 | componentCount | int | 1 |
 | warningCount | int | 1 |
 | componentDatasetId | string | 1 |
+| componentProviderPublicationState | string | 1 |
+| termDatasetId | string | 1 |
+| termProviderPublicationState | string | 1 |
 | providerPublicationState | string | 1 |
+| overallProviderPublicationState | string | 1 |
 | rdfPublicationStatus | string | 1 |
 | vectorPublicationStatus | string | 1 |
 | rdfPublicationError | string | ? |
 | vectorPublicationError | string | ? |
+| termRdfPublicationStatus | string | 1 |
+| termVectorPublicationStatus | string | 1 |
+| termRdfPublicationError | string | ? |
+| termVectorPublicationError | string | ? |
 | knowledgeCounts | KnowledgeCounts | ? |
 | knowledgeFrame | string | ? |
 
