@@ -1,9 +1,9 @@
 # Phase 3: BoK-Grounded Component Reuse via MCP
 
 Stage Status:
-- Current status: IN_PROGRESS
-- Current step: Subphase 3.7 - verify terminology ambiguity end to end through
-  MCP (`P3-61`).
+- Current status: DONE
+- Current step: Phase 3 closure verified; every checklist item and final CAR
+  build evidence is complete.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-3-checklist.md` changes, or when verification evidence is added.
@@ -29,8 +29,8 @@ Grounding means supplying explicit BoK knowledge in MCP tool results and query
 context. It does not mean training, fine-tuning, or modifying model weights.
 
 The CAR packaging and project-local build complexity blockers are closed.
-Phase 3 continues with component knowledge materialization, MCP retrieval, and
-the unresolved legacy SIE indexing and embedding responsibilities.
+Phase 3 also closes component knowledge materialization, MCP retrieval, and the
+legacy SIE indexing and embedding responsibility decisions.
 
 ## Current State
 
@@ -76,12 +76,13 @@ then verified the explicit component metadata contract.
 Component existence reference dispatch is verified through focused component
 tests. Detailed catalog search, version/runtime inspection, dependency and
 operation evidence, and usage guidance now belong to `textus-cbd-support`.
-The remaining gap is an end-to-end MCP scenario that demonstrates terminology
-ambiguity together with no-match handling (`P3-61`).
+Terminology grounding is verified end to end through the public CNCF MCP
+JSON-RPC adapter, including candidate ambiguity, exact alias ambiguity, curated
+evidence, and no-match handling without generated definitions.
 
 The CBD ownership split was verified on 2026-07-14:
 
-- all 74 SIE tests passed;
+- all 76 SIE tests passed;
 - `cozyBuildCAR` generated
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`;
 - the initialized SIE component projected exactly seven selected read-only
@@ -515,27 +516,54 @@ Verified on 2026-07-14 JST:
 Verified on 2026-07-14 JST:
 
 - One BoK KnowledgeSource fixture publishes a `textus-account` CAR and a
-  `textus-runtime` SAR through `sie.ingestBokKnowledgeSource`; the MCP response
+  `textus-runtime` SAR through the private
+  `KnowledgeStoreAdmin.ingestBokKnowledgeSource` operation; the response
   reports two component profiles.
-- `sie.searchComponents` resolves the CAR `signup` capability and the SAR
+- Public CNCF `McpJsonRpcAdapter` `tools/list` exposes only the typed
+  `searchComponentReferences` and `getComponentReference` operations for this
+  capability. Knowledge-store administration and the former detailed CBD tools
+  remain private.
+- Public JSON-RPC `tools/call` resolves the CAR `signup` capability and the SAR
   `executeWorkflow` capability independently with exact classification,
-  expected kind, identity, and version.
-- `sie.getComponent` returns the selected CAR profile with compatibility,
-  dependencies, references, evidence, provenance, and explicit warnings.
-- `sie.recommendComponents` returns a provider-backed candidate whose response
-  contains version `0.2.0`, semantic rationale, and
-  `component-catalog-project` source evidence. Unsupported requirements and
-  missing identities remain explicit no-match results.
-- Focused `ComponentFactorySpec` validation passed 21 tests in 1 suite.
-- Full `sbt --batch test cozyBuildCAR` validation passed 72 tests in 11 suites
+  expected kind, identity, version, rationale, and evidence.
+- Exact lookup returns the selected CAR as a compact `ComponentReference`
+  without compatibility, dependency, capability, operation, artifact, manual,
+  or usage-guidance detail. Those fields remain owned by `textus-cbd-support`.
+- Focused `ComponentFactorySpec` validation passed 25 tests in 1 suite.
+- Full `sbt --batch test cozyBuildCAR` validation passed 76 tests in 11 suites
   and built
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
 
-Subphase 3.1 through Subphase 3.6 and P3-60 are complete. Phase 3 remains
-`IN_PROGRESS` at P3-61 within Subphase 3.7.
+### Subphase 3.7 Terminology Grounding End-to-End (`P3-61`)
+
+Verified on 2026-07-14 JST:
+
+- One BoK KnowledgeSource fixture publishes two curated terms that share the
+  `Platform` alias and the same semantic definition through the private
+  `KnowledgeStoreAdmin.ingestBokKnowledgeSource` operation.
+- Public CNCF `McpJsonRpcAdapter` `tools/list` exposes
+  `SemanticIntegrationEngine.SemanticRetrieval.searchTerms` and
+  `SemanticIntegrationEngine.SemanticRetrieval.explainTerm` without exposing
+  `KnowledgeStoreAdmin` operations.
+- Public JSON-RPC `tools/call` returns two provider-backed `candidate` results
+  with inference rationale for semantic search and two `exact` results for the
+  shared alias. The compact result preserves the curated definition and
+  `evidence_uri` using the canonical snake-case wire contract.
+- An unknown term returns `no-match`, no result records, and no generated
+  definition.
+- Focused `ComponentFactorySpec` validation passed 25 tests in 1 suite.
+- Final `sbt --batch test cozyBuildCAR` validation passed 76 tests in 11 suites
+  and built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+- Normal `cncf-car-lint` completed with no FAIL findings. Only the existing
+  project-local ABI manifest advisory remains; the generated CAR descriptor
+  and artifact contract pass lint.
+
+Subphase 3.1 through Subphase 3.7 are complete. Every Phase 3 checklist item is
+checked and Phase 3 is `DONE`.
 
 ## Handoff
 
-Phase 4 starts after the Phase 3 checklist closes. It will turn the verified
+Phase 4 can now start. It will turn the verified
 component reuse and terminology grounding scenarios into repeatable development
 and demo surfaces without changing the Phase 3 knowledge contracts.

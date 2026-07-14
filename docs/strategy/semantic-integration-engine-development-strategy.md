@@ -161,7 +161,7 @@ promote CAR/SAR reuse during program design.
 - product-facing demo polish
 
 **Status**
-In progress.
+Done.
 
 **Artifact**
 - `docs/phase/phase-3.md`
@@ -184,7 +184,7 @@ environments.
 - broader Textus product integration
 
 **Status**
-Future.
+Next.
 
 **Artifact**
 - `docs/phase/phase-4.md`
@@ -211,11 +211,11 @@ Future.
 
 ## Current Priority
 
-The current active development focus is Phase 3: BoK-Grounded Component Reuse
-via MCP.
+The current active development focus is Phase 4: Development/Demo Verification
+Surface.
 
-Phase 1 and Phase 2 are complete. The next capability work has moved to Phase
-3 because:
+Phase 1 through Phase 3 are complete. Phase 4 can now build repeatable
+development and demo surfaces because:
 
 - the repository has been generated as a Cozy CAR project
 - the CML operation surface exists
@@ -227,20 +227,21 @@ Phase 1 and Phase 2 are complete. The next capability work has moved to Phase
 - Fuseki and Chroma providers execute HTTP-shaped behavior
 - BoK glossary ingestion and KnowledgeNode projection exist
 
-Subphase 3.1 through Subphase 3.5 are complete. Cozy advertises explicit
+Subphase 3.1 through Subphase 3.7 are complete. Cozy advertises explicit
 component publication resources; SIE normalizes their CAR/SAR metadata,
 materializes structured component knowledge, and replaces source-owned RDF and
-Vector datasets without HTML or archive inspection. SIE also exposes typed,
-evidence-bearing MCP component search, detail, and reuse recommendations with
-explicit exact, candidate, and no-match states. BoK glossary terms are published
-as a separate source-owned dataset and exposed through MCP search and
-explanation with curated statements separated from inferred candidates and
-explicit ambiguity, conflict, insufficient-evidence, and no-match states.
+Vector datasets without HTML or archive inspection. SIE exposes typed,
+evidence-bearing MCP component existence references for handoff to
+`textus-cbd-support`. BoK glossary terms are published as a separate
+source-owned dataset and exposed through MCP search and explanation with
+curated statements separated from inferred candidates and explicit ambiguity,
+conflict, insufficient-evidence, and no-match states.
 Legacy provider disposition is closed: optional non-BoK HTML indexing is an
 explicit administration command, default BoK ingestion remains metadata-only,
 production embedding belongs to the Vector DB provider adapter, and standalone
-query compatibility is not provided. The active Phase 3 slice is now end-to-end
-verification of component reuse and terminology grounding.
+query compatibility is not provided. Public MCP JSON-RPC scenarios verify both
+component existence and terminology grounding, and the final Phase 3 build
+passes all 76 tests and produces the CAR.
 
-The Phase 1 and Phase 2 runtime scopes are closed and should not be expanded
+The Phase 1 through Phase 3 runtime scopes are closed and should not be expanded
 outside their recorded boundaries.

@@ -69,7 +69,7 @@ Use the normal Cozy/SBT workflow:
 - `sbt test`
 - `sbt cozyBuildCar`
 
-The standard Phase 1 verification command is:
+The standard repository verification command is:
 
 ```sh
 sbt test cozyBuildCar
@@ -254,7 +254,9 @@ Development state is tracked under `docs/phase/`.
 
 - Phase 1: CAR Component Baseline
 - Phase 2: Provider SPI and Descriptor Binding
-- Phase 3: BoK-Grounded Component Reuse via MCP
+- Phase 3: BoK-Grounded Component Reuse via MCP (DONE)
+- Phase 4: Development/Demo Verification Surface (NEXT)
+- Phase 5: Product Integration and Runtime Hardening
 
 The long-term strategy is documented in
 `docs/strategy/semantic-integration-engine-development-strategy.md`.
