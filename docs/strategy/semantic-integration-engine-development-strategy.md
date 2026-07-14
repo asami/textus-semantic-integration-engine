@@ -247,9 +247,12 @@ passes all 76 tests and produces the CAR.
 The Phase 1 through Phase 3 runtime scopes are closed and should not be expanded
 outside their recorded boundaries.
 
-Subphase 4.1 and the checked-in fixture outcome `P4-10` are complete.
+Subphase 4.1 and the deterministic fixture outcomes `P4-10` and `P4-11` are
+complete.
 Project-backed CNCF runtime metadata and unrelated Web scaffold residue are
 closed as historical SIE-local drift, and component specs now consume one
 metadata-only BoK demo source containing grounded terminology and CAR/SAR
-existence records. The active Phase 4 slice is `P4-11`: connect that same source
-to the first operator workflow before expanding the live MCP demo surface.
+existence records. A live operator probe consumes the same source and verifies
+the four terminology result classes through public MCP. The active Phase 4
+slice is `P4-20`: wrap that probe in one deterministic local server lifecycle
+command before expanding the provider demo surface.

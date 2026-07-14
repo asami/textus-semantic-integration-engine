@@ -37,7 +37,7 @@ Closure condition:
 
 - [x] `P4-10` One checked-in metadata-only BoK KnowledgeSource contains
   evidence-bearing ambiguous terms and one CAR and SAR existence record.
-- [ ] `P4-11` Component specs and operator demo scripts consume the same fixture
+- [x] `P4-11` Component specs and operator demo scripts consume the same fixture
   and verify exact, candidate, ambiguity, and no-match behavior.
 
 ## Local MCP Demo

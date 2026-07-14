@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.2 - connect the checked-in BoK demo fixture to the
-  first operator workflow (`P4-11`).
+- Current step: Subphase 4.3 - wrap the checked-in BoK probe in one local server
+  lifecycle command (`P4-20`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -53,15 +53,17 @@ The deterministic fixture baseline is also established:
 - `demo/knowledge-source/` contains one metadata-only manifest, three glossary
   terms, one CAR record, and one SAR record;
 - component, MCP, and administration specs read that checked-in source instead
-  of constructing equivalent JSON resources inside Scala.
+  of constructing equivalent JSON resources inside Scala;
+- `scripts/demo/probe-bok-knowledge.py` ingests the same source through the
+  private administration route and verifies exact, candidate, ambiguity, and
+  no-match behavior through live public MCP.
 
 The remaining development-surface gaps are:
 
 - `docker/ks-14/scripts/run-ki10-smoke.sh` discovers and calls the former
   `Mcp.callTool` facade instead of the Phase 3 typed public MCP operations;
-- the operator-facing demo does not yet consume the checked-in fixture;
-- no one-command local workflow ingests deterministic BoK metadata and verifies
-  the seven public MCP operations through a live server;
+- the checked-in fixture probe requires an already-running server and is not
+  yet wrapped in one deterministic lifecycle command;
 - provider degraded-state and packaged-CAR help/OpenAPI/MCP checks are not
   collected into one repeatable verification contract.
 
@@ -264,8 +266,15 @@ Subphase 4.2 fixture evidence recorded on 2026-07-14 JST:
 - Focused `ComponentFactorySpec` validation passed 25 tests in 1 suite.
 - `sbt --batch test cozyBuildCAR` passed all 76 tests in 11 suites and built
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
-- `P4-10` is complete. `P4-11` remains open until the operator demo consumes
-  the same fixture and verifies the same result classes.
+- `CNCF_SERVER_PORT=19542 CNCF_HTTP_BASEURL=http://127.0.0.1:19542
+  scripts/run-server.sh` started the in-memory development server, and
+  `scripts/demo/probe-bok-knowledge.py --base-url http://127.0.0.1:19542`
+  completed against that live server.
+- The operator probe observed private ingestion of three terms and two
+  components, exactly seven read-only public MCP tools, evidence-bearing exact
+  and candidate Runtime results, two explicit Platform ambiguity results, and
+  an explicit no-match. It emitted `SIE_BOK_FIXTURE_PROBE_OK`.
+- `P4-10` and `P4-11` are complete. Subphase 4.2 is closed.
 
 ## Handoff
 
