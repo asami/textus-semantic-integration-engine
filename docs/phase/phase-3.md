@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 3.7 - verify component reuse and terminology grounding
-  end to end through MCP and produce final CAR evidence.
+- Current step: Subphase 3.7 - verify terminology grounding end to end through
+  MCP (`P3-61`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-3-checklist.md` changes, or when verification evidence is added.
@@ -71,8 +71,9 @@ Verification on 2026-07-14 repaired the `Missing --save` bridge failure,
 simplified the build, and produced a loadable CAR. Subphase 3.2 focused specs
 then verified the explicit component metadata contract.
 
-The remaining capability gap is end-to-end verification of component reuse and
-terminology grounding through the CAR MCP surface.
+Component reuse is now verified end to end through the CAR MCP surface. The
+remaining capability gaps are terminology grounding end-to-end verification
+and final external-provider, CAR-content, and runtime-loading evidence.
 
 ## Execution Procedure
 
@@ -492,8 +493,29 @@ Verified on 2026-07-14 JST:
   and built
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
 
-Subphase 3.1 through Subphase 3.6 are complete. Phase 3 remains `IN_PROGRESS`
-at Subphase 3.7.
+### Subphase 3.7 Component Reuse End-to-End (`P3-60`)
+
+Verified on 2026-07-14 JST:
+
+- One BoK KnowledgeSource fixture publishes a `textus-account` CAR and a
+  `textus-runtime` SAR through `sie.ingestBokKnowledgeSource`; the MCP response
+  reports two component profiles.
+- `sie.searchComponents` resolves the CAR `signup` capability and the SAR
+  `executeWorkflow` capability independently with exact classification,
+  expected kind, identity, and version.
+- `sie.getComponent` returns the selected CAR profile with compatibility,
+  dependencies, references, evidence, provenance, and explicit warnings.
+- `sie.recommendComponents` returns a provider-backed candidate whose response
+  contains version `0.2.0`, semantic rationale, and
+  `component-catalog-project` source evidence. Unsupported requirements and
+  missing identities remain explicit no-match results.
+- Focused `ComponentFactorySpec` validation passed 21 tests in 1 suite.
+- Full `sbt --batch test cozyBuildCAR` validation passed 72 tests in 11 suites
+  and built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+
+Subphase 3.1 through Subphase 3.6 and P3-60 are complete. Phase 3 remains
+`IN_PROGRESS` at P3-61 within Subphase 3.7.
 
 ## Handoff
 

@@ -103,7 +103,7 @@ Closure condition:
 
 ## Verification and Closure
 
-- [ ] `P3-60` An MCP scenario ingests CAR and SAR fixtures and returns reusable
+- [x] `P3-60` An MCP scenario ingests CAR and SAR fixtures and returns reusable
   component candidates with version, rationale, and evidence.
 - [ ] `P3-61` An MCP scenario ingests BoK terms and returns evidence-bearing
   term search and explanation results, including ambiguity and no-match cases.

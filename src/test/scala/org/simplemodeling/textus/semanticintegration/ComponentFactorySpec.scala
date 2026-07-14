@@ -230,10 +230,10 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
     }
 
     "publish BoK component reuse tools" which {
-      "searches, retrieves, recommends, and reports no-match through MCP" in {
+      "ingests CAR and SAR profiles, recommends reuse, and reports no-match through MCP" in {
         import SemanticIntegrationEngineComponent.McpService.*
 
-        Given("an MCP service with one ingested BoK-managed CAR profile")
+        Given("an MCP service and BoK metadata for one CAR and one SAR")
         val root = _bok_component_root()
         val factory = new impl.ComponentFactory()
         val component = SemanticIntegrationEngineComponent()
@@ -257,10 +257,14 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           json_content(response.asInstanceOf[OperationResponse.RecordResponse].record)
         }
 
-        _call_(
+        When("the CAR and SAR metadata are ingested through MCP")
+        val ingestion = _call_(
           "sie.ingestBokKnowledgeSource",
           s"""{"baseUri":"${root.toUri.toString}"}"""
         )
+
+        Then("both reusable component profiles are published")
+        ingestion should have_json_int_value("componentCount", 2)
 
         When("the MCP tool catalog is listed")
         val listaction = McpListToolsRequest.unsafeForTest(null, Record.dataAuto())
@@ -296,6 +300,22 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         search.hcursor.downField("results").downArray.downField("component")
           .downField("identity").get[String]("name").toOption shouldBe Some("textus-account")
 
+        When("the exact workflow capability is searched as a SAR")
+        val sarsearch = _call_(
+          "sie.searchComponents",
+          """{"query":"executeWorkflow","kind":"sar","version":"1.0.0"}"""
+        )
+
+        Then("the SAR profile is independently reusable through the same MCP catalog")
+        sarsearch.hcursor.get[String]("status").toOption shouldBe Some("matched")
+        sarsearch.hcursor.downField("results").downArray.get[String]("matchKind").toOption shouldBe Some("exact")
+        sarsearch.hcursor.downField("results").downArray.downField("component")
+          .get[String]("kind").toOption shouldBe Some("sar")
+        sarsearch.hcursor.downField("results").downArray.downField("component")
+          .downField("identity").get[String]("name").toOption shouldBe Some("textus-runtime")
+        sarsearch.hcursor.downField("results").downArray.downField("component")
+          .downField("versions").as[Vector[String]].toOption shouldBe Some(Vector("1.0.0"))
+
         When("the exact component profile is requested")
         val detail = _call_(
           "sie.getComponent",
@@ -323,11 +343,15 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           """{"requirements":["signup","account component"],"kind":"car"}"""
         )
 
-        Then("the candidate includes a match rationale without overstating an exact match")
+        Then("the candidate includes its version, rationale, and source evidence without overstating an exact match")
         recommendation.hcursor.get[String]("status").toOption shouldBe Some("matched")
         recommendation.hcursor.downField("results").downArray.get[String]("matchKind").toOption shouldBe Some("candidate")
         recommendation.hcursor.downField("results").downArray.get[String]("rationale").toOption
           .exists(_.contains("Semantic candidate")) shouldBe true
+        recommendation.hcursor.downField("results").downArray.downField("component")
+          .downField("versions").as[Vector[String]].toOption shouldBe Some(Vector("0.2.0"))
+        recommendation.hcursor.downField("results").downArray.downField("component")
+          .downField("evidence").downArray.get[String]("kind").toOption shouldBe Some("component-catalog-project")
 
         When("an unavailable component and unrelated requirement are requested")
         val missingdetail = _call_("sie.getComponent", """{"name":"missing-component"}""")
@@ -570,10 +594,10 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         component.knowledgeSpace.counts.frameCount shouldBe 0
       }
 
-      "materializes glossary and CAR metadata as one provider-backed snapshot" in {
+      "materializes glossary and CAR/SAR metadata as one provider-backed snapshot" in {
         import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
 
-        Given("a BoK KnowledgeSource containing glossary and reusable CAR metadata")
+        Given("a BoK KnowledgeSource containing glossary and reusable CAR/SAR metadata")
         val root = _bok_component_root()
         val factory = new impl.ComponentFactory()
         val component = SemanticIntegrationEngineComponent()
@@ -598,7 +622,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         Then("one combined snapshot and both provider replacement results are observable")
         record should have_record_int_value("termCount", 1)
-        record should have_record_int_value("componentCount", 1)
+        record should have_record_int_value("componentCount", 2)
         record should have_record_string_containing("componentDatasetId", "bok-components")
         record should have_record_string_containing("termDatasetId", "bok-terms")
         record should have_record_string_containing("componentProviderPublicationState", "complete")
@@ -1061,7 +1085,9 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         |  "resources": [
         |    {"kind": "glossary-terms", "href": "metadata/glossary/terms.json", "mediaType": "application/json"},
         |    {"kind": "component-catalog-project", "href": "metadata/catalog/projects/textus-account.json", "mediaType": "application/json"},
-        |    {"kind": "component-project-metadata", "href": "metadata/projects/textus-account/metadata.json", "mediaType": "application/json"}
+        |    {"kind": "component-project-metadata", "href": "metadata/projects/textus-account/metadata.json", "mediaType": "application/json"},
+        |    {"kind": "component-catalog-project", "href": "metadata/catalog/projects/textus-runtime.json", "mediaType": "application/json"},
+        |    {"kind": "component-project-metadata", "href": "metadata/projects/textus-runtime/metadata.json", "mediaType": "application/json"}
         |  ]
         |}""".stripMargin
     )
@@ -1097,6 +1123,40 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         |    "dependencies": [{"name": "textus-core", "version": "0.1.0", "kind": "car"}]
         |  },
         |  "publication": {"path": "components/textus/textus-account"}
+        |}""".stripMargin
+    )
+    _write(
+      root.resolve("metadata/catalog/projects/textus-runtime.json"),
+      """{
+        |  "schema": "cozy.publish-project.v1",
+        |  "type": "catalog-project",
+        |  "project": {
+        |    "name": "textus-runtime",
+        |    "title": "Textus Runtime",
+        |    "kind": "sar",
+        |    "metadata": "metadata/projects/textus-runtime/metadata"
+        |  }
+        |}""".stripMargin
+    )
+    _write(
+      root.resolve("metadata/projects/textus-runtime/metadata.json"),
+      """{
+        |  "schema": "cozy.publish-project.v1",
+        |  "type": "project-metadata",
+        |  "sourceRepository": "textus-runtime",
+        |  "sourcePath": ".",
+        |  "sourceCommit": "fedcba9876543210",
+        |  "project": {
+        |    "name": "textus-runtime",
+        |    "title": "Textus Runtime",
+        |    "kind": "sar",
+        |    "version": "1.0.0",
+        |    "summary": "Reusable workflow runtime subsystem.",
+        |    "runtime": {"cncf": {"minimum": "0.5.1-SNAPSHOT", "tested": ["0.5.1-SNAPSHOT"]}},
+        |    "services": [{"name": "WorkflowRuntime", "operations": ["executeWorkflow"]}],
+        |    "dependencies": [{"name": "textus-core", "version": "0.1.0", "kind": "car"}]
+        |  },
+        |  "publication": {"path": "subsystems/textus/textus-runtime"}
         |}""".stripMargin
     )
     root
