@@ -75,7 +75,7 @@ Closure condition:
   local warehouse and executes the shared MCP probe successfully.
 - [x] `P4-42` Live packaged-CAR verification checks component help, manual,
   OpenAPI, and MCP routes through their canonical protocols.
-- [ ] `P4-43` The source ABI baseline warning is either resolved for Phase 4 or
+- [x] `P4-43` The source ABI baseline warning is either resolved for Phase 4 or
   recorded with rationale and a concrete Phase 5 handoff.
 
 ## Documentation and Closure

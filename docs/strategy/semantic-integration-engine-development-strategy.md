@@ -199,6 +199,8 @@ Prepare the component for broader Textus integration and stable runtime use.
 - product-level composition with related Textus components
 - operational hardening for provider failures and degraded modes
 - compatibility and migration guidance from standalone SIE deployments
+- canonical full-surface CAR ABI generation and released-manifest baseline
+  lifecycle, without duplicating the CML contract by hand
 - release-readiness validation
 
 **Non-goals**
@@ -268,6 +270,8 @@ full-stack path now resolves the exact SNAPSHOT CAR from the local warehouse,
 runs it with the project-verified CNCF runtime classpath, and executes the shared
 MCP probe with deterministic provider and container cleanup. Canonical
 normalized Help and Manual routes, root OpenAPI JSON, and JSON-RPC MCP tool
-discovery are now verified in the same packaged lifecycle. The active Phase 4
-slice is `P4-43`: resolve the source ABI baseline warning or record its concrete
-Phase 5 handoff.
+discovery are now verified in the same packaged lifecycle. The skeletal
+generated ABI cannot serve as a meaningful source baseline, so canonical
+full-surface ABI generation and released baseline retention are recorded as a
+concrete Phase 5 responsibility. The active Phase 4 slice is `P4-50`: align the
+README first-success path and the three verification modes.

@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.5 - disposition the source ABI baseline warning for
-  Phase 4 or hand it to Phase 5 with concrete rationale (`P4-43`).
+- Current step: Subphase 4.6 - align README first-success and verification-mode
+  guidance (`P4-50`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -377,7 +377,8 @@ Subphase 4.5 CAR/runtime evidence recorded on 2026-07-14 JST:
   temporary parsed metadata.
 - `sbt --batch test` passed all 76 tests in 11 suites. Normal CAR lint reported
   no failures and retained only the source-tree `abi.manifest.missing` warning
-  tracked by `P4-43`; the generated CAR itself contains a valid ABI manifest.
+  tracked by `P4-43`; the generated CAR contains a structurally readable but
+  skeletal ABI manifest whose disposition is recorded below.
 - `docker/ks-14/scripts/run-packaged-car-mcp-demo.sh` published the current
   `0.2.0-SNAPSHOT` CAR through `cozyPublishLocalCar`, verified byte equality
   between the project and `~/.cncf/local` warehouse archives, and resolved the
@@ -413,10 +414,30 @@ Subphase 4.5 CAR/runtime evidence recorded on 2026-07-14 JST:
   paths, and JSON-RPC `tools/list` over `POST /mcp` with exactly the seven
   read-only SIE tools. The packaged lifecycle runs this probe before provider
   mutation and requires `SIE_PACKAGED_CAR_ROUTES_OK` before its success marker.
-- `P4-40` through `P4-42` are complete. `P4-43` remains open.
+- Project-root CAR lint reports `abi.manifest.missing`, while direct lint of the
+  generated CAR reads its embedded manifest and reports
+  `abi.baseline.missing`. Inspection of that embedded manifest found only the
+  component identity; its operation and entity export arrays are empty.
+  Copying it to `src/main/car/abi-manifest.json` would suppress one warning but
+  would not enforce the CML, REST, OpenAPI, or MCP contract. Hand-authoring that
+  surface would duplicate the canonical model and introduce a drift-prone
+  second contract, so Phase 4 deliberately does neither.
+- Phase 5 must add canonical ABI generation in Cozy/sbt-cozy from the same model
+  metadata used for generated operation definitions and entity schemas. The
+  generated current manifest must include operation signatures, entity fields,
+  and dependency ranges; SIE must verify byte-equivalent manifest content in
+  the CAR; and each released manifest must be retained under
+  `src/main/car/<version>/abi-manifest.json` for SemVer comparison. Completion
+  requires project-root and CAR ABI lint to report neither missing-current nor
+  skeletal-surface warnings, with only the first-release missing-baseline
+  allowance remaining until a released baseline exists.
+- `P4-40` through `P4-43` are complete. Subphase 4.5 is closed.
 
 ## Handoff
 
 Phase 5 starts only after the Phase 4 checklist closes. It will use the
 repeatable verification surfaces established here for product integration,
-operational hardening, migration guidance, and release readiness.
+operational hardening, migration guidance, and release readiness. It also owns
+canonical full-surface ABI generation and the released-manifest baseline
+lifecycle described by `P4-43`; Phase 4 does not install a misleading skeletal
+source manifest merely to silence lint.
