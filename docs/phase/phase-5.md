@@ -1,0 +1,180 @@
+# Phase 5: Product Integration and Runtime Hardening
+
+Stage Status:
+- Current status: OPEN
+- Current step: Await Phase 4.5 closure and reconcile the final smoke findings
+  before starting implementation (`P5-02`, `P5-03`).
+- Owner: Textus Semantic Integration Engine maintainers
+- Update rule: Update this block when the Phase 4.5 gate changes, when the active
+  subphase changes, when an item in `phase-5-checklist.md` changes, or when
+  verification evidence is added.
+- Closure basis: This phase is DONE only when every item in
+  `phase-5-checklist.md` is checked and final ABI, composition, hardening,
+  migration, and release-readiness evidence is recorded in this document.
+
+## Purpose
+
+Move SIE from a verified development CAR to a component that can participate in
+broader Textus products, tolerate production-shaped provider failures, support
+standalone SIE migration decisions, and pass release-readiness gates.
+
+Phase 5 does not start implementation until the Phase 4.5 operational smoke
+trial closes. Smoke findings may reorder the work below or add concrete items,
+but they must not silently remove the strategic outcomes.
+
+## Entry Gate
+
+Implementation begins only when:
+
+- every Phase 4.5 checklist item is checked;
+- the final smoke report has no unresolved `P0` or `P1` finding;
+- every remaining finding has an owner and destination;
+- this phase checklist has been reconciled with actual-use evidence;
+- the SIE/CBD Support knowledge-ownership boundary remains explicit.
+
+## Development Principles
+
+- CML/model metadata is the public-contract source of truth.
+- Generated ABI, OpenAPI, Help, MCP, and runtime definitions must not become
+  separately hand-maintained contracts.
+- SIE owns terminology, semantic relationships, and CAR/SAR existence
+  references; `textus-cbd-support` owns detailed component discovery and usage.
+- Provider behavior remains behind RDF DB and Vector DB SPI contracts.
+- Administration, ingestion, and HtmlIndexer remain unavailable through public
+  MCP unless a later explicit product decision changes the contract.
+- Release publication is an explicit operator action after readiness, not an
+  automatic consequence of phase completion.
+
+## Subphase 5.1: Canonical Full-Surface CAR ABI
+
+### Goal
+
+Generate the current CAR ABI from the same Cozy model that generates component,
+service, operation, and entity code.
+
+### Scope
+
+- extend Cozy generation to emit operation signatures, request/response types,
+  entity fields, and dependency ranges;
+- pass the generated current manifest through sbt-cozy packaging;
+- write `target/cozy/abi-manifest.json` as the project-lint input;
+- embed byte-equivalent content at CAR root;
+- retain released manifests under
+  `src/main/car/<version>/abi-manifest.json` for SemVer comparison;
+- reject stale coordinates and incompatible release changes;
+- remove missing-current and skeletal-surface lint warnings.
+
+SIE is the integration driver. Reusable generation belongs in Cozy/sbt-cozy;
+SIE must not hand-author a duplicate manifest.
+
+## Subphase 5.2: Textus Product Composition
+
+### Goal
+
+Prove that SIE participates correctly with related Textus CARs in a
+multi-main-component SAR.
+
+### Scope
+
+- compose SIE and `textus-cbd-support` as distinct main components;
+- let CNCF aggregate their MCP-ready operations through the SAR `/mcp` route;
+- verify stable tool identity, collision handling, and service/operation policy;
+- verify CAR/SAR configuration can disable allowed MCP operations but cannot
+  broaden deny-by-default publication;
+- preserve SIE reference-only output and CBD Support detail ownership;
+- verify one design flow from terminology grounding through component reference
+  discovery to detailed CBD usage guidance.
+
+## Subphase 5.3: Runtime and Provider Hardening
+
+### Goal
+
+Make Fuseki, Chroma, embedding, and source access behavior predictable under
+production-shaped failure and load.
+
+### Scope
+
+- timeout, retry, backoff, and circuit-breaker policies;
+- ready/degraded/unavailable semantics and recovery transitions;
+- source-owned dataset replacement, partial-failure recovery, and idempotency;
+- startup, readiness, liveness, and dependency diagnostics;
+- credential, secret, outbound-origin, and TLS policy;
+- structured logging, metrics, CallTree/diagnostic correlation, and sensitive
+  data handling;
+- bounded query, chunking, rebuild, capacity, and production embedding
+  configuration;
+- operational procedures for provider maintenance and cleanup ownership.
+
+## Subphase 5.4: Standalone SIE Migration
+
+### Goal
+
+Give operators an explicit migration path without claiming unsupported API or
+response compatibility.
+
+### Scope
+
+- map former REST/MCP operations to CAR operations or explicit removals;
+- document Fuseki graph and Chroma collection identity migration;
+- document new RDF ingest, Vector ingest, and HtmlIndexer administration paths;
+- convert configuration, provider credentials, and runtime startup procedures;
+- define staged rollout, coexistence, validation, rollback, and cleanup;
+- state breaking changes and the absence of standalone query-response parity.
+
+## Subphase 5.5: Release Readiness
+
+### Goal
+
+Prove that the component and its declared dependency/runtime contracts are ready
+for an explicit release decision.
+
+### Scope
+
+- audit SNAPSHOT dependencies and runtime compatibility ranges;
+- run strict CAR lint and ABI compatibility checks;
+- rerun complete tests, CAR build, all three Phase 4 runtime modes, and the
+  Phase 5 multi-component composition workflow;
+- verify reference manual, user guide, Help, Manual, OpenAPI, MCP, descriptors,
+  catalog metadata, and migration guidance;
+- run CAR publish-readiness without publishing;
+- record residual warnings and any first-release ABI baseline allowance.
+
+## Cross-Repository Boundary
+
+- SIE owns component integration evidence and SIE-specific runtime behavior.
+- Cozy owns reusable CML/model-to-ABI generation.
+- sbt-cozy owns the SBT-to-Cozy packaging bridge and generated ABI input.
+- CNCF owns SAR composition and aggregate `/mcp` projection behavior.
+- `textus-cbd-support` owns detailed CBD search and usage guidance.
+
+Each repository remains an independent commit and validation unit.
+
+## Non-Goals
+
+- Experimental providers not promoted by smoke evidence.
+- Moving CBD detail into SIE or copying SIE knowledge into CBD storage.
+- Publishing administration or ingestion operations through MCP.
+- Exact standalone query response compatibility.
+- Automatic public CAR publication.
+
+## Verification Plan
+
+- Cozy and sbt-cozy focused ABI generation/bridge specs.
+- SIE ABI byte-equivalence, operation/entity/dependency, and SemVer fixtures.
+- Multi-main-component SAR MCP projection and end-to-end design-flow checks.
+- Provider timeout, partial update, degradation, recovery, and security tests.
+- Migration dry run against representative standalone datasets/configuration.
+- `sbt test cozyBuildCAR`, three Phase 4 runtime modes, strict CAR lint, ABI
+  compatibility lint, and CAR publish-readiness.
+
+## Planning Evidence
+
+Planning evidence recorded on 2026-07-14 JST:
+
+- Phase 4 is DONE and records the canonical ABI generation handoff.
+- The current embedded ABI contains component identity but empty operation,
+  entity, and dependency surfaces.
+- Cozy currently generates the fallback packager ABI with an empty operation
+  array, while sbt-cozy does not pass the CML model as a full ABI input.
+- Phase 4.5 is the active operational smoke trial. No Phase 5 implementation
+  item is complete until its final findings are reconciled here.

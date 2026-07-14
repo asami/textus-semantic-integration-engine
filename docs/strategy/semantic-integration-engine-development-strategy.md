@@ -190,6 +190,33 @@ Done.
 - `docs/phase/phase-4.md`
 - `docs/phase/phase-4-checklist.md`
 
+### Phase 4.5: Operational Smoke Trial
+
+**Goal**
+Use SIE with actual BoK knowledge and Codex during real component-design work so
+Phase 5 priorities are based on sustained usage evidence.
+
+**Scope**
+- actual metadata-only BoK ingestion through the private administration route
+- SIE and CBD Support as separate Codex MCP endpoints during the trial
+- terminology grounding, CAR/SAR reference discovery, and detail handoff
+- provider-backed sustained use, refresh, degradation, and recovery
+- session evidence, severity classification, issue ownership, and disposition
+- at least 14 calendar days and 20 accepted component-design sessions
+
+**Non-goals**
+- final multi-main-component SAR composition
+- canonical ABI generation or production hardening
+- public CAR publication
+
+**Status**
+In progress.
+
+**Artifact**
+- `docs/phase/phase-4.5.md`
+- `docs/phase/phase-4.5-checklist.md`
+- `docs/smoke/smoke-report.md`
+
 ### Phase 5: Product Integration and Runtime Hardening
 
 **Goal**
@@ -207,16 +234,18 @@ Prepare the component for broader Textus integration and stable runtime use.
 - exploratory provider experiments not promoted from earlier phases
 
 **Status**
-Future.
+Planned. Implementation is gated by Phase 4.5 closure.
 
 **Artifact**
 - `docs/phase/phase-5.md`
+- `docs/phase/phase-5-checklist.md`
 
 ## Current Priority
 
-Phase 4: Development/Demo Verification Surface is complete. Phase 5: Product
-Integration and Runtime Hardening is the next planned phase, but its execution
-has not started.
+Phase 4: Development/Demo Verification Surface is complete. Phase 4.5:
+Operational Smoke Trial is the active development focus. Phase 5: Product
+Integration and Runtime Hardening is planned, but implementation is gated by
+the Phase 4.5 checklist and final smoke findings.
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:
@@ -284,3 +313,10 @@ pass with their success markers and owned-resource cleanup verified. The final
 normal CAR lint completed without failures and retained only the documented
 Phase 5 ABI-manifest handoff warning. Every Phase 4 checklist item is complete,
 so Phase 4 is closed.
+
+Phase 4.5 now owns actual-use validation with real BoK metadata and Codex. It
+keeps SIE and CBD Support on separate MCP endpoints during the trial, preserves
+metadata-only ingestion as the default, and records every accepted or failed
+component-design session. Phase 5 begins only after the minimum duration and
+coverage are met, no unresolved critical finding remains, and every remaining
+finding is assigned to the Phase 5 checklist or an explicit backlog.

@@ -296,8 +296,9 @@ Development state is tracked under `docs/phase/`.
 - Phase 1: CAR Component Baseline
 - Phase 2: Provider SPI and Descriptor Binding
 - Phase 3: BoK-Grounded Component Reuse via MCP (DONE)
-- Phase 4: Development/Demo Verification Surface (IN PROGRESS)
-- Phase 5: Product Integration and Runtime Hardening
+- Phase 4: Development/Demo Verification Surface (DONE)
+- Phase 4.5: Operational Smoke Trial (IN PROGRESS)
+- Phase 5: Product Integration and Runtime Hardening (PLANNED; smoke-gated)
 
 The long-term strategy is documented in
 `docs/strategy/semantic-integration-engine-development-strategy.md`.

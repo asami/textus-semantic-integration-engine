@@ -523,9 +523,10 @@ Final Phase 4 closure evidence recorded on 2026-07-14 JST:
 
 ## Handoff
 
-Phase 5 starts only after the Phase 4 checklist closes. It will use the
-repeatable verification surfaces established here for product integration,
-operational hardening, migration guidance, and release readiness. It also owns
-canonical full-surface ABI generation and the released-manifest baseline
+Phase 4.5 starts after this checklist closes and uses the repeatable verification
+surfaces established here for sustained actual-use smoke. Phase 5 starts only
+after the Phase 4.5 checklist and finding-disposition gate close. It owns product
+integration, operational hardening, migration guidance, release readiness,
+canonical full-surface ABI generation, and the released-manifest baseline
 lifecycle described by `P4-43`; Phase 4 does not install a misleading skeletal
 source manifest merely to silence lint.
