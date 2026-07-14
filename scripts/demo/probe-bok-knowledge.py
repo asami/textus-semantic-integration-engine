@@ -182,9 +182,81 @@ def _run(baseurl: str, knowledgesource: Path, timeout: float) -> None:
     _require(missing.get("status") == "no-match", f"No-match is not explicit: {missing}")
     _require(not missing.get("results"), f"No-match fabricated results: {missing}")
 
+    carsearch = _mcp_call(
+        baseurl,
+        "car-search",
+        "SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences",
+        {"query": "signup", "kind": "car"},
+        timeout,
+    )
+    carresults = carsearch.get("results", [])
+    _require(carsearch.get("status") == "matched", f"CAR search is not matched: {carsearch}")
+    _require(len(carresults) == 1, f"CAR search result count is unstable: {carsearch}")
+    _require(carresults[0].get("match_kind") == "exact", f"CAR match is not exact: {carsearch}")
+    _require(bool(carresults[0].get("rationale")), f"CAR match has no rationale: {carsearch}")
+    carreference = carresults[0].get("reference", {})
+    _require(carreference.get("name") == "textus-account", f"Wrong CAR identity: {carsearch}")
+    _require(carreference.get("kind") == "car", f"Wrong CAR kind: {carsearch}")
+    _require(carreference.get("version") == "0.2.0", f"Wrong CAR version: {carsearch}")
+    _require(_evidence_present(carreference), f"CAR result has no evidence: {carsearch}")
+    _require("capabilities" not in carreference, f"CAR reference leaks CBD capabilities: {carsearch}")
+    _require("dependencies" not in carreference, f"CAR reference leaks CBD dependencies: {carsearch}")
+
+    sarsearch = _mcp_call(
+        baseurl,
+        "sar-search",
+        "SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences",
+        {"query": "executeWorkflow", "kind": "sar"},
+        timeout,
+    )
+    sarresults = sarsearch.get("results", [])
+    _require(sarsearch.get("status") == "matched", f"SAR search is not matched: {sarsearch}")
+    _require(len(sarresults) == 1, f"SAR search result count is unstable: {sarsearch}")
+    _require(sarresults[0].get("match_kind") == "exact", f"SAR match is not exact: {sarsearch}")
+    _require(bool(sarresults[0].get("rationale")), f"SAR match has no rationale: {sarsearch}")
+    sarreference = sarresults[0].get("reference", {})
+    _require(sarreference.get("name") == "textus-runtime", f"Wrong SAR identity: {sarsearch}")
+    _require(sarreference.get("kind") == "sar", f"Wrong SAR kind: {sarsearch}")
+    _require(sarreference.get("version") == "1.0.0", f"Wrong SAR version: {sarsearch}")
+    _require(_evidence_present(sarreference), f"SAR result has no evidence: {sarsearch}")
+    _require("capabilities" not in sarreference, f"SAR reference leaks CBD capabilities: {sarsearch}")
+    _require("dependencies" not in sarreference, f"SAR reference leaks CBD dependencies: {sarsearch}")
+
+    lookup = _mcp_call(
+        baseurl,
+        "car-lookup",
+        "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference",
+        {"name": "textus-account", "version": "0.2.0"},
+        timeout,
+    )
+    lookupreference = lookup.get("reference", {})
+    _require(lookup.get("status") == "matched", f"CAR lookup is not matched: {lookup}")
+    _require(lookupreference.get("name") == "textus-account", f"Wrong lookup identity: {lookup}")
+    _require(lookupreference.get("version") == "0.2.0", f"Wrong lookup version: {lookup}")
+    _require(_evidence_present(lookupreference), f"CAR lookup has no evidence: {lookup}")
+    _require("capabilities" not in lookupreference, f"CAR lookup leaks CBD capabilities: {lookup}")
+    _require("dependencies" not in lookupreference, f"CAR lookup leaks CBD dependencies: {lookup}")
+
+    missingcomponent = _mcp_call(
+        baseurl,
+        "missing-component",
+        "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference",
+        {"name": "missing-component"},
+        timeout,
+    )
+    _require(
+        missingcomponent.get("status") == "no-match",
+        f"Component no-match is not explicit: {missingcomponent}",
+    )
+    _require(
+        "reference" not in missingcomponent,
+        f"Component no-match fabricated a reference: {missingcomponent}",
+    )
+
     print("ingestion=ready terms=3 components=2 providers=complete")
     print("mcp_tools=7 visibility=read-only")
     print("term_results=exact,candidate,ambiguous,no-match evidence=present")
+    print("component_results=car-exact,sar-exact,lookup,no-match evidence=present cbd_detail=excluded")
     print("SIE_BOK_FIXTURE_PROBE_OK")
 
 

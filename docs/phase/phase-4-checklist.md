@@ -49,7 +49,7 @@ Closure condition:
 - [x] `P4-22` Live `/mcp` `tools/list` exposes exactly the seven Phase 3
   read-only operations and excludes administration, legacy facade, and CBD
   detail operations.
-- [ ] `P4-23` Live `/mcp` calls verify terminology grounding and CAR/SAR
+- [x] `P4-23` Live `/mcp` calls verify terminology grounding and CAR/SAR
   existence references with evidence and explicit no-match behavior.
 - [x] `P4-24` The local demo uses configurable ports, produces machine-checkable
   output, avoids external network dependencies, and cleans temporary runtime

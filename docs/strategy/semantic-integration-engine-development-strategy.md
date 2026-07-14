@@ -255,5 +255,6 @@ metadata-only BoK demo source containing grounded terminology and CAR/SAR
 existence records. A live operator probe consumes the same source and verifies
 the four terminology result classes through public MCP. The local lifecycle
 command now owns in-memory server startup, readiness, probing, and cleanup. The
-active Phase 4 slice is `P4-23`: add CAR/SAR existence-reference calls to that
-live probe before expanding the provider demo surface.
+probe verifies terminology grounding plus CAR/SAR existence references without
+exposing CBD usage detail. The active Phase 4 slice is `P4-30`: replace legacy
+MCP facade discovery in the KS-14 smoke workflow with typed public operations.
