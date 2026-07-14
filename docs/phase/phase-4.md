@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.4 - verify observable degraded status with one
-  unavailable external provider (`P4-32`).
+- Current step: Subphase 4.4 - verify metadata-only provider ingestion does not
+  invoke HtmlIndexer (`P4-33`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -316,7 +316,22 @@ Subphase 4.4 provider evidence recorded on 2026-07-14 JST:
 - Post-run Docker state showed Fuseki reachable and the embedding store
   healthy. `lsof -nP -iTCP:19532 -sTCP:LISTEN` found no CNCF listener after the
   owned server cleanup.
-- `P4-30` and `P4-31` are complete. `P4-32` and `P4-33` remain open.
+- `scripts/demo/probe-provider-degraded.py` calls the typed
+  `SemanticRetrieval.status` MCP operation twice around a live OpenAPI request.
+  Each response reported `overall=degraded`, `rdf=fuseki:unavailable`, and
+  `vector=chroma:ready`, proving the unavailable RDF provider did not terminate
+  the complete SIE runtime.
+- `docker/ks-14/scripts/run-provider-degraded-smoke.sh` refused unowned server
+  reuse, verified that the designated Fuseki endpoint was unreachable, started
+  the current project with a one-second provider timeout, and cleaned up only
+  its owned CNCF server. It completed with `SIE_PROVIDER_DEGRADED_OK` and
+  `KS14_PROVIDER_DEGRADED_OK`.
+- `sbt --batch 'testOnly
+  org.simplemodeling.textus.semanticintegration.SemanticIntegrationRuntimeSpec'`
+  passed all 7 focused tests. Independent post-run checks found no listener on
+  port `19533` and no `sie-provider-degraded.*` temporary directory; the KS-14
+  stores remained reachable.
+- `P4-30` through `P4-32` are complete. `P4-33` remains open.
 
 ## Handoff
 

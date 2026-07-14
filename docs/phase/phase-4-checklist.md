@@ -61,7 +61,7 @@ Closure condition:
   longer depends on legacy `Mcp.callTool` discovery.
 - [x] `P4-31` Stores-only mode verifies ready Fuseki and Chroma providers with
   the same BoK fixture and MCP probe used by local mode.
-- [ ] `P4-32` An unavailable external provider produces observable degraded
+- [x] `P4-32` An unavailable external provider produces observable degraded
   status without terminating the complete SIE runtime.
 - [ ] `P4-33` Provider-mode metadata-only BoK ingestion does not invoke
   HtmlIndexer; HTML indexing remains an explicit administration command.
