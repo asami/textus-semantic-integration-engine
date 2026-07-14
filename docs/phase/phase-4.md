@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.6 - run local in-memory, stores-only, and packaged-CAR
-  full-stack workflows (`P4-61`).
+- Current step: Subphase 4.6 - run the final complete test, CAR build, and normal
+  CAR-lint audit (`P4-62`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -468,6 +468,37 @@ Subphase 4.6 documentation evidence recorded on 2026-07-14 JST:
   retrieval, exact public MCP publication, and JSON-RPC behavior.
 - `P4-50`, `P4-51`, and `P4-60` are complete. `P4-61` is the active closure
   item.
+
+Subphase 4.6 three-mode lifecycle evidence recorded on 2026-07-14 JST:
+
+- `CNCF_SERVER_PORT=19546 scripts/demo/run-local-mcp-demo.sh` completed the
+  external-service-free in-memory lifecycle. It reported three terms, two
+  components, exactly seven read-only MCP tools, all four terminology result
+  classes, CAR/SAR existence references, `SIE_BOK_FIXTURE_PROBE_OK`, and
+  `SIE_MCP_DEMO_OK`.
+- Independent post-run checks found no listener on port `19546` and no
+  `sie-local-mcp-demo.*` temporary directory.
+- `CNCF_SERVER_PORT=19548 docker/ks-14/scripts/run-ki10-smoke.sh` completed the
+  stores-only lifecycle against ready Fuseki and Chroma-compatible services. It
+  verified the paper flow, provider-backed retrieval, the shared BoK probe, and
+  metadata-only HtmlIndexer exclusion followed by explicit HTML indexing. It
+  emitted `SIE_BOK_FIXTURE_PROBE_OK`, `SIE_HTML_INDEX_BOUNDARY_OK`, and
+  `KI10_SMOKE_OK`.
+- Independent post-run checks found no listener on port `19548` and no owned
+  server PID file. `docker/ks-14/scripts/check-stores.sh` confirmed that the
+  deliberately retained provider services remained reachable.
+- `TEXTUS_SIE_CNCF_PORT=19547
+  docker/ks-14/scripts/run-packaged-car-mcp-demo.sh` built and locally published
+  `textus-semantic-integration-engine:0.2.0-SNAPSHOT`, loaded that exact CAR with
+  the project runtime classpath, and verified canonical Help, Manual, OpenAPI,
+  and JSON-RPC MCP routes before running the shared provider-backed BoK probe.
+  It emitted `SIE_PACKAGED_CAR_ROUTES_OK`, two
+  `SIE_PROVIDER_DATASET_CLEANUP_OK` markers, `SIE_BOK_FIXTURE_PROBE_OK`, and
+  `SIE_PACKAGED_CAR_MCP_OK`.
+- Independent post-run checks found no listener on port `19547`, no KS-14 CNCF
+  container, and no `target/ks14-runtime-dev.*` bundle. The provider stores
+  remained reachable after their workflow-owned datasets were removed.
+- `P4-61` is complete. `P4-62` is the only remaining Phase 4 closure item.
 
 ## Handoff
 
