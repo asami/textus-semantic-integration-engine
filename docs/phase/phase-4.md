@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.6 - run shell syntax and focused fixture/MCP contract
-  checks (`P4-60`).
+- Current step: Subphase 4.6 - run local in-memory, stores-only, and packaged-CAR
+  full-stack workflows (`P4-61`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -60,8 +60,8 @@ The deterministic fixture baseline is also established:
 - `scripts/demo/run-local-mcp-demo.sh` owns the in-memory server lifecycle,
   readiness wait, probe invocation, and deterministic cleanup.
 
-The remaining development-surface gaps are provider degraded-state,
-provider-mode HtmlIndexer exclusion, and packaged-CAR help/OpenAPI/MCP checks.
+The remaining Phase 4 work is closure verification across all three supported
+runtime modes, followed by the final complete test, CAR build, and lint audit.
 
 ## Verification Modes
 
@@ -453,7 +453,21 @@ Subphase 4.6 documentation evidence recorded on 2026-07-14 JST:
 - Obsolete `cncf dev server`, nested `sie.status` / `sie.query`, manual
   full-stack command sequences, and the old local warehouse default were
   removed from KS-14 guidance.
-- `P4-50` and `P4-51` are complete. `P4-60` is the active closure item.
+- `find scripts docker/ks-14 -type f -name '*.sh' -exec bash -n {} +`
+  passed for all 18 Phase 4 shell scripts.
+- Python AST parsing passed for all 12 Python files under `scripts/` and
+  `docker/ks-14/`, without generating bytecode or changing the worktree.
+- `sbt --batch "testOnly
+  org.simplemodeling.textus.semanticintegration.BokKnowledgeSourceSpec
+  org.simplemodeling.textus.semanticintegration.BokComponentMetadataSpec
+  org.simplemodeling.textus.semanticintegration.BokComponentKnowledgeSpec
+  org.simplemodeling.textus.semanticintegration.BokComponentRetrievalSpec
+  org.simplemodeling.textus.semanticintegration.ComponentFactorySpec"` passed
+  all 48 tests in 5 suites. These specs cover the shared BoK fixture contract,
+  component metadata normalization and provider projection, component
+  retrieval, exact public MCP publication, and JSON-RPC behavior.
+- `P4-50`, `P4-51`, and `P4-60` are complete. `P4-61` is the active closure
+  item.
 
 ## Handoff
 

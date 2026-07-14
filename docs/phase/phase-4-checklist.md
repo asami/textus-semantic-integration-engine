@@ -84,7 +84,7 @@ Closure condition:
   and distinguishes all three verification modes.
 - [x] `P4-51` KS-14 documentation describes current typed MCP operations,
   prerequisites, expected outputs, and provider failure diagnostics.
-- [ ] `P4-60` Shell syntax checks and focused fixture/MCP contract tests pass.
+- [x] `P4-60` Shell syntax checks and focused fixture/MCP contract tests pass.
 - [ ] `P4-61` Local in-memory, stores-only, and packaged-CAR full-stack
   workflows complete successfully with recorded evidence.
 - [ ] `P4-62` Final `sbt test cozyBuildCAR` and normal CAR lint succeed, with

@@ -276,5 +276,6 @@ full-surface ABI generation and released baseline retention are recorded as a
 concrete Phase 5 responsibility. The README first-success path and three-mode
 boundary are now complete. Detailed KS-14 typed MCP operations, prerequisites,
 expected outputs, cleanup ownership, and provider diagnostics are also aligned.
-The active Phase 4 slice is `P4-60`: run shell syntax and focused fixture/MCP
-contract checks.
+Shell syntax checks and the focused fixture/MCP contract suite are complete.
+The active Phase 4 slice is `P4-61`: run the local in-memory, stores-only, and
+packaged-CAR full-stack workflows and record closure evidence.
