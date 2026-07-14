@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.6 - align README first-success and verification-mode
-  guidance (`P4-50`).
+- Current step: Subphase 4.6 - align KS-14 typed MCP operations, prerequisites,
+  expected outputs, and provider diagnostics (`P4-51`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -432,6 +432,19 @@ Subphase 4.5 CAR/runtime evidence recorded on 2026-07-14 JST:
   skeletal-surface warnings, with only the first-release missing-baseline
   allowance remaining until a released baseline exists.
 - `P4-40` through `P4-43` are complete. Subphase 4.5 is closed.
+
+Subphase 4.6 documentation evidence recorded on 2026-07-14 JST:
+
+- `README.md` now leads with `scripts/demo/run-local-mcp-demo.sh` as the
+  external-service-free first success. It identifies the in-memory RDF/Vector
+  bindings, deterministic BoK probe, two required success markers, owned
+  process cleanup, and configurable local port.
+- The README separates local in-memory, stores-only, and packaged-CAR full-stack
+  modes by purpose, canonical lifecycle command, expected markers, and cleanup
+  boundary. The obsolete manual full-stack sequence and old
+  `/Users/asami/src/maven-repository` warehouse default were removed; the
+  packaged lifecycle documents its actual `~/.cncf/local` default.
+- `P4-50` is complete. `P4-51` is the active documentation item.
 
 ## Handoff
 

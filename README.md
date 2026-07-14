@@ -10,17 +10,43 @@ Component:
 - package: `org.simplemodeling.textus.semanticintegration`
 - version: `0.2.0-SNAPSHOT`
 
-## Current CAR Baseline
+## First Success
 
-The Phase 1 baseline exposes the `SemanticIntegrationEngine` component with
-these services:
+Run the external-service-free MCP demo from the repository root:
+
+```sh
+scripts/demo/run-local-mcp-demo.sh
+```
+
+This mode uses the in-memory RDF and Vector providers with lexical retrieval.
+It does not require Docker, Fuseki, Chroma, or provider credentials. The script
+builds the project runtime classpath, starts an owned local CNCF server, ingests
+the deterministic BoK fixture, verifies the seven read-only SIE MCP tools and
+their terminology/CAR/SAR outcomes, and removes its server and temporary files.
+
+Success ends with:
+
+```text
+SIE_BOK_FIXTURE_PROBE_OK
+SIE_MCP_DEMO_OK
+```
+
+The script refuses to reuse a server already listening on its selected port.
+Set `CNCF_SERVER_PORT` when the default `19532` is occupied.
+
+## Current CAR
+
+The `SemanticIntegrationEngine` component exposes these services:
 
 - `SemanticRetrieval`: register sources, index documents, query semantic
   context, explain entities, rebuild index state, and report runtime status.
-- `Mcp`: MCP-facing initialize, tool listing, and tool call operations backed by
-  the same retrieval runtime.
-- `KnowledgeStoreAdmin`: administrative operation surface for future Fuseki and
-  Chroma initialization/rebuild commands.
+- `Mcp`: compatibility initialize, tool-listing, and tool-call facade backed by
+  the same retrieval runtime. CNCF `/mcp` publishes the selected typed
+  `SemanticRetrieval` operations instead of this facade.
+- `KnowledgeStoreAdmin`: provider initialization/rebuild, BoK metadata
+  ingestion, and explicit optional HTML indexing operations.
+- `InformationImport`: provider-backed publication of paper information and
+  optional KnowledgeSpace registration.
 
 The default runtime is local and provider-neutral:
 
@@ -50,8 +76,8 @@ environment variables:
 ## Legacy SIE Boundary
 
 The CAR does not preserve the standalone SIE query API or `RagResult` JSON
-schema. Its generated CML services and `sie.*` MCP tools are the canonical
-contracts.
+schema. Its generated CML services and typed CNCF MCP operations are the
+canonical contracts.
 
 BoK ingestion uses explicit glossary and CAR/SAR publication metadata and does
 not fetch rendered pages. Optional non-BoK HTML indexing remains available only
@@ -149,41 +175,56 @@ textus server textus-semantic-integration-engine
 After the release CAR is published, validate it with the Docker full-stack flow
 below.
 
-## KS-14 Docker Validation
+## Verification Modes
 
-The KS-14 validation bundle can start only external stores, or start the full
-stack including CNCF through the `textus` launcher.
+All commands below are lifecycle entrypoints and must be run from the repository
+root. They refuse to reuse an unowned CNCF server.
 
-```sh
-docker/ks-14/scripts/start-stores.sh
-docker/ks-14/scripts/check-stores.sh
-docker/ks-14/scripts/import-vector-provider.sh
-docker/ks-14/scripts/run-server-local.sh
-```
-
-The bundle uses:
-
-- Fuseki on `http://127.0.0.1:9030/ds`
-- `sie-embedding` on `http://127.0.0.1:8081`
-
-Fuseki seed data is loaded by `init-fuseki` from
-`docker/ks-14/seed/site.jsonld` and `docker/ks-14/seed/ontology.ttl`.
-Vector seed data is loaded through the adapter API, not by editing Chroma files.
-
-For CAR-based validation with CNCF also running in Docker:
+### 1. Local In-Memory
 
 ```sh
-docker/ks-14/scripts/start-full-stack.sh
-docker/ks-14/scripts/check-cncf-server.sh
-docker/ks-14/scripts/run-car-status.sh
-docker/ks-14/scripts/run-car-query.sh "KnowledgeSpace"
+scripts/demo/run-local-mcp-demo.sh
 ```
 
-Before public CAR registration, the full-stack compose file mounts
-`/Users/asami/src/maven-repository` as `/warehouse` and resolves the CAR from
-that local repository first. Set `TEXTUS_SIE_WAREHOUSE` to use another
-warehouse. After registration, the same setup can resolve from
-`https://www.simplemodeling.org/repository/car`.
+Use this for the first success and the normal fast development loop. It starts
+only a local CNCF process and verifies the shared BoK fixture through the public
+MCP contract. Expected final marker: `SIE_MCP_DEMO_OK`.
+
+### 2. Stores-Only
+
+```sh
+docker/ks-14/scripts/run-ki10-smoke.sh
+```
+
+Use this to run CNCF locally against KS-14 Fuseki and the Chroma-compatible
+`sie-embedding` adapter in Docker. It verifies provider-backed information
+import, typed MCP BoK retrieval, KnowledgeSpace state, metadata-only ingestion,
+and the explicit HtmlIndexer boundary. Expected markers include
+`SIE_BOK_FIXTURE_PROBE_OK`, `SIE_HTML_INDEX_BOUNDARY_OK`, and `KI10_SMOKE_OK`.
+The owned local CNCF server is removed; the external store containers remain
+available for subsequent provider tests.
+
+### 3. Packaged CAR Full Stack
+
+```sh
+docker/ks-14/scripts/run-packaged-car-mcp-demo.sh
+```
+
+Use this for artifact and deployment-path verification. The lifecycle builds
+and publishes the exact current CAR to the selected local warehouse (default
+`~/.cncf/local`), runs Dockerized Textus with the project-verified CNCF runtime,
+checks canonical Help, Manual, OpenAPI, and JSON-RPC MCP routes, and executes the
+same BoK fixture probe. Expected final markers include
+`SIE_PACKAGED_CAR_ROUTES_OK`, `SIE_BOK_FIXTURE_PROBE_OK`, and
+`SIE_PACKAGED_CAR_MCP_OK`.
+
+The lifecycle removes its CNCF container, temporary runtime bundle, and fixture
+provider datasets. It leaves the reusable Fuseki and embedding-store containers
+running. Override the warehouse with `TEXTUS_SIE_WAREHOUSE` and the default
+packaged server port `19536` with `TEXTUS_SIE_CNCF_PORT`.
+
+Detailed KS-14 prerequisites, provider endpoints, diagnostics, and maintenance
+commands are documented in `docker/ks-14/README.md`.
 
 ## BoK Component Metadata
 

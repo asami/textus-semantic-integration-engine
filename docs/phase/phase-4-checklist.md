@@ -80,7 +80,7 @@ Closure condition:
 
 ## Documentation and Closure
 
-- [ ] `P4-50` README provides an external-service-free first-success command
+- [x] `P4-50` README provides an external-service-free first-success command
   and distinguishes all three verification modes.
 - [ ] `P4-51` KS-14 documentation describes current typed MCP operations,
   prerequisites, expected outputs, and provider failure diagnostics.

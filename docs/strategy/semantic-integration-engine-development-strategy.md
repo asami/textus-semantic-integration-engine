@@ -273,5 +273,7 @@ normalized Help and Manual routes, root OpenAPI JSON, and JSON-RPC MCP tool
 discovery are now verified in the same packaged lifecycle. The skeletal
 generated ABI cannot serve as a meaningful source baseline, so canonical
 full-surface ABI generation and released baseline retention are recorded as a
-concrete Phase 5 responsibility. The active Phase 4 slice is `P4-50`: align the
-README first-success path and the three verification modes.
+concrete Phase 5 responsibility. The README first-success path and three-mode
+boundary are now complete. The active Phase 4 slice is `P4-51`: align detailed
+KS-14 typed MCP operations, prerequisites, expected outputs, and provider
+diagnostics.
