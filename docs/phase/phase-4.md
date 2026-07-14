@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.1 - establish the verification baseline and remove
-  stale development-surface assumptions (`P4-03` through `P4-05`).
+- Current step: Subphase 4.2 - create one deterministic BoK demo fixture shared
+  by component specs and operator workflows (`P4-10`, `P4-11`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -40,12 +40,16 @@ Phase 3 is DONE. The repository has:
 - KS-14 stores-only and full-stack Docker assets;
 - successful `sbt test cozyBuildCAR` evidence for 76 tests.
 
-The development surface is not yet coherent:
+The local version and Web metadata drift found at Phase 4 entry is closed:
 
-- `scripts/cncf-common.sh` falls back to CNCF `0.4.8-SNAPSHOT`, while
-  `project.yaml` declares `0.5.1-SNAPSHOT` as the development and tested
-  runtime version;
-- `src/main/car/web/web.yaml` contains unrelated Notice scaffold settings;
+- `scripts/cncf-common.sh` no longer carries an unused CNCF version fallback or
+  launcher-resolution path; `update-runtime-classpath.sh` resolves the runtime
+  classpath through SBT and the `project.yaml`-backed build contract;
+- the unrelated Notice `src/main/car/web/web.yaml` source was removed, and the
+  generated CAR contains only the empty Web placeholder owned by packaging.
+
+The remaining development-surface gaps are:
+
 - `docker/ks-14/scripts/run-ki10-smoke.sh` discovers and calls the former
   `Mcp.callTool` facade instead of the Phase 3 typed public MCP operations;
 - Phase 3 BoK fixtures are generated inside Scala specs and cannot be reused by
@@ -220,6 +224,25 @@ Planning evidence recorded on 2026-07-14 JST:
   recorded in Current State.
 - Phase 4 implementation and live-runtime evidence remain open and are tracked
   exclusively by `phase-4-checklist.md`.
+
+Subphase 4.1 local baseline evidence recorded on 2026-07-14 JST:
+
+- `bash -n scripts/cncf-common.sh scripts/run-server.sh
+  scripts/run-server-debug.sh scripts/update-runtime-classpath.sh` succeeded.
+- `scripts/update-runtime-classpath.sh` regenerated
+  `target/cncf.d/runtime-classpath.txt`; the resolved classpath contains
+  `goldenport-cncf_3/0.5.1-SNAPSHOT` and no project-local fallback version is
+  declared by the scripts.
+- `sbt --batch test cozyBuildCAR` passed all 76 tests in 11 suites and built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+- CAR inspection found `abi-manifest.json`, `component-descriptor.json`,
+  `component/main.jar`, and `web/.keep`; no Notice Web descriptor is packaged.
+- Current Cozy source inspection confirmed that CAR script versions come from
+  the same `CarDependencyVersions` used for project generation and that Web
+  descriptors come from CML or scaffold parameters. No current Cozy template
+  contains an SIE-specific `0.4.8-SNAPSHOT` or Notice setting. The removed
+  values were historical SIE-local drift, so no Cozy source change is required.
+- `P4-03` through `P4-05` are complete and Subphase 4.1 is closed.
 
 ## Handoff
 

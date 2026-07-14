@@ -25,12 +25,12 @@ Closure condition:
   are recorded in `phase-4.md`.
 - [x] `P4-02` In-memory local, provider stores-only, and packaged-CAR
   full-stack modes have distinct responsibilities and prerequisites.
-- [ ] `P4-03` Development scripts obtain the CNCF runtime version from the
+- [x] `P4-03` Development scripts obtain the CNCF runtime version from the
   `project.yaml`-backed project metadata contract and contain no stale local
   fallback version.
-- [ ] `P4-04` SIE CAR Web metadata contains no unrelated Notice scaffold
+- [x] `P4-04` SIE CAR Web metadata contains no unrelated Notice scaffold
   configuration and exposes only SIE-owned behavior.
-- [ ] `P4-05` Cozy-owned scaffold causes found by `P4-03` or `P4-04` are fixed
+- [x] `P4-05` Cozy-owned scaffold causes found by `P4-03` or `P4-04` are fixed
   in Cozy with regression coverage; SIE-local causes are documented as local.
 
 ## Deterministic BoK Demo Fixture
