@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.4 - replace legacy KS-14 MCP facade discovery with
-  typed public operation calls (`P4-30`).
+- Current step: Subphase 4.4 - verify observable degraded status with one
+  unavailable external provider (`P4-32`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -60,12 +60,8 @@ The deterministic fixture baseline is also established:
 - `scripts/demo/run-local-mcp-demo.sh` owns the in-memory server lifecycle,
   readiness wait, probe invocation, and deterministic cleanup.
 
-The remaining development-surface gaps are:
-
-- `docker/ks-14/scripts/run-ki10-smoke.sh` discovers and calls the former
-  `Mcp.callTool` facade instead of the Phase 3 typed public MCP operations;
-- provider degraded-state and packaged-CAR help/OpenAPI/MCP checks are not
-  collected into one repeatable verification contract.
+The remaining development-surface gaps are provider degraded-state,
+provider-mode HtmlIndexer exclusion, and packaged-CAR help/OpenAPI/MCP checks.
 
 ## Verification Modes
 
@@ -299,6 +295,28 @@ Subphase 4.3 local MCP evidence recorded on 2026-07-14 JST:
   CAR/SAR responses retained identity, version, rationale, and evidence while
   excluding CBD-owned capabilities and dependencies.
 - `P4-20` through `P4-24` are complete. Subphase 4.3 is closed.
+
+Subphase 4.4 provider evidence recorded on 2026-07-14 JST:
+
+- `docker/ks-14/scripts/run-ki10-smoke.sh` waits for Fuseki and the
+  Chroma-compatible embedding store, verifies their detailed store probes, and
+  imports the deterministic vector seed before starting CNCF.
+- KS-14 local server startup now uses the project-owned
+  `scripts/update-runtime-classpath.sh` and `scripts/run-server.sh` path instead
+  of the detached legacy `cncf dev server` launcher. The smoke refuses to reuse
+  an unowned server and removes only its own server PID.
+- The provider smoke invokes `scripts/demo/probe-bok-knowledge.py`; no
+  `Mcp.callTool`, nested `sie.status`, or nested `sie.query` discovery remains.
+  The same checked-in fixture and typed seven-operation MCP contract are used
+  by in-memory and stores-only modes.
+- `docker/ks-14/scripts/run-ki10-smoke.sh` completed with
+  `SIE_BOK_FIXTURE_PROBE_OK` and `KI10_SMOKE_OK`. The probe reported complete
+  RDF/Vector publication, three terminology records, two component records,
+  terminology result classes, and CAR/SAR reference-only results.
+- Post-run Docker state showed Fuseki reachable and the embedding store
+  healthy. `lsof -nP -iTCP:19532 -sTCP:LISTEN` found no CNCF listener after the
+  owned server cleanup.
+- `P4-30` and `P4-31` are complete. `P4-32` and `P4-33` remain open.
 
 ## Handoff
 

@@ -57,9 +57,9 @@ Closure condition:
 
 ## Provider Integration Demo
 
-- [ ] `P4-30` KS-14 smoke verification calls typed public MCP operations and no
+- [x] `P4-30` KS-14 smoke verification calls typed public MCP operations and no
   longer depends on legacy `Mcp.callTool` discovery.
-- [ ] `P4-31` Stores-only mode verifies ready Fuseki and Chroma providers with
+- [x] `P4-31` Stores-only mode verifies ready Fuseki and Chroma providers with
   the same BoK fixture and MCP probe used by local mode.
 - [ ] `P4-32` An unavailable external provider produces observable degraded
   status without terminating the complete SIE runtime.

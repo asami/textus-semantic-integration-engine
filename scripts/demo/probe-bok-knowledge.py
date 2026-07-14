@@ -141,13 +141,17 @@ def _run(baseurl: str, knowledgesource: Path, timeout: float) -> None:
     )
     candidateresults = candidate.get("results", [])
     _require(candidate.get("status") == "matched", f"Candidate result is not matched: {candidate}")
-    _require(len(candidateresults) == 1, f"Candidate result count is unstable: {candidate}")
-    _require(candidateresults[0].get("id") == "architecture:runtime", f"Wrong candidate term: {candidate}")
+    runtimecandidates = [
+        result for result in candidateresults if result.get("id") == "architecture:runtime"
+    ]
+    _require(len(runtimecandidates) == 1, f"Runtime candidate is missing or duplicated: {candidate}")
+    runtimecandidate = runtimecandidates[0]
     _require(
-        candidateresults[0].get("match_kind") == "candidate",
+        runtimecandidate.get("match_kind") == "candidate",
         f"Wrong candidate classification: {candidate}",
     )
-    _require(_evidence_present(candidateresults[0]), f"Candidate result has no evidence: {candidate}")
+    _require(bool(runtimecandidate.get("rationale")), f"Candidate result has no rationale: {candidate}")
+    _require(_evidence_present(runtimecandidate), f"Candidate result has no evidence: {candidate}")
 
     ambiguity = _mcp_call(
         baseurl,

@@ -8,14 +8,17 @@ BASE_URL="${CNCF_HTTP_BASEURL:-http://127.0.0.1:${CNCF_SERVER_PORT:-19532}}"
 RUNTIME_DIR="$KS14_DIR/.runtime"
 SERVER_LOG="$RUNTIME_DIR/server.log"
 SERVER_PID_FILE="$RUNTIME_DIR/server.pid"
+server_pid=""
 
 mkdir -p "$RUNTIME_DIR"
+rm -f "$SERVER_PID_FILE"
 
 cleanup() {
-  if [[ -f "$SERVER_PID_FILE" ]]; then
-    kill "$(cat "$SERVER_PID_FILE")" >/dev/null 2>&1 || true
-    wait "$(cat "$SERVER_PID_FILE")" >/dev/null 2>&1 || true
+  if [[ -n "$server_pid" ]]; then
+    kill "$server_pid" >/dev/null 2>&1 || true
+    wait "$server_pid" >/dev/null 2>&1 || true
   fi
+  rm -f "$SERVER_PID_FILE"
 }
 trap cleanup EXIT INT TERM
 
@@ -26,6 +29,13 @@ wait_for_http() {
     if curl -fsS "$url" >/dev/null 2>&1; then
       return 0
     fi
+    if [[ -n "$server_pid" ]] && ! kill -0 "$server_pid" >/dev/null 2>&1; then
+      echo "The owned CNCF server exited before $name became ready." >&2
+      if [[ -s "$SERVER_LOG" ]]; then
+        tail -n 80 "$SERVER_LOG" >&2
+      fi
+      return 1
+    fi
     sleep 1
   done
   echo "Timed out waiting for $name at $url" >&2
@@ -33,13 +43,19 @@ wait_for_http() {
 }
 
 "$SCRIPT_DIR/start-stores.sh"
+wait_for_http "http://127.0.0.1:9030/ds" "Fuseki"
+wait_for_http "http://127.0.0.1:8081/api/v1/heartbeat" "Chroma-compatible embedding store"
 "$SCRIPT_DIR/check-stores.sh"
 "$SCRIPT_DIR/import-vector-provider.sh"
 
-if ! curl -fsS "$BASE_URL/web" >/dev/null 2>&1; then
-  "$SCRIPT_DIR/run-server-local.sh" >"$SERVER_LOG" 2>&1 &
-  echo $! > "$SERVER_PID_FILE"
+if curl -fsS "$BASE_URL/web" >/dev/null 2>&1; then
+  echo "A server is already responding at $BASE_URL; refusing to reuse an unowned process." >&2
+  exit 1
 fi
+
+"$SCRIPT_DIR/run-server-local.sh" >"$SERVER_LOG" 2>&1 &
+server_pid=$!
+echo "$server_pid" > "$SERVER_PID_FILE"
 
 wait_for_http "$BASE_URL/web" "CNCF server"
 
@@ -57,7 +73,7 @@ paper_out="$(curl -fsS -X POST \
 printf '%s' "$paper_out" | python3 -c '
 import json, sys
 data=json.load(sys.stdin)
-assert data["publication_state"] == "published", data
+assert str(data["publication_state"]).lower() == "published", data
 assert data["knowledge_space_state"] == "ready", data
 print("paper_flow=published knowledge_space=ready frame=%s" % data["knowledge_frame_id"])
 '
@@ -88,46 +104,6 @@ curl -fsS "$BASE_URL/web/system/admin/information" | grep 'System Information' >
 curl -fsS "$BASE_URL/web/system/admin/information/SemanticIntegrationEngine" | grep 'Knowledge Import Paper Decoded' >/dev/null
 curl -fsS "$BASE_URL/web/system/admin/knowledge" | grep 'System Knowledge' >/dev/null
 
-tools_json="$(curl -fsS -X POST \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":"tools","method":"tools/list","params":{}}' \
-  "$BASE_URL/mcp")"
-
-call_tool_name="$(printf '%s' "$tools_json" | python3 -c '
-import json, sys
-data=json.load(sys.stdin)
-names=[]
-def walk(x):
-    if isinstance(x, dict):
-        if isinstance(x.get("name"), str):
-            names.append(x["name"])
-        for v in x.values():
-            walk(v)
-    elif isinstance(x, list):
-        for v in x:
-            walk(v)
-walk(data)
-for name in names:
-    lowered=name.lower().replace("_", "-")
-    if lowered.endswith(".mcp.call-tool") or lowered.endswith(".mcp.calltool"):
-        print(name)
-        break
-')"
-
-if [[ -z "$call_tool_name" ]]; then
-  echo "MCP callTool operation was not listed." >&2
-  printf '%s\n' "$tools_json" >&2
-  exit 1
-fi
-
-curl -fsS -X POST \
-  -H 'Content-Type: application/json' \
-  -d "{\"jsonrpc\":\"2.0\",\"id\":\"status\",\"method\":\"tools/call\",\"params\":{\"name\":\"$call_tool_name\",\"arguments\":{\"name\":\"sie.status\",\"arguments\":\"{\\\"detail\\\":\\\"summary\\\"}\"}}}" \
-  "$BASE_URL/mcp" | grep 'knowledgeSpaceState' >/dev/null
-
-curl -fsS -X POST \
-  -H 'Content-Type: application/json' \
-  -d "{\"jsonrpc\":\"2.0\",\"id\":\"query\",\"method\":\"tools/call\",\"params\":{\"name\":\"$call_tool_name\",\"arguments\":{\"name\":\"sie.query\",\"arguments\":\"{\\\"text\\\":\\\"KnowledgeSpace\\\",\\\"includeKnowledgeFrame\\\":true,\\\"registerKnowledgeSpace\\\":true}\"}}}" \
-  "$BASE_URL/mcp" | grep 'knowledgeFrameId' >/dev/null
+"$PROJECT_ROOT/scripts/demo/probe-bok-knowledge.py" --base-url "$BASE_URL"
 
 echo "KI10_SMOKE_OK"

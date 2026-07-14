@@ -256,5 +256,7 @@ existence records. A live operator probe consumes the same source and verifies
 the four terminology result classes through public MCP. The local lifecycle
 command now owns in-memory server startup, readiness, probing, and cleanup. The
 probe verifies terminology grounding plus CAR/SAR existence references without
-exposing CBD usage detail. The active Phase 4 slice is `P4-30`: replace legacy
-MCP facade discovery in the KS-14 smoke workflow with typed public operations.
+exposing CBD usage detail. KS-14 stores-only verification now reuses that typed
+probe and owns its current project server lifecycle without the legacy MCP
+facade. The active Phase 4 slice is `P4-32`: verify degraded runtime status when
+one external provider is unavailable.
