@@ -87,6 +87,6 @@ Closure condition:
 - [x] `P4-60` Shell syntax checks and focused fixture/MCP contract tests pass.
 - [x] `P4-61` Local in-memory, stores-only, and packaged-CAR full-stack
   workflows complete successfully with recorded evidence.
-- [ ] `P4-62` Final `sbt test cozyBuildCAR` and normal CAR lint succeed, with
+- [x] `P4-62` Final `sbt test cozyBuildCAR` and normal CAR lint succeed, with
   command, date, test count, CAR path, and residual warnings recorded in
   `phase-4.md`.

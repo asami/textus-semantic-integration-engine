@@ -1,9 +1,9 @@
 # Phase 4: Development/Demo Verification Surface
 
 Stage Status:
-- Current status: IN_PROGRESS
-- Current step: Subphase 4.6 - run the final complete test, CAR build, and normal
-  CAR-lint audit (`P4-62`).
+- Current status: DONE
+- Current step: Phase 4 closure verified; every checklist item, all three
+  runtime modes, and the final test/CAR-lint evidence are complete.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -60,8 +60,8 @@ The deterministic fixture baseline is also established:
 - `scripts/demo/run-local-mcp-demo.sh` owns the in-memory server lifecycle,
   readiness wait, probe invocation, and deterministic cleanup.
 
-The remaining Phase 4 work is closure verification across all three supported
-runtime modes, followed by the final complete test, CAR build, and lint audit.
+Phase 4 closure is complete. All three supported runtime modes, the complete
+test suite, CAR packaging, and normal CAR lint have current recorded evidence.
 
 ## Verification Modes
 
@@ -466,8 +466,8 @@ Subphase 4.6 documentation evidence recorded on 2026-07-14 JST:
   all 48 tests in 5 suites. These specs cover the shared BoK fixture contract,
   component metadata normalization and provider projection, component
   retrieval, exact public MCP publication, and JSON-RPC behavior.
-- `P4-50`, `P4-51`, and `P4-60` are complete. `P4-61` is the active closure
-  item.
+- `P4-50`, `P4-51`, and `P4-60` completed at this checkpoint, and `P4-61`
+  became the active closure item.
 
 Subphase 4.6 three-mode lifecycle evidence recorded on 2026-07-14 JST:
 
@@ -498,7 +498,28 @@ Subphase 4.6 three-mode lifecycle evidence recorded on 2026-07-14 JST:
 - Independent post-run checks found no listener on port `19547`, no KS-14 CNCF
   container, and no `target/ks14-runtime-dev.*` bundle. The provider stores
   remained reachable after their workflow-owned datasets were removed.
-- `P4-61` is complete. `P4-62` is the only remaining Phase 4 closure item.
+- `P4-61` completed at this checkpoint, leaving `P4-62` as the only remaining
+  Phase 4 closure item.
+
+Final Phase 4 closure evidence recorded on 2026-07-14 JST:
+
+- `sbt --batch test cozyBuildCAR` passed all 76 tests in 11 suites and rebuilt
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+- The generated CAR is 3,582,345 bytes with SHA-256
+  `365d98b671031c71d40a8c87c92eafcb6254315ea5dd7e60a2376caa54d199be`.
+  Archive inspection confirmed `abi-manifest.json`,
+  `component-descriptor.json`, `component/main.jar`, and the expected empty
+  `config`, `lib`, `spi`, and `web` placeholders.
+- `python3 /Users/asami/.codex/skills/cncf-car-lint/scripts/cncf_car_lint.py
+  /Users/asami/src/dev2026/textus-semantic-integration-engine` exited
+  successfully with no `FAIL` entries. Its only warning was the documented
+  project-root `abi.manifest.missing` warning whose rationale and concrete
+  canonical-generation handoff are recorded under `P4-43` for Phase 5.
+- Closure audit confirmed all 25 checklist items are complete, current evidence
+  exists for local in-memory, provider stores-only, and packaged-CAR full-stack
+  modes, and the final test, artifact, and lint evidence satisfies the declared
+  closure basis.
+- `P4-62` is complete. Phase 4 is DONE.
 
 ## Handoff
 

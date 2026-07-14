@@ -184,7 +184,7 @@ environments.
 - broader Textus product integration
 
 **Status**
-In progress.
+Done.
 
 **Artifact**
 - `docs/phase/phase-4.md`
@@ -214,11 +214,12 @@ Future.
 
 ## Current Priority
 
-The current active development focus is Phase 4: Development/Demo Verification
-Surface.
+Phase 4: Development/Demo Verification Surface is complete. Phase 5: Product
+Integration and Runtime Hardening is the next planned phase, but its execution
+has not started.
 
-Phase 1 through Phase 3 are complete. Phase 4 can now build repeatable
-development and demo surfaces because:
+Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
+demo surfaces build on the following established contracts:
 
 - the repository has been generated as a Cozy CAR project
 - the CML operation surface exists
@@ -278,6 +279,8 @@ boundary are now complete. Detailed KS-14 typed MCP operations, prerequisites,
 expected outputs, cleanup ownership, and provider diagnostics are also aligned.
 Shell syntax checks and the focused fixture/MCP contract suite are complete.
 Fresh local in-memory, stores-only, and packaged-CAR full-stack workflows now
-pass with their success markers and owned-resource cleanup verified. The active
-Phase 4 slice is `P4-62`: run the final complete test, CAR build, and normal
-CAR-lint audit and record the closure evidence.
+pass with their success markers and owned-resource cleanup verified. The final
+`sbt --batch test cozyBuildCAR` run passed all 76 tests and rebuilt the CAR;
+normal CAR lint completed without failures and retained only the documented
+Phase 5 ABI-manifest handoff warning. Every Phase 4 checklist item is complete,
+so Phase 4 is closed.
