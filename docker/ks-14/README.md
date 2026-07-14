@@ -1,113 +1,226 @@
-# KS-14 Docker Validation Bundle
+# KS-14 SIE Validation Bundle
 
-This bundle supports two validation modes:
+KS-14 verifies the Textus Semantic Integration Engine with in-memory providers,
+external Fuseki/Chroma-compatible stores, and the packaged CAR runtime path.
+Run every command below from the repository root.
 
-- Stores-only mode starts Fuseki and the `sie-embedding` Chroma adapter, while
-  CNCF / `textus-sie` stays on the local JVM.
-- Full-stack mode also starts CNCF inside Docker through the `textus` launcher
-  and resolves `textus-semantic-integration-engine.car` from the configured
-  component repository.
+## Public MCP Contract
 
-Services:
+CNCF exposes these seven read-only tools through JSON-RPC `POST /mcp`:
 
-- Fuseki: `http://127.0.0.1:9030/ds`
-- `sie-embedding` Chroma adapter: `http://127.0.0.1:8081`
-- CNCF through `textus`: `http://127.0.0.1:19532`
+- `SemanticIntegrationEngine.SemanticRetrieval.query`
+- `SemanticIntegrationEngine.SemanticRetrieval.explain`
+- `SemanticIntegrationEngine.SemanticRetrieval.status`
+- `SemanticIntegrationEngine.SemanticRetrieval.searchTerms`
+- `SemanticIntegrationEngine.SemanticRetrieval.explainTerm`
+- `SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences`
+- `SemanticIntegrationEngine.SemanticRetrieval.getComponentReference`
 
-## Start Stores
+Knowledge ingestion, provider administration, rebuild, HtmlIndexer, and the
+legacy `Mcp.callTool` facade are not public MCP tools. SIE returns CAR/SAR
+existence references only; `textus-cbd-support` owns detailed reuse guidance.
+
+## Prerequisites
+
+Local in-memory mode requires:
+
+- Java 21
+- sbt 1.9.7-compatible launcher
+- Python 3, `curl`, and `lsof`
+
+Stores-only and packaged-CAR modes additionally require:
+
+- Docker Engine with the `docker compose` command
+- network access on first use for Docker images and unresolved build artifacts
+
+Packaged-CAR mode also requires Ruby with standard YAML support for project
+metadata lookup.
+
+Default host ports must be available for the selected mode:
+
+| Port | Owner |
+|------|-------|
+| `8081` | Chroma-compatible `sie-embedding` adapter |
+| `9030` | Fuseki dataset `/ds` |
+| `19532` | local CNCF server |
+| `19533` | degraded-provider smoke CNCF server |
+| `19536` | packaged-CAR CNCF server |
+
+Lifecycle scripts refuse to reuse an unowned CNCF server or KS-14 CNCF
+container. Use `CNCF_SERVER_PORT` for local modes and
+`TEXTUS_SIE_CNCF_PORT` for packaged mode when their defaults are occupied.
+
+## Verification Modes
+
+### Local In-Memory
 
 ```sh
-docker/ks-14/scripts/start-stores.sh
-docker/ks-14/scripts/check-stores.sh
+scripts/demo/run-local-mcp-demo.sh
 ```
 
-`init-fuseki` loads `seed/site.jsonld` and `seed/ontology.ttl` into Fuseki if
-the dataset is empty. Vector data is loaded through the adapter API:
+This external-service-free path starts an owned local CNCF process with
+in-memory RDF and Vector providers. It ingests the shared BoK fixture and checks
+the complete typed MCP contract, terminology result classes, and CAR/SAR
+existence references.
+
+Expected final output:
+
+```text
+SIE_BOK_FIXTURE_PROBE_OK
+SIE_MCP_DEMO_OK
+```
+
+The script removes its server and temporary runtime directory.
+
+### Stores-Only
 
 ```sh
-docker/ks-14/scripts/import-vector-provider.sh
+docker/ks-14/scripts/run-ki10-smoke.sh
 ```
 
-The adapter also owns source-scoped component dataset lifecycle endpoints used
-by BoK ingestion:
-
-- `POST /api/v1/collections/{collection}/datasets/replace`
-- `POST /api/v1/collections/{collection}/datasets/remove`
-
-Replacement deletes stale chunks for the same `datasetId` before indexing the
-current component documents. Removal deletes every chunk owned by that
-`datasetId`.
-
-## Start Local CNCF / textus-sie
-
-```sh
-docker/ks-14/scripts/run-server-local.sh
-```
-
-Local mode uses the CNCF developer launcher:
-
-```sh
-cncf dev server --project <textus-sie> --component-dev-dir <textus-sie>
-```
-
-The script sets the SIE provider environment to:
+This path starts Fuseki and `sie-embedding` in Docker, imports deterministic
+seed data, and starts an owned CNCF process on the host with:
 
 - `TEXTUS_SIE_RDF_DB=fuseki`
 - `TEXTUS_SIE_VECTOR_DB=chroma`
 - `TEXTUS_SIE_FUSEKI_ENDPOINT=http://127.0.0.1:9030`
 - `TEXTUS_SIE_CHROMA_ENDPOINT=http://127.0.0.1:8081`
 
-Use CNCF client operations or MCP to verify `status`, `query`, and `explain`.
+The smoke verifies paper information import, InformationSpace and KnowledgeSpace
+state, provider-backed query, typed MCP BoK retrieval, and the boundary between
+default metadata-only ingestion and explicit `KnowledgeStoreAdmin.indexHtmlSite`.
 
-## Run Phase 26 Paper Flow Smoke
+Expected final markers:
 
-The KI-10 smoke starts the stores, imports vector seed data, starts the local
-CNCF server when needed, runs `InformationImport.runPaperFlow`, checks
-InformationSpace and KnowledgeSpace admin pages, and verifies `/mcp` calls for
-`sie.status` and `sie.query`:
+```text
+SIE_BOK_FIXTURE_PROBE_OK
+SIE_HTML_INDEX_BOUNDARY_OK
+KI10_SMOKE_OK
+```
+
+The owned CNCF process and probe datasets are removed. Fuseki and
+`sie-embedding` remain running for subsequent provider tests.
+
+### Packaged CAR Full Stack
 
 ```sh
-docker/ks-14/scripts/run-ki10-smoke.sh
+docker/ks-14/scripts/run-packaged-car-mcp-demo.sh
+```
+
+This path builds the current CAR, publishes the exact project version to the
+selected local warehouse, and verifies byte equality between the project and
+warehouse archives. It then starts Dockerized Textus with the project-resolved
+CNCF runtime classpath (currently `0.5.1-SNAPSHOT`) and loads the packaged CAR
+by exact selector.
+
+The CNCF container uses service-network endpoints:
+
+- `TEXTUS_SIE_FUSEKI_ENDPOINT=http://fuseki:3030`
+- `TEXTUS_SIE_CHROMA_ENDPOINT=http://sie-embedding:8081`
+
+The lifecycle checks canonical Help, Manual, OpenAPI, JSON-RPC MCP discovery,
+and the same BoK fixture outcomes as local mode.
+
+Expected final markers:
+
+```text
+SIE_PACKAGED_CAR_ROUTES_OK
+SIE_BOK_FIXTURE_PROBE_OK
+SIE_PACKAGED_CAR_MCP_OK
+```
+
+The default local warehouse is `~/.cncf/local`; override it with
+`TEXTUS_SIE_WAREHOUSE`. The lifecycle removes its CNCF container, temporary
+runtime bundle, and fixture datasets while leaving the reusable store
+containers running.
+
+## Store Maintenance
+
+Start or check the external stores independently:
+
+```sh
+docker/ks-14/scripts/start-stores.sh
+docker/ks-14/scripts/check-stores.sh
+docker/ks-14/scripts/import-vector-provider.sh
+```
+
+`check-stores.sh` verifies the Fuseki dataset, a SPARQL query, and the embedding
+adapter heartbeat. Success prints:
+
+```text
+KS-14 stores are reachable.
+```
+
+`init-fuseki` loads `seed/site.jsonld` and `seed/ontology.ttl` only when the
+dataset is empty. Vector seed data is loaded through the adapter API rather than
+by modifying Chroma files.
+
+The adapter exposes source-owned dataset lifecycle endpoints used by SIE:
+
+- `POST /api/v1/collections/{collection}/datasets/replace`
+- `POST /api/v1/collections/{collection}/datasets/remove`
+
+Replacement removes stale records for the same `datasetId` before publishing
+the new generation. Removal deletes every record owned by that dataset.
+
+## Provider Diagnostics
+
+Inspect container state and recent logs:
+
+```sh
+docker compose -f docker/ks-14/docker-compose.yml ps --all
+docker compose -f docker/ks-14/docker-compose.yml logs --no-color --tail=120 fuseki sie-embedding cncf
+```
+
+Check store reachability before diagnosing SIE:
+
+```sh
+docker/ks-14/scripts/check-stores.sh
+```
+
+When CNCF is running on port `19532`, inspect the typed runtime status directly:
+
+```sh
+curl -fsS -X POST \
+  -H 'Content-Type: application/json' \
+  --data '{"jsonrpc":"2.0","id":"status","method":"tools/call","params":{"name":"SemanticIntegrationEngine.SemanticRetrieval.status","arguments":{"detail":"summary"}}}' \
+  http://127.0.0.1:19532/mcp
+```
+
+A provider failure is represented by `overall=degraded` and provider-specific
+detail such as `rdf=fuseki:unavailable` or `vector=chroma:unavailable`. One
+unavailable provider must not terminate the complete CNCF runtime.
+
+The dedicated degraded-path smoke leaves Chroma ready, points Fuseki at a known
+unreachable loopback endpoint, calls the typed status tool twice, and confirms
+that OpenAPI remains responsive:
+
+```sh
+docker/ks-14/scripts/run-provider-degraded-smoke.sh
 ```
 
 Expected final output:
 
 ```text
-KI10_SMOKE_OK
+SIE_PROVIDER_DEGRADED_OK
+KS14_PROVIDER_DEGRADED_OK
 ```
 
-## Start Full Stack
+Common failures:
 
-Full-stack mode is intended for CAR registration validation. It builds a small
-runtime image with `textus` and `cncf` installed from the SimpleModeling
-Coursier channel, then starts CNCF inside Docker.
+- `already responding` or `already in use`: another process owns the selected
+  CNCF port; choose another port or stop that process explicitly.
+- `refusing to reuse or replace unowned state`: a KS-14 CNCF container already
+  exists; inspect it before removing it.
+- `stores are reachable` is absent: inspect Fuseki and `sie-embedding` logs and
+  confirm ports `9030` and `8081` are available.
+- `overall=degraded`: inspect the `detail` field to identify the unavailable
+  RDF or Vector provider and verify its configured endpoint.
+- a lifecycle success marker is absent: treat the run as failed even if an
+  earlier HTTP request succeeded; inspect the owned server log or Docker logs.
 
-```sh
-docker/ks-14/scripts/start-full-stack.sh
-docker/ks-14/scripts/check-stores.sh
-docker/ks-14/scripts/check-cncf-server.sh
-docker/ks-14/scripts/run-car-status.sh
-docker/ks-14/scripts/run-car-query.sh "KnowledgeSpace"
-```
-
-Before the CAR is published to the public repository, the CNCF container reads
-the local warehouse mounted at `/warehouse`. The host path defaults to
-`/Users/asami/src/maven-repository`; override it when needed:
-
-```sh
-TEXTUS_SIE_WAREHOUSE=/path/to/warehouse docker/ks-14/scripts/start-full-stack.sh
-```
-
-After public CAR registration, the same config falls back to
-`https://www.simplemodeling.org/repository/car`. The runtime image still uses
-the standard runtime catalog and Maven repository from SimpleModeling.org.
-
-The full-stack server uses the same provider settings as local mode, but points
-to Docker service names inside the compose network:
-
-- `TEXTUS_SIE_FUSEKI_ENDPOINT=http://fuseki:3030`
-- `TEXTUS_SIE_CHROMA_ENDPOINT=http://sie-embedding:8081`
-
-The Dockerized CNCF path is a deployment validation path. During active
-component development, stores-only mode plus the local JVM server remains the
-faster loop.
+Stores-only smoke logs are written under `docker/ks-14/.runtime` while the
+process is active. Packaged-server logs are available through
+`docker compose logs cncf`. Lifecycle cleanup removes only state it owns; it
+does not stop or overwrite an unrelated process, container, or provider
+dataset.

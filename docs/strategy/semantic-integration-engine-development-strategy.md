@@ -274,6 +274,7 @@ discovery are now verified in the same packaged lifecycle. The skeletal
 generated ABI cannot serve as a meaningful source baseline, so canonical
 full-surface ABI generation and released baseline retention are recorded as a
 concrete Phase 5 responsibility. The README first-success path and three-mode
-boundary are now complete. The active Phase 4 slice is `P4-51`: align detailed
-KS-14 typed MCP operations, prerequisites, expected outputs, and provider
-diagnostics.
+boundary are now complete. Detailed KS-14 typed MCP operations, prerequisites,
+expected outputs, cleanup ownership, and provider diagnostics are also aligned.
+The active Phase 4 slice is `P4-60`: run shell syntax and focused fixture/MCP
+contract checks.

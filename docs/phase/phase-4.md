@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.6 - align KS-14 typed MCP operations, prerequisites,
-  expected outputs, and provider diagnostics (`P4-51`).
+- Current step: Subphase 4.6 - run shell syntax and focused fixture/MCP contract
+  checks (`P4-60`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -444,7 +444,16 @@ Subphase 4.6 documentation evidence recorded on 2026-07-14 JST:
   boundary. The obsolete manual full-stack sequence and old
   `/Users/asami/src/maven-repository` warehouse default were removed; the
   packaged lifecycle documents its actual `~/.cncf/local` default.
-- `P4-50` is complete. `P4-51` is the active documentation item.
+- `docker/ks-14/README.md` now documents the exact seven typed public MCP
+  operations and explicitly excludes ingestion, administration, HtmlIndexer,
+  and the legacy facade. It records local and Docker prerequisites, port and
+  endpoint ownership, all three lifecycle commands, expected success markers,
+  cleanup behavior, provider dataset maintenance, typed degraded status, and
+  concrete store/container/log diagnostics.
+- Obsolete `cncf dev server`, nested `sie.status` / `sie.query`, manual
+  full-stack command sequences, and the old local warehouse default were
+  removed from KS-14 guidance.
+- `P4-50` and `P4-51` are complete. `P4-60` is the active closure item.
 
 ## Handoff
 

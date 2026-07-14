@@ -82,7 +82,7 @@ Closure condition:
 
 - [x] `P4-50` README provides an external-service-free first-success command
   and distinguishes all three verification modes.
-- [ ] `P4-51` KS-14 documentation describes current typed MCP operations,
+- [x] `P4-51` KS-14 documentation describes current typed MCP operations,
   prerequisites, expected outputs, and provider failure diagnostics.
 - [ ] `P4-60` Shell syntax checks and focused fixture/MCP contract tests pass.
 - [ ] `P4-61` Local in-memory, stores-only, and packaged-CAR full-stack
