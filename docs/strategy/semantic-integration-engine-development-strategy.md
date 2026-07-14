@@ -258,7 +258,9 @@ command now owns in-memory server startup, readiness, probing, and cleanup. The
 probe verifies terminology grounding plus CAR/SAR existence references without
 exposing CBD usage detail. KS-14 stores-only verification now reuses that typed
 probe and owns its current project server lifecycle without the legacy MCP
-facade. Unavailable external-provider status is now verified through the typed
-MCP operation while the complete runtime remains responsive. The active Phase
-4 slice is `P4-33`: prove provider-mode metadata-only ingestion does not invoke
-HtmlIndexer and leaves HTML indexing as an explicit administration command.
+facade. Unavailable external-provider status is verified through the typed MCP
+operation while the complete runtime remains responsive. Provider-mode BoK
+ingestion is also verified to leave rendered HTML dormant until the explicit
+`KnowledgeStoreAdmin.indexHtmlSite` command runs. The active Phase 4 slice is
+`P4-40`: automate CAR descriptor, ABI manifest, main artifact, runtime
+compatibility, and project metadata agreement checks.

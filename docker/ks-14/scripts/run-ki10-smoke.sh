@@ -5,6 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 KS14_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 BASE_URL="${CNCF_HTTP_BASEURL:-http://127.0.0.1:${CNCF_SERVER_PORT:-19532}}"
+CHROMA_COLLECTION="${TEXTUS_SIE_CHROMA_COLLECTION:-simplemodeling}"
 RUNTIME_DIR="$KS14_DIR/.runtime"
 SERVER_LOG="$RUNTIME_DIR/server.log"
 SERVER_PID_FILE="$RUNTIME_DIR/server.pid"
@@ -105,5 +106,10 @@ curl -fsS "$BASE_URL/web/system/admin/information/SemanticIntegrationEngine" | g
 curl -fsS "$BASE_URL/web/system/admin/knowledge" | grep 'System Knowledge' >/dev/null
 
 "$PROJECT_ROOT/scripts/demo/probe-bok-knowledge.py" --base-url "$BASE_URL"
+"$PROJECT_ROOT/scripts/demo/probe-html-index-boundary.py" \
+  --base-url "$BASE_URL" \
+  --chroma-url "http://127.0.0.1:8081" \
+  --collection "$CHROMA_COLLECTION" \
+  --fuseki-url "http://127.0.0.1:9030/ds"
 
 echo "KI10_SMOKE_OK"

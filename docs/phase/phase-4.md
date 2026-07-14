@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.4 - verify metadata-only provider ingestion does not
-  invoke HtmlIndexer (`P4-33`).
+- Current step: Subphase 4.5 - automate CAR descriptor, ABI, artifact, and
+  runtime compatibility verification (`P4-40`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -331,7 +331,28 @@ Subphase 4.4 provider evidence recorded on 2026-07-14 JST:
   passed all 7 focused tests. Independent post-run checks found no listener on
   port `19533` and no `sie-provider-degraded.*` temporary directory; the KS-14
   stores remained reachable.
-- `P4-30` through `P4-32` are complete. `P4-33` remains open.
+- `scripts/demo/probe-html-index-boundary.py` served a temporary BoK source with
+  glossary metadata, `site.jsonld`, and one rendered HTML page. Provider-mode
+  `ingestBokKnowledgeSource` fetched only the manifest and glossary metadata;
+  the site manifest and rendered page had zero requests, and the dedicated
+  Chroma HTML dataset remained empty.
+- The same probe then called the canonical private
+  `KnowledgeStoreAdmin.indexHtmlSite` REST route explicitly. Exactly one site
+  manifest and one HTML page request occurred, one document became queryable
+  through the dedicated Vector dataset, and the probe removed that dataset in
+  cleanup. It completed with `SIE_HTML_INDEX_BOUNDARY_OK`.
+- `docker/ks-14/scripts/run-ki10-smoke.sh` now includes this boundary probe and
+  completed on configurable CNCF port `19534` with
+  `SIE_BOK_FIXTURE_PROBE_OK`, `SIE_HTML_INDEX_BOUNDARY_OK`, and `KI10_SMOKE_OK`
+  while retaining owned-server cleanup. Independent post-run checks found no
+  listener on port `19534`. Probe cleanup removed its HTML, BoK term, and BoK
+  component datasets from Chroma and its BoK named graphs from Fuseki; direct
+  Chroma queries and Fuseki `ASK` checks found no probe-owned provider state.
+- `sbt --batch 'testOnly
+  org.simplemodeling.textus.semanticintegration.HtmlSiteIndexerSpec
+  org.simplemodeling.textus.semanticintegration.ComponentFactorySpec'` passed
+  all 27 focused tests.
+- `P4-30` through `P4-33` are complete. Subphase 4.4 is closed.
 
 ## Handoff
 

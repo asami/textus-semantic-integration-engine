@@ -63,7 +63,7 @@ Closure condition:
   the same BoK fixture and MCP probe used by local mode.
 - [x] `P4-32` An unavailable external provider produces observable degraded
   status without terminating the complete SIE runtime.
-- [ ] `P4-33` Provider-mode metadata-only BoK ingestion does not invoke
+- [x] `P4-33` Provider-mode metadata-only BoK ingestion does not invoke
   HtmlIndexer; HTML indexing remains an explicit administration command.
 
 ## CAR and Runtime Verification
