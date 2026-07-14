@@ -1,0 +1,36 @@
+{
+  "schema": "cozy.publish-project.v1",
+  "type": "project-metadata",
+  "sourceRepository": "textus-runtime",
+  "sourcePath": ".",
+  "sourceCommit": "fedcba9876543210",
+  "project": {
+    "name": "textus-runtime",
+    "title": "Textus Runtime",
+    "kind": "sar",
+    "version": "1.0.0",
+    "summary": "Reusable workflow runtime subsystem.",
+    "runtime": {
+      "cncf": {
+        "minimum": "0.5.1-SNAPSHOT",
+        "tested": ["0.5.1-SNAPSHOT"]
+      }
+    },
+    "services": [
+      {
+        "name": "WorkflowRuntime",
+        "operations": ["executeWorkflow"]
+      }
+    ],
+    "dependencies": [
+      {
+        "name": "textus-core",
+        "version": "0.1.0",
+        "kind": "car"
+      }
+    ]
+  },
+  "publication": {
+    "path": "subsystems/textus/textus-runtime"
+  }
+}

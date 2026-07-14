@@ -138,7 +138,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
       import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
 
       Given("two curated BoK terms sharing one alias and definition")
-      val root = _bok_ambiguous_terms_root()
+      val root = _demo_bok_root()
       val subsystem = DefaultSubsystemFactory.default(Some("server"))
       val factory = new impl.ComponentFactory()
       val bundle = factory.create(
@@ -180,7 +180,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
       )
 
       Then("ingestion remains private and both ambiguous results retain curated evidence")
-      ingestionresponse.record should have_record_int_value("termCount", 2)
+      ingestionresponse.record should have_record_int_value("termCount", 3)
       toolnames should contain("SemanticIntegrationEngine.SemanticRetrieval.searchTerms")
       toolnames should contain("SemanticIntegrationEngine.SemanticRetrieval.explainTerm")
       all(toolnames) should not include "KnowledgeStoreAdmin"
@@ -217,7 +217,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
   "CNCF MCP component references" should {
     "return CAR and SAR existence records through the public JSON-RPC adapter" in {
       Given("BoK metadata for one reusable CAR and one reusable SAR")
-      val root = _bok_component_root()
+      val root = _demo_bok_root()
       val subsystem = DefaultSubsystemFactory.default(Some("server"))
       val factory = new impl.ComponentFactory()
       val bundle = factory.create(
@@ -459,7 +459,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         import SemanticIntegrationEngineComponent.McpService.*
 
         Given("an MCP service and BoK metadata for one CAR and one SAR")
-        val root = _bok_component_root()
+        val root = _demo_bok_root()
         val factory = new impl.ComponentFactory()
         val component = SemanticIntegrationEngineComponent()
 
@@ -575,7 +575,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         import SemanticIntegrationEngineComponent.McpService.*
 
         Given("an MCP service with one ingested glossary term and reusable component")
-        val root = _bok_component_root()
+        val root = _demo_bok_root()
         val factory = new impl.ComponentFactory()
         val component = SemanticIntegrationEngineComponent()
 
@@ -800,7 +800,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
 
         Given("a BoK KnowledgeSource containing glossary and reusable CAR/SAR metadata")
-        val root = _bok_component_root()
+        val root = _demo_bok_root()
         val factory = new impl.ComponentFactory()
         val component = SemanticIntegrationEngineComponent()
         val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
@@ -823,7 +823,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         val record = response.asInstanceOf[OperationResponse.RecordResponse].record
 
         Then("one combined snapshot and both provider replacement results are observable")
-        record should have_record_int_value("termCount", 1)
+        record should have_record_int_value("termCount", 3)
         record should have_record_int_value("componentCount", 2)
         record should have_record_string_containing("componentDatasetId", "bok-components")
         record should have_record_string_containing("termDatasetId", "bok-terms")
@@ -1275,63 +1275,11 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
     root
   }
 
-  private def _bok_ambiguous_terms_root(): Path = {
-    val root = _test_work_root("sie-bok-ambiguous-terms-")
-    _write(
-      root.resolve("metadata/cncf/knowledge-source.json"),
-      """{
-        |  "schemaVersion": "cncf.knowledge-source.v1",
-        |  "kind": "bok-site",
-        |  "id": "ambiguous-terms",
-        |  "sourceRef": {
-        |    "kind": "bok-site",
-        |    "value": "ambiguous-terms",
-        |    "uri": "https://example.com/ambiguous-terms/"
-        |  },
-        |  "resources": [
-        |    {
-        |      "kind": "glossary-terms",
-        |      "href": "metadata/glossary/terms.json",
-        |      "mediaType": "application/json"
-        |    }
-        |  ]
-        |}""".stripMargin
-    )
-    _write(
-      root.resolve("metadata/glossary/terms.json"),
-      """{
-        |  "terms": [
-        |    {
-        |      "id": "architecture:platform-a",
-        |      "slug": "platform-a",
-        |      "title": "Platform A",
-        |      "category": "architecture",
-        |      "source_path": "glossary/architecture/platform-a.dox",
-        |      "public_path": "glossary/architecture/platform-a.html",
-        |      "definition_html": "<p>Shared curated platform definition.</p>",
-        |      "aliases": ["Platform"],
-        |      "term_refs": [],
-        |      "article_refs": [],
-        |      "rdf_refs": [],
-        |      "video_refs": []
-        |    },
-        |    {
-        |      "id": "architecture:platform-b",
-        |      "slug": "platform-b",
-        |      "title": "Platform B",
-        |      "category": "architecture",
-        |      "source_path": "glossary/architecture/platform-b.dox",
-        |      "public_path": "glossary/architecture/platform-b.html",
-        |      "definition_html": "<p>Shared curated platform definition.</p>",
-        |      "aliases": ["Platform"],
-        |      "term_refs": [],
-        |      "article_refs": [],
-        |      "rdf_refs": [],
-        |      "video_refs": []
-        |    }
-        |  ]
-        |}""".stripMargin
-    )
+  private def _demo_bok_root(): Path = {
+    val root = Paths.get("demo", "knowledge-source").toAbsolutePath.normalize()
+    val manifest = root.resolve("metadata/cncf/knowledge-source.json")
+    if (!Files.isRegularFile(manifest))
+      fail(s"Demo KnowledgeSource manifest is missing: $manifest")
     root
   }
 
@@ -1393,95 +1341,6 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
       .toOption
       .get
       .asInstanceOf[OperationResponse.RecordResponse]
-  }
-
-  private def _bok_component_root(): Path = {
-    val root = _bok_root(withmanifest = true)
-    _write(
-      root.resolve("metadata/cncf/knowledge-source.json"),
-      """{
-        |  "schemaVersion": "cncf.knowledge-source.v1",
-        |  "kind": "bok-site",
-        |  "id": "knowledgehub",
-        |  "sourceRef": {"kind": "bok-site", "value": "knowledgehub", "uri": "https://example.com/"},
-        |  "resources": [
-        |    {"kind": "glossary-terms", "href": "metadata/glossary/terms.json", "mediaType": "application/json"},
-        |    {"kind": "component-catalog-project", "href": "metadata/catalog/projects/textus-account.json", "mediaType": "application/json"},
-        |    {"kind": "component-project-metadata", "href": "metadata/projects/textus-account/metadata.json", "mediaType": "application/json"},
-        |    {"kind": "component-catalog-project", "href": "metadata/catalog/projects/textus-runtime.json", "mediaType": "application/json"},
-        |    {"kind": "component-project-metadata", "href": "metadata/projects/textus-runtime/metadata.json", "mediaType": "application/json"}
-        |  ]
-        |}""".stripMargin
-    )
-    _write(
-      root.resolve("metadata/catalog/projects/textus-account.json"),
-      """{
-        |  "schema": "cozy.publish-project.v1",
-        |  "type": "catalog-project",
-        |  "project": {
-        |    "name": "textus-account",
-        |    "title": "Textus Account",
-        |    "kind": "car",
-        |    "metadata": "metadata/projects/textus-account/metadata"
-        |  }
-        |}""".stripMargin
-    )
-    _write(
-      root.resolve("metadata/projects/textus-account/metadata.json"),
-      """{
-        |  "schema": "cozy.publish-project.v1",
-        |  "type": "project-metadata",
-        |  "sourceRepository": "textus-account",
-        |  "sourcePath": ".",
-        |  "sourceCommit": "0123456789abcdef",
-        |  "project": {
-        |    "name": "textus-account",
-        |    "title": "Textus Account",
-        |    "kind": "car",
-        |    "version": "0.2.0",
-        |    "summary": "Reusable account component.",
-        |    "runtime": {"cncf": {"minimum": "0.5.1-SNAPSHOT", "tested": ["0.5.1-SNAPSHOT"]}},
-        |    "services": [{"name": "Account", "operations": ["signup"]}],
-        |    "dependencies": [{"name": "textus-core", "version": "0.1.0", "kind": "car"}]
-        |  },
-        |  "publication": {"path": "components/textus/textus-account"}
-        |}""".stripMargin
-    )
-    _write(
-      root.resolve("metadata/catalog/projects/textus-runtime.json"),
-      """{
-        |  "schema": "cozy.publish-project.v1",
-        |  "type": "catalog-project",
-        |  "project": {
-        |    "name": "textus-runtime",
-        |    "title": "Textus Runtime",
-        |    "kind": "sar",
-        |    "metadata": "metadata/projects/textus-runtime/metadata"
-        |  }
-        |}""".stripMargin
-    )
-    _write(
-      root.resolve("metadata/projects/textus-runtime/metadata.json"),
-      """{
-        |  "schema": "cozy.publish-project.v1",
-        |  "type": "project-metadata",
-        |  "sourceRepository": "textus-runtime",
-        |  "sourcePath": ".",
-        |  "sourceCommit": "fedcba9876543210",
-        |  "project": {
-        |    "name": "textus-runtime",
-        |    "title": "Textus Runtime",
-        |    "kind": "sar",
-        |    "version": "1.0.0",
-        |    "summary": "Reusable workflow runtime subsystem.",
-        |    "runtime": {"cncf": {"minimum": "0.5.1-SNAPSHOT", "tested": ["0.5.1-SNAPSHOT"]}},
-        |    "services": [{"name": "WorkflowRuntime", "operations": ["executeWorkflow"]}],
-        |    "dependencies": [{"name": "textus-core", "version": "0.1.0", "kind": "car"}]
-        |  },
-        |  "publication": {"path": "subsystems/textus/textus-runtime"}
-        |}""".stripMargin
-    )
-    root
   }
 
   private def _test_work_root(prefix: String): Path = {

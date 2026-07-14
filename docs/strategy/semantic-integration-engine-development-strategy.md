@@ -247,8 +247,9 @@ passes all 76 tests and produces the CAR.
 The Phase 1 through Phase 3 runtime scopes are closed and should not be expanded
 outside their recorded boundaries.
 
-Subphase 4.1 is complete. Project-backed CNCF runtime metadata and unrelated Web
-scaffold residue are closed as historical SIE-local drift; current Cozy source
-does not contain those fixed SIE assumptions. The active Phase 4 slice is now
-Subphase 4.2: construct the shared deterministic BoK demo fixture and make the
-component specs consume it (`P4-10`, `P4-11`).
+Subphase 4.1 and the checked-in fixture outcome `P4-10` are complete.
+Project-backed CNCF runtime metadata and unrelated Web scaffold residue are
+closed as historical SIE-local drift, and component specs now consume one
+metadata-only BoK demo source containing grounded terminology and CAR/SAR
+existence records. The active Phase 4 slice is `P4-11`: connect that same source
+to the first operator workflow before expanding the live MCP demo surface.

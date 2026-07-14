@@ -1,0 +1,36 @@
+{
+  "schema": "cozy.publish-project.v1",
+  "type": "project-metadata",
+  "sourceRepository": "textus-account",
+  "sourcePath": ".",
+  "sourceCommit": "0123456789abcdef",
+  "project": {
+    "name": "textus-account",
+    "title": "Textus Account",
+    "kind": "car",
+    "version": "0.2.0",
+    "summary": "Reusable account component.",
+    "runtime": {
+      "cncf": {
+        "minimum": "0.5.1-SNAPSHOT",
+        "tested": ["0.5.1-SNAPSHOT"]
+      }
+    },
+    "services": [
+      {
+        "name": "Account",
+        "operations": ["signup"]
+      }
+    ],
+    "dependencies": [
+      {
+        "name": "textus-core",
+        "version": "0.1.0",
+        "kind": "car"
+      }
+    ]
+  },
+  "publication": {
+    "path": "components/textus/textus-account"
+  }
+}

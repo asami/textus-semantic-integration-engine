@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.2 - create one deterministic BoK demo fixture shared
-  by component specs and operator workflows (`P4-10`, `P4-11`).
+- Current step: Subphase 4.2 - connect the checked-in BoK demo fixture to the
+  first operator workflow (`P4-11`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -48,12 +48,18 @@ The local version and Web metadata drift found at Phase 4 entry is closed:
 - the unrelated Notice `src/main/car/web/web.yaml` source was removed, and the
   generated CAR contains only the empty Web placeholder owned by packaging.
 
+The deterministic fixture baseline is also established:
+
+- `demo/knowledge-source/` contains one metadata-only manifest, three glossary
+  terms, one CAR record, and one SAR record;
+- component, MCP, and administration specs read that checked-in source instead
+  of constructing equivalent JSON resources inside Scala.
+
 The remaining development-surface gaps are:
 
 - `docker/ks-14/scripts/run-ki10-smoke.sh` discovers and calls the former
   `Mcp.callTool` facade instead of the Phase 3 typed public MCP operations;
-- Phase 3 BoK fixtures are generated inside Scala specs and cannot be reused by
-  an operator-facing demo;
+- the operator-facing demo does not yet consume the checked-in fixture;
 - no one-command local workflow ingests deterministic BoK metadata and verifies
   the seven public MCP operations through a live server;
 - provider degraded-state and packaged-CAR help/OpenAPI/MCP checks are not
@@ -243,6 +249,23 @@ Subphase 4.1 local baseline evidence recorded on 2026-07-14 JST:
   contains an SIE-specific `0.4.8-SNAPSHOT` or Notice setting. The removed
   values were historical SIE-local drift, so no Cozy source change is required.
 - `P4-03` through `P4-05` are complete and Subphase 4.1 is closed.
+
+Subphase 4.2 fixture evidence recorded on 2026-07-14 JST:
+
+- `demo/knowledge-source/metadata/cncf/knowledge-source.json` declares one
+  glossary resource and four CAR/SAR publication resources using the Phase 3
+  metadata contract.
+- The fixture contains exact Runtime grounding, two evidence-bearing Platform
+  records with a shared alias and definition, a `textus-account` CAR, and a
+  `textus-runtime` SAR. It contains no rendered HTML.
+- Five `ComponentFactorySpec` setup paths use the same checked-in fixture for
+  public JSON-RPC terminology and component references, compatibility MCP,
+  and provider-backed administration ingestion.
+- Focused `ComponentFactorySpec` validation passed 25 tests in 1 suite.
+- `sbt --batch test cozyBuildCAR` passed all 76 tests in 11 suites and built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+- `P4-10` is complete. `P4-11` remains open until the operator demo consumes
+  the same fixture and verifies the same result classes.
 
 ## Handoff
 
