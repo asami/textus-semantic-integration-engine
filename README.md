@@ -255,7 +255,7 @@ Development state is tracked under `docs/phase/`.
 - Phase 1: CAR Component Baseline
 - Phase 2: Provider SPI and Descriptor Binding
 - Phase 3: BoK-Grounded Component Reuse via MCP (DONE)
-- Phase 4: Development/Demo Verification Surface (NEXT)
+- Phase 4: Development/Demo Verification Surface (IN PROGRESS)
 - Phase 5: Product Integration and Runtime Hardening
 
 The long-term strategy is documented in

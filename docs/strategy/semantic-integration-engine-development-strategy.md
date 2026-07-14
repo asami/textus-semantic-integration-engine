@@ -184,10 +184,11 @@ environments.
 - broader Textus product integration
 
 **Status**
-Next.
+In progress.
 
 **Artifact**
 - `docs/phase/phase-4.md`
+- `docs/phase/phase-4-checklist.md`
 
 ### Phase 5: Product Integration and Runtime Hardening
 
@@ -245,3 +246,8 @@ passes all 76 tests and produces the CAR.
 
 The Phase 1 through Phase 3 runtime scopes are closed and should not be expanded
 outside their recorded boundaries.
+
+The active Phase 4 slice is Subphase 4.1: align project-backed CNCF runtime
+metadata, remove unrelated Web scaffold residue, and determine whether the
+corresponding fixes belong locally or in the Cozy scaffold before constructing
+the shared demo fixture and live MCP workflows.
