@@ -47,6 +47,19 @@ environment variables:
 - `textus.sie.provider.timeout-seconds` /
   `TEXTUS_SIE_PROVIDER_TIMEOUT_SECONDS`
 
+## Legacy SIE Boundary
+
+The CAR does not preserve the standalone SIE query API or `RagResult` JSON
+schema. Its generated CML services and `sie.*` MCP tools are the canonical
+contracts.
+
+BoK ingestion uses explicit glossary and CAR/SAR publication metadata and does
+not fetch rendered pages. Optional non-BoK HTML indexing remains available only
+through the explicit `KnowledgeStoreAdmin.indexHtmlSite` command. Production
+embedding is owned by the Vector DB provider adapter; the CAR does not embed an
+OpenAI or OSS embedding client. The complete decision is recorded in
+`docs/spec/legacy-provider-disposition.md`.
+
 ## Development Workflow
 
 Use the normal Cozy/SBT workflow:

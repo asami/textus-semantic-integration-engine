@@ -52,6 +52,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
   BokTermStatement,
   FusekiInitializationConfig,
   FusekiStoreInitializer,
+  HtmlSiteIndexConfig,
+  HtmlSiteIndexer,
   InformationKnowledgeEngineProvider,
   KnowledgeMaterializationResult,
   KnowledgeProjection,
@@ -172,6 +174,12 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       action: ChromaRebuildRequest
     ): RebuildChromaActionCall =
       RebuildChromaActionCallImpl(core, action)
+
+    override def createIndexHtmlSiteActionCall(
+      core: ActionCall.Core,
+      action: HtmlSiteIndexRequest
+    ): IndexHtmlSiteActionCall =
+      IndexHtmlSiteActionCallImpl(core, action)
 
     override def createIngestBokKnowledgeSourceActionCall(
       core: ActionCall.Core,
@@ -466,6 +474,21 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
           s"${result.status}:endpoint=$endpoint collection=$collection sourceKind=$sourcekind",
           result.processedCount
         )))
+      }
+  }
+
+  private final case class IndexHtmlSiteActionCallImpl(
+    core: ActionCall.Core,
+    override val action: KnowledgeStoreAdminService.HtmlSiteIndexRequest
+  ) extends KnowledgeStoreAdminService.IndexHtmlSiteActionCall {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        HtmlSiteIndexer.index(_runtime, HtmlSiteIndexConfig(
+          siteJsonldUrl = _required_string(action.record, "siteJsonldUrl"),
+          datasetId = _optional_string(action.record, "datasetId").getOrElse("urn:textus:sie:html-site"),
+          pageLimit = _optional_int(action.record, "pageLimit").getOrElse(100),
+          timeoutSeconds = _config.timeoutSeconds
+        ), Some(core.executionContext)).map(result => OperationResponse(_job_result_record(result)))
       }
   }
 

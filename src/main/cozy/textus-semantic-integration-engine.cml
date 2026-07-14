@@ -388,6 +388,30 @@ JobResultResponse
 
 Rebuild the Chroma collection from configured source documents.
 
+#### indexHtmlSite
+
+##### TYPE
+
+COMMAND
+
+##### INPUT
+
+###### TYPE
+
+HtmlSiteIndexRequest
+
+##### OUTPUT
+
+###### TYPE
+
+JobResultResponse
+
+##### DESCRIPTION
+
+Explicitly crawl a same-origin HTML site manifest and replace one source-owned
+Vector DB dataset. This optional command is never invoked by normal BoK
+metadata ingestion.
+
 #### ingestBokKnowledgeSource
 
 ##### TYPE
@@ -676,6 +700,20 @@ Input command for BoK KnowledgeSource metadata ingestion.
 | baseUri | string | 1 |
 | registerKnowledgeSpace | boolean | ? |
 | includeKnowledgeFrame | boolean | ? |
+
+## HtmlSiteIndexRequest
+
+### DESCRIPTION
+
+Explicit input command for optional non-BoK HTML crawl and Vector DB indexing.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| siteJsonldUrl | string | 1 |
+| datasetId | string | ? |
+| pageLimit | int | ? |
 
 ## PaperFlowRequest
 

@@ -24,6 +24,7 @@ build:
   dependencies:
     compile:
       - "org.goldenport::goldenport-cncf:0.5.1-SNAPSHOT"
+      - "org.jsoup:jsoup:1.18.1"
     test:
       - "org.scalatest::scalatest:3.2.10"
 

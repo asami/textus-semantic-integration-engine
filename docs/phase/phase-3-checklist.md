@@ -92,12 +92,14 @@ Closure condition:
 
 ## Legacy Provider Disposition
 
-- [ ] `P3-50` The legacy `HtmlIndexer` responsibility is explicitly retained
-  as a non-BoK provider or retired; BoK ingestion remains metadata-first.
-- [ ] `P3-51` Production embedding behavior is selected and remains behind the
+- [x] `P3-50` The legacy `HtmlIndexer` capability is retained as the explicit
+  non-BoK `KnowledgeStoreAdmin.indexHtmlSite` command; default BoK ingestion
+  remains metadata-first and does not fetch rendered pages.
+- [x] `P3-51` Production embedding behavior is selected and remains behind the
   Vector DB SPI while deterministic in-memory behavior remains testable.
-- [ ] `P3-52` Representative legacy SIE query cases pass or have documented,
-  intentional differences under the BoK metadata-first model.
+- [x] `P3-52` Legacy query API and response compatibility are explicitly not
+  provided; the generated CML services and MCP tools are the canonical CAR
+  contracts.
 
 ## Verification and Closure
 

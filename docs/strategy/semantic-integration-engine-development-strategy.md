@@ -137,8 +137,9 @@ promote CAR/SAR reuse during program design.
 - expose MCP terminology search and explanation as evidence-bearing grounding
   context
 - retain real Fuseki and Chroma behavior behind the Phase 2 provider boundary
-- resolve legacy `HtmlIndexer`, embedding, and representative query
-  compatibility responsibilities
+- retain optional non-BoK HTML indexing as an explicit administration command,
+  keep production embedding behind the Vector DB provider adapter, and
+  explicitly decline standalone query API and response compatibility
 
 **Non-goals**
 - training or fine-tuning generative AI models
@@ -222,11 +223,12 @@ evidence-bearing MCP component search, detail, and reuse recommendations with
 explicit exact, candidate, and no-match states. BoK glossary terms are published
 as a separate source-owned dataset and exposed through MCP search and
 explanation with curated statements separated from inferred candidates and
-explicit ambiguity, conflict, insufficient-evidence, and no-match states. The
-active Phase 3 slice is now:
-
-1. close the legacy `HtmlIndexer`, embedding, and query compatibility gaps
-2. verify component reuse and terminology grounding end to end
+explicit ambiguity, conflict, insufficient-evidence, and no-match states.
+Legacy provider disposition is closed: optional non-BoK HTML indexing is an
+explicit administration command, default BoK ingestion remains metadata-only,
+production embedding belongs to the Vector DB provider adapter, and standalone
+query compatibility is not provided. The active Phase 3 slice is now end-to-end
+verification of component reuse and terminology grounding.
 
 The Phase 1 and Phase 2 runtime scopes are closed and should not be expanded
 outside their recorded boundaries.

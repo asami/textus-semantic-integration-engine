@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 3.6 - record the legacy `HtmlIndexer`, production
-  embedding, and query compatibility disposition.
+- Current step: Subphase 3.7 - verify component reuse and terminology grounding
+  end to end through MCP and produce final CAR evidence.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-3-checklist.md` changes, or when verification evidence is added.
@@ -71,11 +71,8 @@ Verification on 2026-07-14 repaired the `Missing --save` bridge failure,
 simplified the build, and produced a loadable CAR. Subphase 3.2 focused specs
 then verified the explicit component metadata contract.
 
-The main capability gaps are:
-
-- no recorded disposition for legacy `HtmlIndexer`, embedding, and legacy
-  query compatibility;
-- no recorded disposition for legacy component query compatibility.
+The remaining capability gap is end-to-end verification of component reuse and
+terminology grounding through the CAR MCP surface.
 
 ## Execution Procedure
 
@@ -262,17 +259,20 @@ Step 1 - close provider responsibilities (`P3-50`, `P3-51`):
 
 - use explicit BoK metadata readers instead of `HtmlIndexer` for BoK component
   and terminology ingestion;
-- decide whether `HtmlIndexer` remains as a non-BoK document provider or is
-  retired, and record the decision with tests or a deferred target;
+- retain `HtmlIndexer` as the explicit non-BoK
+  `KnowledgeStoreAdmin.indexHtmlSite` command while keeping default BoK
+  ingestion metadata-only;
 - keep embedding behind the Vector DB SPI and select the production embedding
-  path separately from deterministic test behavior.
+  path as the `sie-embedding` adapter, separately from deterministic test
+  behavior.
 
-Step 2 - verify compatibility (`P3-52`):
+Step 2 - close legacy query compatibility (`P3-52`):
 
-- define representative legacy SIE query cases;
-- compare component, terminology, graph, and vector results against expected
-  behavior;
-- record intentional differences caused by the metadata-first BoK contract.
+- do not preserve standalone `QueryAction`, HTTP/WebSocket endpoints,
+  `RagResult`, or its JSON response schemas;
+- define generated CML services and `sie.*` MCP tools as the canonical CAR
+  contracts;
+- require no legacy response adapter or golden-result compatibility suite.
 
 ### Subphase 3.7: End-to-End Verification and Closure
 
@@ -462,8 +462,35 @@ Verified on 2026-07-14 JST:
   and built
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
 
-Subphase 3.1 through Subphase 3.5 are complete. Phase 3 remains `IN_PROGRESS`
-at Subphase 3.6.
+### Subphase 3.6 Legacy Provider Disposition
+
+Verified on 2026-07-14 JST:
+
+- `docs/spec/legacy-provider-disposition.md` records the approved ownership and
+  compatibility decisions.
+- `KnowledgeStoreAdmin.indexHtmlSite` retains optional non-BoK HTML indexing as
+  an explicit command. It follows bounded same-origin HTML resources and
+  replaces one source-owned Vector dataset through the provider contract.
+- Default BoK ingestion remains metadata-first and never invokes the HTML
+  indexer or fetches rendered pages.
+- `HtmlSiteIndexerSpec` verifies same-origin HTML filtering, source-owned Vector
+  dataset replacement, and dormant indexing during default BoK metadata reads.
+- `ComponentFactorySpec` verifies the generated `indexHtmlSite` operation and
+  handwritten administration action wiring.
+- Production embedding is owned by the Vector DB provider adapter. The
+  `sie-embedding` adapter owns model selection, vectors, retries, and
+  credentials, while the in-memory provider remains deterministic and lexical.
+- OpenAI and OSS embedding clients are not migrated into the CAR.
+- Standalone query endpoints, `QueryAction`, `RagResult`, and their JSON schemas
+  have no compatibility contract. Generated CML services and `sie.*` MCP tools
+  are canonical.
+- No legacy query adapter or golden-result compatibility suite is required.
+- Full `sbt --batch test cozyBuildCAR` validation passed 72 tests in 11 suites
+  and built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+
+Subphase 3.1 through Subphase 3.6 are complete. Phase 3 remains `IN_PROGRESS`
+at Subphase 3.7.
 
 ## Handoff
 

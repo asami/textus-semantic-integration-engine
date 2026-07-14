@@ -5,8 +5,12 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
 import com.sun.net.httpserver.{HttpExchange, HttpHandler, HttpServer}
 
+import cats.~>
+import org.goldenport.Consequence
 import org.goldenport.cncf.action.ActionCall
-import org.goldenport.cncf.context.ExecutionContext
+import org.goldenport.cncf.context.{ExecutionContext, RuntimeContext}
+import org.goldenport.cncf.http.HttpDriverFactory
+import org.goldenport.cncf.unitofwork.{UnitOfWork, UnitOfWorkInterpreter, UnitOfWorkOp}
 import org.goldenport.record.Record
 import org.goldenport.record.io.RecordEncoder
 import org.goldenport.protocol.operation.OperationResponse
@@ -474,7 +478,54 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         names should contain_operation("initializeFuseki")
         names should contain_operation("initializeChroma")
         names should contain_operation("rebuildChroma")
+        names should contain_operation("indexHtmlSite")
         names should contain_operation("ingestBokKnowledgeSource")
+      }
+    }
+
+    "index optional HTML site documents" which {
+      "runs only through the explicit administration command" in {
+        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+
+        Given("a same-origin site manifest and one rendered HTML page")
+        val server = _server { exchange =>
+          val endpoint = s"http://127.0.0.1:${exchange.getLocalAddress.getPort}"
+          exchange.getRequestURI.getPath match {
+            case "/site.jsonld" =>
+              _send(exchange, 200, s"""{"@graph":[{"@id":"$endpoint/runtime.html"}]}""")
+            case "/runtime.html" =>
+              _send(exchange, 200, "<html><body><article>Runtime provider documentation.</article></body></html>")
+            case _ => _send(exchange, 404, "missing")
+          }
+        }
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+        val action = HtmlSiteIndexRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "siteJsonldUrl" -> s"${server.endpoint}/site.jsonld",
+            "datasetId" -> "urn:test:admin-html-site",
+            "pageLimit" -> 10
+          )
+        )
+        val core = ActionCall.Core(action, new HttpExecution().context, Some(component), None)
+
+        try {
+          When("indexHtmlSite is executed explicitly")
+          val response = factory.KnowledgeStoreAdmin
+            .createIndexHtmlSiteActionCall(core, action)
+            .execute()
+            .toOption
+            .get
+          val record = response.asInstanceOf[OperationResponse.RecordResponse].record
+
+          Then("the administration result reports one indexed HTML document")
+          record should have_record_string_containing("jobId", "index-html-site")
+          record should have_record_string_containing("status", "indexed")
+          record should have_record_int_value("processedCount", 1)
+        } finally {
+          server.close()
+        }
       }
     }
 
@@ -905,6 +956,40 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
     def close(): Unit =
       server.stop(0)
+  }
+
+  private final class HttpExecution {
+    private val _base = ExecutionContext.create()
+
+    lazy val context: ExecutionContext =
+      ExecutionContext.create(_runtime)
+
+    private lazy val _unit_of_work =
+      new UnitOfWork(context)
+
+    private lazy val _interpreter = new (UnitOfWorkOp ~> Consequence) {
+      def apply[A](operation: UnitOfWorkOp[A]): Consequence[A] =
+        new UnitOfWorkInterpreter(_unit_of_work).interpret(operation)
+    }
+
+    private lazy val _runtime = new RuntimeContext(
+      core = _base.runtime.core.copy(
+        name = "component-factory-http-test",
+        httpDriverOption = Some(HttpDriverFactory.default)
+      ),
+      unitOfWorkSupplier = () => _unit_of_work,
+      unitOfWorkInterpreterFn = _interpreter,
+      commitAction = unitofwork => {
+        val _ = unitofwork.commit()
+        ()
+      },
+      abortAction = unitofwork => {
+        val _ = unitofwork.rollback()
+        ()
+      },
+      disposeAction = _ => (),
+      token = "component-factory-http-test"
+    )
   }
 
   private def _server(handler: HttpExchange => Unit): TestServer = {
