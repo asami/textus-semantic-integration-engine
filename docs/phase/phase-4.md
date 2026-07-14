@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.5 - verify packaged-CAR help, manual, OpenAPI, and MCP
-  routes through their canonical protocols (`P4-42`).
+- Current step: Subphase 4.5 - disposition the source ABI baseline warning for
+  Phase 4 or hand it to Phase 5 with concrete rationale (`P4-43`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -170,7 +170,8 @@ Focus: verify the artifact rather than only source execution (`P4-40` through
   runtime compatibility metadata;
 - verify the resolved CNCF runtime/classpath agrees with `project.yaml`;
 - start the packaged CAR through the local warehouse full-stack path;
-- probe `/help/SemanticIntegrationEngine`, `/man/SemanticIntegrationEngine`,
+- probe `/help/semantic-integration-engine`,
+  `/man/semantic-integration-engine`,
   `/openapi.json`, and `/mcp` using their correct protocols;
 - either provide the source ABI baseline needed by Phase 4 verification or
   record the existing source-baseline warning as an explicit Phase 5 handoff.
@@ -403,7 +404,16 @@ Subphase 4.5 CAR/runtime evidence recorded on 2026-07-14 JST:
 - `CNCF_SERVER_PORT=19537 scripts/demo/run-local-mcp-demo.sh` still completed
   with `SIE_MCP_DEMO_OK`, proving that the shared probe's optional
   container-visible source URI preserves the in-memory default path.
-- `P4-40` and `P4-41` are complete. `P4-42` and `P4-43` remain open.
+- Live inspection against the packaged CAR and CNCF `0.5.1-SNAPSHOT` established
+  the normalized component selectors as the canonical Help and Manual routes.
+  Both routes returned component-specific HTML and linked to each other, the
+  root OpenAPI document, and the MCP endpoint.
+- `scripts/demo/probe-packaged-car-routes.py` now verifies those canonical Help
+  and Manual links, OpenAPI 3.0 JSON with the seven public retrieval operation
+  paths, and JSON-RPC `tools/list` over `POST /mcp` with exactly the seven
+  read-only SIE tools. The packaged lifecycle runs this probe before provider
+  mutation and requires `SIE_PACKAGED_CAR_ROUTES_OK` before its success marker.
+- `P4-40` through `P4-42` are complete. `P4-43` remains open.
 
 ## Handoff
 

@@ -266,6 +266,8 @@ main JAR, runtime compatibility, and resolved CNCF/Scala versions are now
 checked against `project.yaml` by one automated verifier. The active Phase 4
 full-stack path now resolves the exact SNAPSHOT CAR from the local warehouse,
 runs it with the project-verified CNCF runtime classpath, and executes the shared
-MCP probe with deterministic provider and container cleanup. The active Phase 4
-slice is `P4-42`: verify packaged-CAR help, manual, OpenAPI, and MCP routes
-through their canonical protocols.
+MCP probe with deterministic provider and container cleanup. Canonical
+normalized Help and Manual routes, root OpenAPI JSON, and JSON-RPC MCP tool
+discovery are now verified in the same packaged lifecycle. The active Phase 4
+slice is `P4-43`: resolve the source ABI baseline warning or record its concrete
+Phase 5 handoff.

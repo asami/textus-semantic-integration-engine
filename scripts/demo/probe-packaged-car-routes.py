@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+
+COMPONENT_ROUTE = "semantic-integration-engine"
+EXPECTED_TOOLS = {
+    "SemanticIntegrationEngine.SemanticRetrieval.query",
+    "SemanticIntegrationEngine.SemanticRetrieval.explain",
+    "SemanticIntegrationEngine.SemanticRetrieval.status",
+    "SemanticIntegrationEngine.SemanticRetrieval.searchTerms",
+    "SemanticIntegrationEngine.SemanticRetrieval.explainTerm",
+    "SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences",
+    "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference",
+}
+EXPECTED_OPENAPI_OPERATIONS = {
+    "query",
+    "explain",
+    "status",
+    "search-terms",
+    "explain-term",
+    "search-component-references",
+    "get-component-reference",
+}
+
+
+def _request_bytes(
+    request: urllib.request.Request, timeout: float
+) -> tuple[bytes, str]:
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.read(), response.headers.get_content_type()
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace")
+        raise RuntimeError(
+            f"HTTP {error.code} from {request.full_url}: {detail}"
+        ) from error
+
+
+def _get_text(baseurl: str, path: str, timeout: float) -> tuple[str, str]:
+    body, contenttype = _request_bytes(
+        urllib.request.Request(f"{baseurl}{path}"), timeout
+    )
+    return body.decode("utf-8"), contenttype
+
+
+def _get_json(baseurl: str, path: str, timeout: float) -> tuple[dict, str]:
+    body, contenttype = _request_bytes(
+        urllib.request.Request(f"{baseurl}{path}"), timeout
+    )
+    return json.loads(body), contenttype
+
+
+def _post_json(baseurl: str, path: str, data: dict, timeout: float) -> dict:
+    request = urllib.request.Request(
+        f"{baseurl}{path}",
+        data=json.dumps(data).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    body, contenttype = _request_bytes(request, timeout)
+    _require(
+        contenttype == "application/json",
+        f"MCP route returned unexpected content type: {contenttype}",
+    )
+    return json.loads(body)
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def _run(baseurl: str, timeout: float) -> None:
+    helppath = f"/help/{COMPONENT_ROUTE}"
+    manualpath = f"/man/{COMPONENT_ROUTE}"
+    helpbody, helpcontenttype = _get_text(baseurl, helppath, timeout)
+    _require(helpcontenttype == "text/html", f"Help content type is {helpcontenttype}.")
+    _require(
+        "SemanticIntegrationEngine Specification" in helpbody,
+        "Component Help does not identify SemanticIntegrationEngine.",
+    )
+    for route in (manualpath, "/openapi.json", "/mcp"):
+        _require(
+            f'href="{route}"' in helpbody,
+            f"Component Help does not link to canonical route {route}.",
+        )
+
+    manualbody, manualcontenttype = _get_text(baseurl, manualpath, timeout)
+    _require(
+        manualcontenttype == "text/html",
+        f"Manual content type is {manualcontenttype}.",
+    )
+    _require(
+        "SemanticIntegrationEngine Documents" in manualbody,
+        "Component Manual does not identify SemanticIntegrationEngine.",
+    )
+    _require(
+        f'href="{helppath}"' in manualbody,
+        "Component Manual does not link to canonical Help.",
+    )
+    for route in ("/openapi.json", "/mcp"):
+        _require(
+            f'href="{route}"' in manualbody,
+            f"Component Manual does not link to canonical route {route}.",
+        )
+
+    operationbase = f"/rest/v1/{COMPONENT_ROUTE}/semantic-retrieval"
+    expectedpaths = {
+        f"{operationbase}/{operation}" for operation in EXPECTED_OPENAPI_OPERATIONS
+    }
+    openapi, openapicontenttype = _get_json(baseurl, "/openapi.json", timeout)
+    paths = openapi.get("paths", {})
+    _require(
+        openapicontenttype == "application/json",
+        f"OpenAPI content type is {openapicontenttype}.",
+    )
+    _require(openapi.get("openapi") == "3.0.0", f"Unexpected OpenAPI version: {openapi}")
+    for path in expectedpaths:
+        _require(path in paths, f"OpenAPI omits {path}.")
+        _require("POST" in {method.upper() for method in paths[path]}, f"OpenAPI omits POST {path}.")
+
+    listed = _post_json(
+        baseurl,
+        "/mcp",
+        {"jsonrpc": "2.0", "id": "packaged-routes", "method": "tools/list", "params": {}},
+        timeout,
+    )
+    _require("error" not in listed, f"MCP tools/list failed: {listed}")
+    tools = listed.get("result", {}).get("tools", [])
+    toolnames = {tool.get("name") for tool in tools}
+    _require(toolnames == EXPECTED_TOOLS, f"Unexpected MCP tool catalog: {toolnames}")
+    _require(
+        all(isinstance(tool.get("inputSchema"), dict) for tool in tools),
+        f"MCP tools do not expose JSON input schemas: {tools}",
+    )
+
+    print(f"help={helppath} manual={manualpath} openapi_operations={len(EXPECTED_OPENAPI_OPERATIONS)}")
+    print(f"mcp=/mcp protocol=json-rpc tools={len(toolnames)} visibility=read-only")
+    print("SIE_PACKAGED_CAR_ROUTES_OK")
+
+
+def main() -> int:
+    defaultport = os.environ.get("TEXTUS_SIE_CNCF_PORT", "19536")
+    parser = argparse.ArgumentParser(
+        description="Verify canonical documentation and MCP routes for a packaged SIE CAR."
+    )
+    parser.add_argument(
+        "--base-url",
+        default=os.environ.get("CNCF_HTTP_BASEURL", f"http://127.0.0.1:{defaultport}"),
+    )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=float(os.environ.get("SIE_DEMO_TIMEOUT_SECONDS", "10")),
+    )
+    arguments = parser.parse_args()
+
+    try:
+        _run(arguments.base_url.rstrip("/"), arguments.timeout)
+        return 0
+    except (AssertionError, json.JSONDecodeError, OSError, RuntimeError, ValueError) as error:
+        print(f"SIE_PACKAGED_CAR_ROUTES_FAILED: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

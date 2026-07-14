@@ -118,6 +118,7 @@ export TEXTUS_RUNTIME_DEV_DIR="/workspace/runtime-dev"
 owned_cncf="true"
 "$SCRIPT_DIR/start-full-stack.sh"
 wait_for_server
+"$PROJECT_ROOT/scripts/demo/probe-packaged-car-routes.py" --base-url "$BASE_URL"
 
 provider_state_owned="true"
 cleanup_provider_state

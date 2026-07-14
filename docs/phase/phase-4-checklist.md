@@ -73,7 +73,7 @@ Closure condition:
   agreement with `project.yaml`.
 - [x] `P4-41` Packaged-CAR full-stack mode resolves the CAR from the configured
   local warehouse and executes the shared MCP probe successfully.
-- [ ] `P4-42` Live packaged-CAR verification checks component help, manual,
+- [x] `P4-42` Live packaged-CAR verification checks component help, manual,
   OpenAPI, and MCP routes through their canonical protocols.
 - [ ] `P4-43` The source ABI baseline warning is either resolved for Phase 4 or
   recorded with rationale and a concrete Phase 5 handoff.
