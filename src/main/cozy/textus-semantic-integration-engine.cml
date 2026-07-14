@@ -533,6 +533,70 @@ paper information record.
 |-------+--------+--------------|
 | value | string | 1            |
 
+## McpToolName
+
+### ATTRIBUTE
+
+| name  | type   | multiplicity |
+|-------+--------+--------------|
+| value | string | 1            |
+
+## McpToolDescription
+
+### ATTRIBUTE
+
+| name  | type   | multiplicity |
+|-------+--------+--------------|
+| value | string | 1            |
+
+## McpToolInputSchema
+
+### ATTRIBUTE
+
+| name  | type   | multiplicity |
+|-------+--------+--------------|
+| value | string | 1            |
+
+## RdfConceptId
+
+### ATTRIBUTE
+
+| name  | type   | multiplicity |
+|-------+--------+--------------|
+| value | string | 1            |
+
+## RdfConceptLabel
+
+### ATTRIBUTE
+
+| name  | type   | multiplicity |
+|-------+--------+--------------|
+| value | string | 1            |
+
+## RdfConceptDescription
+
+### ATTRIBUTE
+
+| name  | type   | multiplicity |
+|-------+--------+--------------|
+| value | string | 1            |
+
+## RdfEntityType
+
+### ATTRIBUTE
+
+| name  | type   | multiplicity |
+|-------+--------+--------------|
+| value | string | 1            |
+
+## RdfConceptMetadata
+
+### ATTRIBUTE
+
+| name  | type   | multiplicity |
+|-------+--------+--------------|
+| value | string | 1            |
+
 # ENTITY
 
 ## SemanticDocument
@@ -992,9 +1056,9 @@ MCP tool descriptor exposed by this component.
 
 | name | type | multiplicity |
 |------|------|--------------|
-| name | string | 1 |
-| description | string | 1 |
-| inputSchema | string | 1 |
+| name | McpToolName | 1 |
+| description | McpToolDescription | 1 |
+| inputSchema | McpToolInputSchema | 1 |
 
 ## RdfConcept
 
@@ -1006,11 +1070,11 @@ RDF-oriented concept result returned directly from the graph provider.
 
 | name | type | multiplicity |
 |------|------|--------------|
-| id | string | 1 |
-| label | string | 1 |
-| description | string | ? |
-| entityType | string | ? |
-| metadata | string | ? |
+| id | RdfConceptId | 1 |
+| label | RdfConceptLabel | 1 |
+| description | RdfConceptDescription | ? |
+| entityType | RdfEntityType | ? |
+| metadata | RdfConceptMetadata | ? |
 
 ## KnowledgeCounts
 

@@ -485,6 +485,9 @@ Verified on 2026-07-14 JST:
   have no compatibility contract. Generated CML services and `sie.*` MCP tools
   are canonical.
 - No legacy query adapter or golden-result compatibility suite is required.
+- `McpTool` and `RdfConcept` CML attributes use eight explicit semantic
+  datatypes. Generated Scala remains source-compatible with the previous
+  `String` representation, and normal CAR lint reports no raw-string warnings.
 - Full `sbt --batch test cozyBuildCAR` validation passed 72 tests in 11 suites
   and built
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
