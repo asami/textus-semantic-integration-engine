@@ -68,7 +68,7 @@ Closure condition:
 
 ## CAR and Runtime Verification
 
-- [ ] `P4-40` Automated verification checks CAR descriptor, generated ABI
+- [x] `P4-40` Automated verification checks CAR descriptor, generated ABI
   manifest, `component/main.jar`, runtime compatibility, and classpath/version
   agreement with `project.yaml`.
 - [ ] `P4-41` Packaged-CAR full-stack mode resolves the CAR from the configured

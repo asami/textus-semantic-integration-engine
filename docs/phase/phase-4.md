@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.5 - automate CAR descriptor, ABI, artifact, and
-  runtime compatibility verification (`P4-40`).
+- Current step: Subphase 4.5 - run the shared MCP probe through the packaged CAR
+  full-stack path (`P4-41`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -353,6 +353,31 @@ Subphase 4.4 provider evidence recorded on 2026-07-14 JST:
   org.simplemodeling.textus.semanticintegration.ComponentFactorySpec'` passed
   all 27 focused tests.
 - `P4-30` through `P4-33` are complete. Subphase 4.4 is closed.
+
+Subphase 4.5 CAR/runtime evidence recorded on 2026-07-14 JST:
+
+- `scripts/verify-car-runtime.sh` builds the current CAR, regenerates the SBT
+  runtime classpath, parses `project.yaml` through Ruby's structured YAML
+  parser, and delegates archive/JSON checks to
+  `scripts/verify-car-runtime.py`.
+- The verifier requires `component-descriptor.json`, generated
+  `abi-manifest.json`, and non-empty `component/main.jar`; it checks descriptor
+  and ABI identity against `project.yaml` and confirms the generated component
+  and handwritten `ComponentFactory` classes in the nested JAR.
+- CNCF `0.5.1-SNAPSHOT` and Scala `3.3.8` resolved from the runtime classpath
+  matched the exact build dependencies in `project.yaml`. CNCF runtime minimum,
+  exclusions, and tested versions accepted the resolved build version through
+  the same qualifier-aware ordering used by component discovery.
+- `python3 -B scripts/verify-car-runtime-test.py` passed all 6 executable
+  version-contract tests, including the rule that `0.5.1-SNAPSHOT` and
+  `0.5.1-RC1` are below final `0.5.1`.
+- The command completed with `SIE_CAR_RUNTIME_VERIFY_OK` for
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car` and removed its
+  temporary parsed metadata.
+- `sbt --batch test` passed all 76 tests in 11 suites. Normal CAR lint reported
+  no failures and retained only the source-tree `abi.manifest.missing` warning
+  tracked by `P4-43`; the generated CAR itself contains a valid ABI manifest.
+- `P4-40` is complete. `P4-41` through `P4-43` remain open.
 
 ## Handoff
 
