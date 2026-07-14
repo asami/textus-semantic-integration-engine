@@ -8,8 +8,11 @@ import com.sun.net.httpserver.{HttpExchange, HttpHandler, HttpServer}
 import cats.~>
 import org.goldenport.Consequence
 import org.goldenport.cncf.action.ActionCall
+import org.goldenport.cncf.component.{ComponentCreate, ComponentOrigin}
 import org.goldenport.cncf.context.{ExecutionContext, RuntimeContext}
 import org.goldenport.cncf.http.HttpDriverFactory
+import org.goldenport.cncf.mcp.McpToolCatalog
+import org.goldenport.cncf.subsystem.DefaultSubsystemFactory
 import org.goldenport.cncf.unitofwork.{UnitOfWork, UnitOfWorkInterpreter, UnitOfWorkOp}
 import org.goldenport.record.Record
 import org.goldenport.record.io.RecordEncoder
@@ -53,6 +56,56 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         mcp should not be null
         knowledgestoreadmin should not be null
         informationimport should not be null
+      }
+
+      "publish only read-only SIE knowledge operations through CNCF MCP" in {
+        Given("the component instance constructed by the handwritten factory")
+        val component = new impl.ComponentFactory().createUninitializedComponent()
+
+        When("the operation-level MCP policy is evaluated")
+        val termready = component.isMcpReady("SemanticRetrieval", "searchTerms")
+        val referenceready = component.isMcpReady("SemanticRetrieval", "searchComponentReferences")
+        val mutationready = component.isMcpReady("SemanticRetrieval", "registerSource")
+        val facadeready = component.isMcpReady("Mcp", "callTool")
+
+        Then("knowledge reads are published while mutation and the legacy facade stay private")
+        termready shouldBe true
+        referenceready shouldBe true
+        mutationready shouldBe false
+        facadeready shouldBe false
+      }
+
+      "project SIE knowledge tools separately from CBD detail tools" in {
+        Given("an initialized SIE component")
+        val subsystem = DefaultSubsystemFactory.default(Some("server"))
+        val component = new impl.ComponentFactory().create(
+          ComponentCreate(subsystem, ComponentOrigin.Repository("sie-mcp-spec"))
+        ).primary
+
+        When("CNCF projects the component MCP catalog")
+        val tools = McpToolCatalog.toolsForComponent(component)
+        val names = tools.map(_.name).toSet
+
+        Then("only semantic and BoK knowledge reads are visible")
+        names shouldBe Set(
+          "SemanticIntegrationEngine.SemanticRetrieval.query",
+          "SemanticIntegrationEngine.SemanticRetrieval.explain",
+          "SemanticIntegrationEngine.SemanticRetrieval.status",
+          "SemanticIntegrationEngine.SemanticRetrieval.searchTerms",
+          "SemanticIntegrationEngine.SemanticRetrieval.explainTerm",
+          "SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences",
+          "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference"
+        )
+        tools.map(x => x.name -> x.description).toMap shouldBe Map(
+          "SemanticIntegrationEngine.SemanticRetrieval.query" -> "Search semantic context with natural-language text.",
+          "SemanticIntegrationEngine.SemanticRetrieval.explain" -> "Retrieve context useful for explaining a specific entity identity.",
+          "SemanticIntegrationEngine.SemanticRetrieval.status" -> "Report graph, vector, embedding, and overall runtime readiness.",
+          "SemanticIntegrationEngine.SemanticRetrieval.searchTerms" -> "Search curated BoK terminology for knowledge grounding.",
+          "SemanticIntegrationEngine.SemanticRetrieval.explainTerm" -> "Return one evidence-bearing curated BoK term or an explicit no-match state.",
+          "SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences" -> "Search CAR and SAR existence records managed as BoK knowledge. Detailed CBD usage and compatibility guidance is provided by textus-cbd-support.",
+          "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference" -> "Return one CAR or SAR existence reference suitable for handoff to textus-cbd-support."
+        )
+        all(names) should not include "CbdRetrieval"
       }
 
       "wire MCP tool calls to handwritten runtime-backed actions" in {
@@ -229,8 +282,8 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
       }
     }
 
-    "publish BoK component reuse tools" which {
-      "ingests CAR and SAR profiles, recommends reuse, and reports no-match through MCP" in {
+    "publish BoK component existence references" which {
+      "ingests CAR and SAR profiles and returns reference-only handoff records through MCP" in {
         import SemanticIntegrationEngineComponent.McpService.*
 
         Given("an MCP service and BoK metadata for one CAR and one SAR")
@@ -283,88 +336,65 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           listresponse.asInstanceOf[OperationResponse.RecordResponse].record
         )).toOption.get
 
-        Then("all three component reuse tools are advertised")
-        listjson should advertise_mcp_tool("sie.searchComponents")
-        listjson should advertise_mcp_tool("sie.getComponent")
-        listjson should advertise_mcp_tool("sie.recommendComponents")
+        Then("only the two reference-only component tools are advertised")
+        listjson should advertise_mcp_tool("sie.searchComponentReferences")
+        listjson should advertise_mcp_tool("sie.getComponentReference")
+        listjson should not(advertise_mcp_tool("sie.searchComponents"))
+        listjson should not(advertise_mcp_tool("sie.getComponent"))
+        listjson should not(advertise_mcp_tool("sie.recommendComponents"))
 
-        When("the exact signup capability is searched with runtime and version filters")
+        When("the exact signup capability is searched as a CAR existence record")
         val search = _call_(
-          "sie.searchComponents",
-          """{"query":"signup","kind":"car","runtimeVersion":"0.5.1-SNAPSHOT","version":"0.2.0"}"""
+          "sie.searchComponentReferences",
+          """{"query":"signup","kind":"car"}"""
         )
 
-        Then("the result contains exact classification and the reusable component identity")
+        Then("the result contains identity and evidence without CBD usage detail")
         search.hcursor.get[String]("status").toOption shouldBe Some("matched")
         search.hcursor.downField("results").downArray.get[String]("matchKind").toOption shouldBe Some("exact")
-        search.hcursor.downField("results").downArray.downField("component")
-          .downField("identity").get[String]("name").toOption shouldBe Some("textus-account")
+        val reference = search.hcursor.downField("results").downArray.downField("reference")
+        reference.get[String]("name").toOption shouldBe Some("textus-account")
+        reference.get[String]("kind").toOption shouldBe Some("car")
+        reference.get[String]("version").toOption shouldBe Some("0.2.0")
+        reference.get[String]("evidenceUri").toOption should not be empty
+        reference.downField("dependencies").focus shouldBe None
+        reference.downField("capabilities").focus shouldBe None
+        reference.downField("runtimeCompatibility").focus shouldBe None
 
         When("the exact workflow capability is searched as a SAR")
         val sarsearch = _call_(
-          "sie.searchComponents",
-          """{"query":"executeWorkflow","kind":"sar","version":"1.0.0"}"""
+          "sie.searchComponentReferences",
+          """{"query":"executeWorkflow","kind":"sar"}"""
         )
 
-        Then("the SAR profile is independently reusable through the same MCP catalog")
+        Then("the SAR existence record uses the same ComponentReference contract")
         sarsearch.hcursor.get[String]("status").toOption shouldBe Some("matched")
         sarsearch.hcursor.downField("results").downArray.get[String]("matchKind").toOption shouldBe Some("exact")
-        sarsearch.hcursor.downField("results").downArray.downField("component")
+        sarsearch.hcursor.downField("results").downArray.downField("reference")
           .get[String]("kind").toOption shouldBe Some("sar")
-        sarsearch.hcursor.downField("results").downArray.downField("component")
-          .downField("identity").get[String]("name").toOption shouldBe Some("textus-runtime")
-        sarsearch.hcursor.downField("results").downArray.downField("component")
-          .downField("versions").as[Vector[String]].toOption shouldBe Some(Vector("1.0.0"))
+        sarsearch.hcursor.downField("results").downArray.downField("reference")
+          .get[String]("name").toOption shouldBe Some("textus-runtime")
+        sarsearch.hcursor.downField("results").downArray.downField("reference")
+          .get[String]("version").toOption shouldBe Some("1.0.0")
 
-        When("the exact component profile is requested")
+        When("the exact component reference is requested")
         val detail = _call_(
-          "sie.getComponent",
+          "sie.getComponentReference",
           """{"name":"textus-account","version":"0.2.0"}"""
         )
 
-        Then("versions, compatibility, dependencies, references, evidence, provenance, and warnings are present")
+        Then("the result remains a reference and delegates usage understanding to CBD support")
         detail.hcursor.get[String]("status").toOption shouldBe Some("matched")
-        detail.hcursor.downField("component").downField("versions").as[Vector[String]].toOption shouldBe Some(Vector("0.2.0"))
-        detail.hcursor.downField("component").downField("runtimeCompatibility")
-          .get[String]("minimum").toOption shouldBe Some("0.5.1-SNAPSHOT")
-        detail.hcursor.downField("component").downField("dependencies").downArray
-          .get[String]("name").toOption shouldBe Some("textus-core")
-        detail.hcursor.downField("component").downField("references")
-          .get[String]("project").toOption should not be empty
-        detail.hcursor.downField("component").downField("evidence").downArray
-          .get[String]("kind").toOption should not be empty
-        detail.hcursor.downField("component").downField("provenance")
-          .get[String]("sourceCommit").toOption shouldBe Some("0123456789abcdef")
-        detail.hcursor.downField("component").downField("warnings").focus.flatMap(_.asArray) should not be empty
+        detail.hcursor.downField("reference").get[String]("name").toOption shouldBe Some("textus-account")
+        detail.hcursor.downField("reference").get[String]("version").toOption shouldBe Some("0.2.0")
+        detail.hcursor.downField("reference").downField("dependencies").focus shouldBe None
 
-        When("the component is recommended for multiple design requirements")
-        val recommendation = _call_(
-          "sie.recommendComponents",
-          """{"requirements":["signup","account component"],"kind":"car"}"""
-        )
+        When("an unavailable component is requested")
+        val missingdetail = _call_("sie.getComponentReference", """{"name":"missing-component"}""")
 
-        Then("the candidate includes its version, rationale, and source evidence without overstating an exact match")
-        recommendation.hcursor.get[String]("status").toOption shouldBe Some("matched")
-        recommendation.hcursor.downField("results").downArray.get[String]("matchKind").toOption shouldBe Some("candidate")
-        recommendation.hcursor.downField("results").downArray.get[String]("rationale").toOption
-          .exists(_.contains("Semantic candidate")) shouldBe true
-        recommendation.hcursor.downField("results").downArray.downField("component")
-          .downField("versions").as[Vector[String]].toOption shouldBe Some(Vector("0.2.0"))
-        recommendation.hcursor.downField("results").downArray.downField("component")
-          .downField("evidence").downArray.get[String]("kind").toOption shouldBe Some("component-catalog-project")
-
-        When("an unavailable component and unrelated requirement are requested")
-        val missingdetail = _call_("sie.getComponent", """{"name":"missing-component"}""")
-        val missingrecommendation = _call_(
-          "sie.recommendComponents",
-          """{"requirements":["quantum teleportation"]}"""
-        )
-
-        Then("both operations return explicit no-match results without synthetic components")
+        Then("the operation returns no-match without a synthetic reference")
         missingdetail.hcursor.get[String]("status").toOption shouldBe Some("no-match")
-        missingdetail.hcursor.downField("component").focus.exists(_.isNull) shouldBe true
-        missingrecommendation.hcursor.get[String]("status").toOption shouldBe Some("no-match")
-        missingrecommendation.hcursor.get[Int]("resultCount").toOption shouldBe Some(0)
+        missingdetail.hcursor.downField("reference").focus.exists(_.isNull) shouldBe true
       }
     }
 
@@ -464,16 +494,16 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         candidate.hcursor.downField("groundingContext").downField("inferredRelationships")
           .downArray.get[String]("basis").toOption shouldBe Some("vector-db-spi")
 
-        When("the same design request uses terminology grounding and component recommendation")
-        val recommendation = _call_(
-          "sie.recommendComponents",
-          """{"requirements":["signup"],"kind":"car"}"""
+        When("the same design request uses terminology grounding and component reference discovery")
+        val componentreferences = _call_(
+          "sie.searchComponentReferences",
+          """{"query":"signup","kind":"car"}"""
         )
 
-        Then("both results retain independent BoK evidence for generative AI reasoning")
-        recommendation.hcursor.get[String]("status").toOption shouldBe Some("matched")
-        recommendation.hcursor.downField("results").downArray.downField("component")
-          .downField("evidence").focus.flatMap(_.asArray) should not be empty
+        Then("term grounding and component existence retain independent evidence")
+        componentreferences.hcursor.get[String]("status").toOption shouldBe Some("matched")
+        componentreferences.hcursor.downField("results").downArray.downField("reference")
+          .get[String]("evidenceUri").toOption should not be empty
         explanation.hcursor.downField("results").downArray.downField("term")
           .downField("evidence").focus.flatMap(_.asArray) should not be empty
 

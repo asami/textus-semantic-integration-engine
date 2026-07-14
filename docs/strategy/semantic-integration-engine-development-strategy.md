@@ -32,6 +32,15 @@ scope = internal development strategy
   freshness so generative AI can distinguish curated knowledge from inference.
 - BoK terminology grounds generative AI context; it does not train or modify
   model weights.
+- SIE publishes CAR/SAR existence as a minimal `ComponentReference`; detailed
+  Component-Based Development catalog search and usage guidance belongs to the
+  independent `textus-cbd-support` CAR.
+- SIE and CBD Support own separate MCP tool sets so generative AI can choose
+  terminology/knowledge grounding independently from component contract
+  investigation. When both CARs are main components of one SAR, CNCF projects
+  those tool sets through the SAR's shared `/mcp` endpoint.
+- CNCF MCP publication is deny-by-default and selected at service or operation
+  granularity; CAR/SAR runtime configuration may narrow but not broaden it.
 - Legacy SIE providers integrated in stages, not copied wholesale into the
   baseline.
 
@@ -133,7 +142,10 @@ promote CAR/SAR reuse during program design.
 - ingest explicit BoK CAR/SAR catalog, project, artifact, and release metadata
 - project components, versions, capabilities, dependencies, and evidence into
   KnowledgeSpace through RDF DB and Vector DB SPI contracts
-- expose MCP component search, detail, and reuse recommendation tools
+- expose typed MCP component existence search and exact reference lookup for
+  handoff to `textus-cbd-support`
+- keep detailed versions, runtime compatibility, capabilities, dependencies,
+  operations, artifacts, manuals, and reuse guidance out of SIE MCP results
 - expose MCP terminology search and explanation as evidence-bearing grounding
   context
 - retain real Fuseki and Chroma behavior behind the Phase 2 provider boundary

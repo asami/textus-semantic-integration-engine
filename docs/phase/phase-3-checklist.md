@@ -107,7 +107,24 @@ Closure condition:
   component candidates with version, rationale, and evidence.
 - [ ] `P3-61` An MCP scenario ingests BoK terms and returns evidence-bearing
   term search and explanation results, including ambiguity and no-match cases.
-- [ ] `P3-62` Unit, provider contract, component, and required external-provider
+- [x] `P3-62` Unit, provider contract, component, and required external-provider
   integration tests pass.
-- [ ] `P3-63` Final `sbt test cozyBuildCAR` succeeds, CAR contents and runtime
+- [x] `P3-63` Final `sbt test cozyBuildCAR` succeeds, CAR contents and runtime
   loading are verified, and evidence is recorded in `phase-3.md`.
+
+## CBD Support Boundary Migration
+
+- [x] `P3-70` The independent `textus-cbd-support` CAR owns component catalog
+  versions, runtime compatibility, dependencies, operations, artifacts,
+  manuals, examples, and usage guidance.
+- [x] `P3-71` SIE component discovery returns the shared evidence-bearing
+  `ComponentReference` and omits detailed CBD fields.
+- [x] `P3-72` Typed read-only BoK term and component-reference operations are
+  declared in CML and selected through CNCF operation-level MCP readiness.
+- [x] `P3-73` Source registration, indexing, rebuild, provider administration,
+  and the legacy MCP facade remain unavailable through CNCF `/mcp`.
+- [x] `P3-74` The former detailed `sie.searchComponents`, `sie.getComponent`,
+  and `sie.recommendComponents` tools are not advertised by the compatibility
+  facade.
+- [x] `P3-75` Representative MCP projection proves SIE knowledge/reference
+  tools and CBD detailed component tools are separately visible.

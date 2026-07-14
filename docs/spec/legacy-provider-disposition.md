@@ -59,9 +59,15 @@ the CAR.
 The canonical CAR contracts are the generated CML services and the MCP tools:
 
 - `sie.query`, `sie.explain`, and `sie.status` for provider-neutral retrieval;
-- `sie.searchComponents`, `sie.getComponent`, and `sie.recommendComponents`
-  for component reuse;
+- typed `searchComponentReferences` and `getComponentReference` operations for
+  BoK-managed CAR/SAR existence handoff;
 - `sie.searchTerms` and `sie.explainTerm` for BoK terminology grounding.
+
+Detailed component search, version/runtime compatibility, dependencies,
+operations, artifacts, manuals, and reuse guidance are not SIE contracts. They
+are provided by the independent `textus-cbd-support` CAR. The compatibility
+MCP facade advertises `sie.searchComponentReferences` and
+`sie.getComponentReference` only; the former detailed tool names are retired.
 
 Consumers migrate to these contracts according to their intended use case.
 No response-shape adapter, endpoint alias, or legacy golden-result suite is

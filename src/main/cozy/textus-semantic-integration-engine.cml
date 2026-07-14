@@ -38,8 +38,7 @@ org.simplemodeling.textus.semanticintegration
 
 ### DESCRIPTION
 
-Semantic integration engine component for knowledge-grounded retrieval,
-semantic explanation, and RAG-oriented context lookup.
+Semantic integration engine component for knowledge-grounded retrieval, semantic explanation, and RAG-oriented context lookup.
 
 ### SPECIFICATION
 
@@ -96,9 +95,7 @@ or other providers.
 
 ### DESCRIPTION
 
-SemanticRetrieval groups the operations that register source content, build
-indexes, execute semantic searches, explain entities, and report runtime
-status.
+SemanticRetrieval groups the operations that register source content, build indexes, execute semantic searches, explain entities, and report runtime status.
 
 ### OPERATION
 
@@ -234,13 +231,99 @@ RuntimeStatusResponse
 
 Report graph, vector, embedding, and overall runtime readiness.
 
+#### searchTerms
+
+##### TYPE
+
+QUERY
+
+##### INPUT
+
+###### TYPE
+
+BokTermSearchRequest
+
+##### OUTPUT
+
+###### TYPE
+
+BokTermSearchResponse
+
+##### DESCRIPTION
+
+Search curated BoK terminology for knowledge grounding.
+
+#### explainTerm
+
+##### TYPE
+
+QUERY
+
+##### INPUT
+
+###### TYPE
+
+BokTermExplainRequest
+
+##### OUTPUT
+
+###### TYPE
+
+BokTermSearchResponse
+
+##### DESCRIPTION
+
+Return one evidence-bearing curated BoK term or an explicit no-match state.
+
+#### searchComponentReferences
+
+##### TYPE
+
+QUERY
+
+##### INPUT
+
+###### TYPE
+
+ComponentReferenceSearchRequest
+
+##### OUTPUT
+
+###### TYPE
+
+ComponentReferenceSearchResponse
+
+##### DESCRIPTION
+
+Search CAR and SAR existence records managed as BoK knowledge. Detailed CBD usage and compatibility guidance is provided by textus-cbd-support.
+
+#### getComponentReference
+
+##### TYPE
+
+QUERY
+
+##### INPUT
+
+###### TYPE
+
+ComponentReferenceLookupRequest
+
+##### OUTPUT
+
+###### TYPE
+
+ComponentReferenceLookupResponse
+
+##### DESCRIPTION
+
+Return one CAR or SAR existence reference suitable for handoff to textus-cbd-support.
+
 ## Mcp
 
 ### DESCRIPTION
 
-Mcp groups MCP-facing operations that can be called by a JSON-RPC or stdio
-transport adapter while keeping protocol transport concerns outside the domain
-retrieval service.
+Mcp groups MCP-facing operations that can be called by a JSON-RPC or stdio transport adapter while keeping protocol transport concerns outside the domain retrieval service.
 
 ### OPERATION
 
@@ -314,10 +397,7 @@ Dispatch an MCP tool call to the corresponding semantic integration operation.
 
 ### DESCRIPTION
 
-KnowledgeStoreAdmin groups operational CNCF commands for preparing external
-knowledge stores such as Fuseki and Chroma. These commands are intended to be
-invoked by container startup flows or subsystem orchestration, not by normal
-retrieval clients.
+KnowledgeStoreAdmin groups operational CNCF commands for preparing external knowledge stores such as Fuseki and Chroma. These commands are intended to be invoked by container startup flows or subsystem orchestration, not by normal retrieval clients.
 
 ### OPERATION
 
@@ -341,8 +421,7 @@ JobResultResponse
 
 ##### DESCRIPTION
 
-Initialize a Fuseki dataset from SimpleModeling site JSON-LD and ontology TTL
-sources.
+Initialize a Fuseki dataset from SimpleModeling site JSON-LD and ontology TTL sources.
 
 #### initializeChroma
 
@@ -408,9 +487,7 @@ JobResultResponse
 
 ##### DESCRIPTION
 
-Explicitly crawl a same-origin HTML site manifest and replace one source-owned
-Vector DB dataset. This optional command is never invoked by normal BoK
-metadata ingestion.
+Explicitly crawl a same-origin HTML site manifest and replace one source-owned Vector DB dataset. This optional command is never invoked by normal BoK metadata ingestion.
 
 #### ingestBokKnowledgeSource
 
@@ -432,15 +509,13 @@ BokKnowledgeSourceIngestionResponse
 
 ##### DESCRIPTION
 
-Read a BoK KnowledgeSource metadata endpoint, materialize glossary terms and
-CAR/SAR component metadata, and replace the corresponding provider datasets.
+Read a BoK KnowledgeSource metadata endpoint, materialize glossary terms and CAR/SAR component metadata, and replace the corresponding provider datasets.
 
 ## InformationImport
 
 ### DESCRIPTION
 
-InformationImport groups Phase 26 smoke-driver operations that exercise the
-curated InformationSpace lifecycle through the configured SIE providers.
+InformationImport groups Phase 26 smoke-driver operations that exercise the curated InformationSpace lifecycle through the configured SIE providers.
 
 ### OPERATION
 
@@ -464,8 +539,7 @@ PaperFlowResponse
 
 ##### DESCRIPTION
 
-Import, validate, resolve, confirm, publish, and optionally materialize one
-paper information record.
+Import, validate, resolve, confirm, publish, and optionally materialize one paper information record.
 
 # DATATYPE
 
@@ -596,6 +670,142 @@ paper information record.
 | name  | type   | multiplicity |
 |-------+--------+--------------|
 | value | string | 1            |
+
+## BokTermId
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## BokTermTitle
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## BokTermDefinition
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## BokTermCategory
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## BokTermType
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## BokDatasetId
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## BokMatchKind
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## BokMatchRationale
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## BokEvidenceUri
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## ComponentSourceId
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## ComponentCatalogId
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## ComponentOrganization
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## ComponentName
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## ComponentTitle
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## ComponentKind
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## ComponentVersion
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## ComponentEvidenceUri
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
 
 # ENTITY
 
@@ -844,6 +1054,59 @@ Input query for runtime status.
 |------|------|--------------|
 | detail | string | ? |
 
+## BokTermSearchRequest
+
+### DESCRIPTION
+
+Input query for curated BoK terminology search.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| query | string | 1 |
+| category | string | ? |
+| limit | int | ? |
+
+## BokTermExplainRequest
+
+### DESCRIPTION
+
+Input query for one curated BoK term explanation.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| term | string | 1 |
+
+## ComponentReferenceSearchRequest
+
+### DESCRIPTION
+
+Input query for CAR and SAR existence references.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| query | string | 1 |
+| kind | string | ? |
+| limit | int | ? |
+
+## ComponentReferenceLookupRequest
+
+### DESCRIPTION
+
+Input query for one exact CAR or SAR existence reference.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| name | string | 1 |
+| version | string | ? |
+
 ## McpInitializeRequest
 
 ### DESCRIPTION
@@ -932,6 +1195,48 @@ Output response for runtime status.
 | detail | string | ? |
 | knowledgeSpaceState | string | ? |
 | knowledgeCounts | KnowledgeCounts | ? |
+
+## BokTermSearchResponse
+
+### DESCRIPTION
+
+Typed BoK terminology search or explanation response.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| status | string | 1 |
+| query | string | 1 |
+| results | BokTermReference | * |
+| warnings | string | * |
+
+## ComponentReferenceSearchResponse
+
+### DESCRIPTION
+
+CAR and SAR existence references suitable for CBD catalog handoff.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| status | string | 1 |
+| query | string | 1 |
+| results | ComponentReferenceMatch | * |
+
+## ComponentReferenceLookupResponse
+
+### DESCRIPTION
+
+Exact CAR or SAR existence reference lookup result.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| status | string | 1 |
+| reference | ComponentReference | ? |
 
 ## JobResultResponse
 
@@ -1095,3 +1400,58 @@ Compact CNCF KnowledgeSpace / KnowledgeFrame materialization counts.
 | factCount | int | 1 |
 | entityBindingCount | int | 1 |
 | tagBindingCount | int | 1 |
+
+## BokTermReference
+
+### DESCRIPTION
+
+Evidence-bearing curated term projected for generative AI grounding.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| id | BokTermId | 1 |
+| title | BokTermTitle | 1 |
+| definition | BokTermDefinition | 1 |
+| category | BokTermCategory | ? |
+| termType | BokTermType | 1 |
+| datasetId | BokDatasetId | 1 |
+| matchKind | BokMatchKind | 1 |
+| score | double | 1 |
+| rationale | BokMatchRationale | 1 |
+| evidenceUri | BokEvidenceUri | 1 |
+
+## ComponentReference
+
+### DESCRIPTION
+
+Stable cross-component handoff record proving that one CAR or SAR exists in the BoK. It intentionally excludes usage, dependency, operation, and runtime compatibility detail.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| sourceId | ComponentSourceId | ? |
+| catalogId | ComponentCatalogId | ? |
+| organization | ComponentOrganization | ? |
+| name | ComponentName | 1 |
+| title | ComponentTitle | 1 |
+| kind | ComponentKind | 1 |
+| version | ComponentVersion | ? |
+| evidenceUri | ComponentEvidenceUri | 1 |
+
+## ComponentReferenceMatch
+
+### DESCRIPTION
+
+Search evidence associated with one ComponentReference.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| reference | ComponentReference | 1 |
+| matchKind | BokMatchKind | 1 |
+| score | double | 1 |
+| rationale | BokMatchRationale | 1 |

@@ -204,26 +204,26 @@ Provider mutations return `complete` only when both RDF and Vector updates
 succeed. A one-sided failure returns `degraded` with provider-specific errors;
 the same idempotent ingestion request is the recovery operation.
 
-After ingestion, the MCP service exposes the BoK-managed component catalog
-through:
+After ingestion, SIE exposes only BoK-managed component existence through:
 
-- `sie.searchComponents`: searches a design requirement with optional `kind`,
-  `runtimeVersion`, `capability`, `version`, and `limit` filters;
-- `sie.getComponent`: retrieves one exact component identity with an optional
-  version constraint;
-- `sie.recommendComponents`: ranks reusable components for a non-empty list of
-  design requirements using dataset-scoped Vector DB SPI candidates.
+- `searchComponentReferences`: searches CAR/SAR existence and returns a small,
+  evidence-bearing `ComponentReference`;
+- `getComponentReference`: resolves one exact existence reference.
 
-Search and recommendation results distinguish `exact` capability or identity
-matches from semantic `candidate` matches. A provider result becomes a
-candidate only when its normalized score is at least `0.6`; an unqualified
-Chroma nearest neighbour remains `no-match`. Every match includes its rationale,
-score, matched requirements, and the typed component profile with versions,
-runtime compatibility, capabilities, dependencies, references, freshness,
-evidence, provenance, and warnings. Missing identities, unavailable versions,
-and unrelated requirements return `no-match`; SIE does not construct synthetic
-component or version data. Runtime filters compare core and prerelease version
-identifiers, so an RC does not satisfy a final-release minimum.
+The legacy internal MCP facade uses the compatibility names
+`sie.searchComponentReferences` and `sie.getComponentReference`. CNCF `/mcp`
+publishes the typed `SemanticRetrieval` operations directly. The former
+`sie.searchComponents`, `sie.getComponent`, and `sie.recommendComponents`
+detailed tools are no longer advertised.
+
+`ComponentReference` contains source/catalog identity when available,
+organization, name, title, CAR/SAR kind, selected version, and evidence URI. It
+does not contain compatibility, capabilities, dependencies, operations,
+artifacts, manuals, or reuse guidance. Those development-oriented details are
+owned by the independent `textus-cbd-support` CAR, which reads
+simplemodeling.org and configured component catalogs directly. Missing
+identities and unrelated requirements return `no-match`; SIE does not construct
+synthetic component references.
 
 The typed catalog advances only after the matching Vector dataset replacement
 succeeds. A degraded Vector update keeps the previous profile generation paired
@@ -232,7 +232,8 @@ succeeds on retry.
 
 Glossary ingestion also replaces a separate source-owned RDF and Vector term
 dataset. The typed term catalog advances only with the matching Vector
-generation and is exposed through:
+generation and is exposed through typed `SemanticRetrieval` operations and the
+legacy internal MCP facade:
 
 - `sie.searchTerms`: searches identities, labels, readings, aliases,
   definitions, categories, and related references with an optional category

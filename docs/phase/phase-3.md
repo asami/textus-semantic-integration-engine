@@ -2,7 +2,7 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 3.7 - verify terminology grounding end to end through
+- Current step: Subphase 3.7 - verify terminology ambiguity end to end through
   MCP (`P3-61`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
@@ -18,9 +18,9 @@ during program design.
 
 Phase 3 has two product outcomes:
 
-1. Expose information about BoK-managed CAR and SAR components through MCP so
-   generative AI can discover existing capabilities and recommend component
-   reuse before proposing new implementation.
+1. Expose existence references for BoK-managed CAR and SAR components through
+   MCP so generative AI can hand exact identities to `textus-cbd-support` for
+   detailed CBD discovery and usage guidance.
 2. Expose BoK-managed terminology through MCP so generative AI reasoning is
    grounded in curated definitions, aliases, relationships, evidence, and
    provenance.
@@ -58,9 +58,11 @@ The following implementation already exists:
   typed catalog committed only after the matching Vector generation succeeds.
 - MCP dispatch for `sie.query`, `sie.explain`, `sie.status`, and
   `sie.ingestBokKnowledgeSource`.
-- MCP component reuse dispatch for `sie.searchComponents`, `sie.getComponent`,
-  and `sie.recommendComponents`, backed by a typed profile catalog and
-  dataset-scoped Vector DB SPI candidate search.
+- Historical MCP component reuse dispatch for `sie.searchComponents`,
+  `sie.getComponent`, and `sie.recommendComponents`, now replaced at the public
+  boundary by typed `searchComponentReferences` and `getComponentReference`
+  operations. SIE retains the typed profile catalog internally for BoK
+  materialization but no longer publishes CBD detail.
 - MCP terminology grounding dispatch for `sie.searchTerms` and
   `sie.explainTerm`, with compact curated context, explicit inference, evidence,
   provenance, source links, freshness, and unreliable-result states.
@@ -71,9 +73,24 @@ Verification on 2026-07-14 repaired the `Missing --save` bridge failure,
 simplified the build, and produced a loadable CAR. Subphase 3.2 focused specs
 then verified the explicit component metadata contract.
 
-Component reuse is now verified end to end through the CAR MCP surface. The
-remaining capability gaps are terminology grounding end-to-end verification
-and final external-provider, CAR-content, and runtime-loading evidence.
+Component existence reference dispatch is verified through focused component
+tests. Detailed catalog search, version/runtime inspection, dependency and
+operation evidence, and usage guidance now belong to `textus-cbd-support`.
+The remaining gap is an end-to-end MCP scenario that demonstrates terminology
+ambiguity together with no-match handling (`P3-61`).
+
+The CBD ownership split was verified on 2026-07-14:
+
+- all 74 SIE tests passed;
+- `cozyBuildCAR` generated
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`;
+- the initialized SIE component projected exactly seven selected read-only
+  knowledge/reference operations and no mutation or legacy facade operation;
+- the initialized CBD component projected exactly six detailed retrieval
+  operations and no catalog administration operation;
+- CAR lint reported no blocking finding. The generated CAR contains
+  `abi-manifest.json`; only the existing project-local release ABI baseline
+  warning remains.
 
 ## Execution Procedure
 
