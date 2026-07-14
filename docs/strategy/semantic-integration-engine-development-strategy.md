@@ -253,6 +253,7 @@ Project-backed CNCF runtime metadata and unrelated Web scaffold residue are
 closed as historical SIE-local drift, and component specs now consume one
 metadata-only BoK demo source containing grounded terminology and CAR/SAR
 existence records. A live operator probe consumes the same source and verifies
-the four terminology result classes through public MCP. The active Phase 4
-slice is `P4-20`: wrap that probe in one deterministic local server lifecycle
-command before expanding the provider demo surface.
+the four terminology result classes through public MCP. The local lifecycle
+command now owns in-memory server startup, readiness, probing, and cleanup. The
+active Phase 4 slice is `P4-23`: add CAR/SAR existence-reference calls to that
+live probe before expanding the provider demo surface.

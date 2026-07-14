@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.3 - wrap the checked-in BoK probe in one local server
-  lifecycle command (`P4-20`).
+- Current step: Subphase 4.3 - add live CAR/SAR existence-reference assertions
+  to the local MCP probe (`P4-23`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -56,14 +56,15 @@ The deterministic fixture baseline is also established:
   of constructing equivalent JSON resources inside Scala;
 - `scripts/demo/probe-bok-knowledge.py` ingests the same source through the
   private administration route and verifies exact, candidate, ambiguity, and
-  no-match behavior through live public MCP.
+  no-match behavior through live public MCP;
+- `scripts/demo/run-local-mcp-demo.sh` owns the in-memory server lifecycle,
+  readiness wait, probe invocation, and deterministic cleanup.
 
 The remaining development-surface gaps are:
 
 - `docker/ks-14/scripts/run-ki10-smoke.sh` discovers and calls the former
   `Mcp.callTool` facade instead of the Phase 3 typed public MCP operations;
-- the checked-in fixture probe requires an already-running server and is not
-  yet wrapped in one deterministic lifecycle command;
+- the local MCP probe does not yet call the CAR/SAR existence-reference tools;
 - provider degraded-state and packaged-CAR help/OpenAPI/MCP checks are not
   collected into one repeatable verification contract.
 
@@ -275,6 +276,26 @@ Subphase 4.2 fixture evidence recorded on 2026-07-14 JST:
   and candidate Runtime results, two explicit Platform ambiguity results, and
   an explicit no-match. It emitted `SIE_BOK_FIXTURE_PROBE_OK`.
 - `P4-10` and `P4-11` are complete. Subphase 4.2 is closed.
+
+Subphase 4.3 local MCP evidence recorded on 2026-07-14 JST:
+
+- `CNCF_SERVER_PORT=19543 scripts/demo/run-local-mcp-demo.sh` prepared the
+  project-backed runtime classpath, forced in-memory RDF and Vector providers,
+  started the owned CNCF server, waited for `/openapi.json`, and ran the shared
+  BoK probe without Docker or external service access.
+- The probe ingested through the generated private
+  `KnowledgeStoreAdmin.ingestBokKnowledgeSource` REST route. Its exact seven
+  public MCP tools excluded administration, the legacy MCP facade, and CBD
+  detail operations.
+- The command emitted `SIE_BOK_FIXTURE_PROBE_OK`, verified owned-server and
+  temporary-directory cleanup, and only then emitted `SIE_MCP_DEMO_OK`.
+  Independent post-run `lsof -nP -iTCP:19544 -sTCP:LISTEN` and
+  `find /tmp -maxdepth 1 -name 'sie-local-mcp-demo.*' -print` checks found no
+  listener or remaining runtime directory.
+- `bash -n scripts/demo/run-local-mcp-demo.sh` succeeded. `shellcheck` was not
+  available in the local environment.
+- `P4-20`, `P4-21`, `P4-22`, and `P4-24` are complete. `P4-23` remains open
+  until the live probe verifies CAR and SAR existence references.
 
 ## Handoff
 

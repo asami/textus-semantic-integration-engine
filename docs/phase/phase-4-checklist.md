@@ -42,16 +42,16 @@ Closure condition:
 
 ## Local MCP Demo
 
-- [ ] `P4-20` One command starts an in-memory local server, waits for readiness,
+- [x] `P4-20` One command starts an in-memory local server, waits for readiness,
   runs the demo, cleans up, and emits `SIE_MCP_DEMO_OK` on success.
-- [ ] `P4-21` Demo BoK ingestion runs through a private generated CNCF
+- [x] `P4-21` Demo BoK ingestion runs through a private generated CNCF
   administration command and no ingestion operation is exposed through MCP.
-- [ ] `P4-22` Live `/mcp` `tools/list` exposes exactly the seven Phase 3
+- [x] `P4-22` Live `/mcp` `tools/list` exposes exactly the seven Phase 3
   read-only operations and excludes administration, legacy facade, and CBD
   detail operations.
 - [ ] `P4-23` Live `/mcp` calls verify terminology grounding and CAR/SAR
   existence references with evidence and explicit no-match behavior.
-- [ ] `P4-24` The local demo uses configurable ports, produces machine-checkable
+- [x] `P4-24` The local demo uses configurable ports, produces machine-checkable
   output, avoids external network dependencies, and cleans temporary runtime
   state deterministically.
 
