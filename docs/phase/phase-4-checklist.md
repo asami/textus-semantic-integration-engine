@@ -71,7 +71,7 @@ Closure condition:
 - [x] `P4-40` Automated verification checks CAR descriptor, generated ABI
   manifest, `component/main.jar`, runtime compatibility, and classpath/version
   agreement with `project.yaml`.
-- [ ] `P4-41` Packaged-CAR full-stack mode resolves the CAR from the configured
+- [x] `P4-41` Packaged-CAR full-stack mode resolves the CAR from the configured
   local warehouse and executes the shared MCP probe successfully.
 - [ ] `P4-42` Live packaged-CAR verification checks component help, manual,
   OpenAPI, and MCP routes through their canonical protocols.

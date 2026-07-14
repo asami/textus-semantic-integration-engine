@@ -53,7 +53,7 @@ services:
     container_name: textus-sie-ks14-cncf
     working_dir: /workspace
     ports:
-      - "19532:19532"
+      - "${TEXTUS_SIE_CNCF_PORT:-19532}:19532"
     environment:
       JAVA_TOOL_OPTIONS: >-
         -Dtextus.server.port=19532
@@ -65,13 +65,17 @@ services:
       TEXTUS_SIE_CHROMA_ENDPOINT: http://sie-embedding:8081
       TEXTUS_SIE_CHROMA_COLLECTION: simplemodeling
       TEXTUS_SIE_PROVIDER_TIMEOUT_SECONDS: "10"
+      TEXTUS_RUNTIME_DEV_DIR: ${TEXTUS_RUNTIME_DEV_DIR:-}
     volumes:
       - ./textus-config:/workspace/.textus:ro
-      - ${TEXTUS_SIE_WAREHOUSE:-/Users/asami/src/maven-repository}:/warehouse:ro
+      - ../../demo/knowledge-source:/workspace/demo/knowledge-source:ro
+      - ${TEXTUS_SIE_WAREHOUSE:-/Users/asami/src/maven-repository}/repository/car:/warehouse/repository/car:ro
+      - ${TEXTUS_SIE_RUNTIME_DEV_BUNDLE:-./textus-runtime/runtime-dev}:/workspace/runtime-dev:ro
     command:
       - textus
       - server
-      - textus-semantic-integration-engine.car
+      - --car
+      - ${TEXTUS_SIE_CAR_SELECTOR:-textus-semantic-integration-engine}
     depends_on:
       sie-embedding:
         condition: service_healthy

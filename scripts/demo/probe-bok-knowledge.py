@@ -83,15 +83,22 @@ def _evidence_present(result: dict) -> bool:
     return isinstance(evidenceuri, str) and bool(evidenceuri)
 
 
-def _run(baseurl: str, knowledgesource: Path, timeout: float) -> None:
+def _run(
+    baseurl: str,
+    knowledgesource: Path,
+    sourcebaseuri: str | None,
+    timeout: float,
+) -> None:
     manifest = knowledgesource / "metadata/cncf/knowledge-source.json"
     _require(manifest.is_file(), f"KnowledgeSource manifest is missing: {manifest}")
+    ingestionbaseuri = sourcebaseuri or knowledgesource.resolve().as_uri() + "/"
+    _require(ingestionbaseuri.endswith("/"), f"Source base URI must end with '/': {ingestionbaseuri}")
 
     ingestion = _post_form(
         baseurl,
         "/rest/v1/semantic-integration-engine/knowledge-store-admin/ingest-bok-knowledge-source",
         {
-            "baseUri": knowledgesource.resolve().as_uri() + "/",
+            "baseUri": ingestionbaseuri,
             "registerKnowledgeSpace": "true",
             "includeKnowledgeFrame": "false",
         },
@@ -280,6 +287,10 @@ def main() -> int:
         default=projectroot / "demo/knowledge-source",
     )
     parser.add_argument(
+        "--source-base-uri",
+        help="KnowledgeSource base URI visible to the target CNCF runtime.",
+    )
+    parser.add_argument(
         "--timeout",
         type=float,
         default=float(os.environ.get("SIE_DEMO_TIMEOUT_SECONDS", "10")),
@@ -287,7 +298,12 @@ def main() -> int:
     arguments = parser.parse_args()
 
     try:
-        _run(arguments.base_url.rstrip("/"), arguments.knowledge_source, arguments.timeout)
+        _run(
+            arguments.base_url.rstrip("/"),
+            arguments.knowledge_source,
+            arguments.source_base_uri,
+            arguments.timeout,
+        )
         return 0
     except (AssertionError, OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
         print(f"SIE BoK fixture probe failed: {error}", file=sys.stderr)

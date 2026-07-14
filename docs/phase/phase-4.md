@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 4.5 - run the shared MCP probe through the packaged CAR
-  full-stack path (`P4-41`).
+- Current step: Subphase 4.5 - verify packaged-CAR help, manual, OpenAPI, and MCP
+  routes through their canonical protocols (`P4-42`).
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active subphase changes, when an item
   in `phase-4-checklist.md` changes, or when verification evidence is added.
@@ -377,7 +377,33 @@ Subphase 4.5 CAR/runtime evidence recorded on 2026-07-14 JST:
 - `sbt --batch test` passed all 76 tests in 11 suites. Normal CAR lint reported
   no failures and retained only the source-tree `abi.manifest.missing` warning
   tracked by `P4-43`; the generated CAR itself contains a valid ABI manifest.
-- `P4-40` is complete. `P4-41` through `P4-43` remain open.
+- `docker/ks-14/scripts/run-packaged-car-mcp-demo.sh` published the current
+  `0.2.0-SNAPSHOT` CAR through `cozyPublishLocalCar`, verified byte equality
+  between the project and `~/.cncf/local` warehouse archives, and resolved the
+  exact CAR selector from the mounted local CAR repository.
+- The lifecycle converted the P4-40-verified project runtime classpath into a
+  temporary container-readable development bundle. Dockerized Textus therefore
+  ran CNCF `0.5.1-SNAPSHOT` rather than the older remote recommended runtime,
+  while the component itself remained the packaged warehouse CAR.
+- The container-visible read-only fixture mount and shared
+  `scripts/demo/probe-bok-knowledge.py` invocation verified complete provider
+  publication, exactly seven read-only MCP tools, terminology exact/candidate/
+  ambiguity/no-match behavior, and CAR/SAR existence references. The command
+  emitted `SIE_BOK_FIXTURE_PROBE_OK` and `SIE_PACKAGED_CAR_MCP_OK`.
+- The lifecycle rejected occupied port `19532` without a success marker.
+  Successful port `19536` execution removed its owned CNCF container, temporary
+  runtime bundle, and both fixture datasets from Fuseki and Chroma. Independent
+  post-run container, listener, filesystem, SPARQL `ASK`, and Vector query
+  checks found no owned runtime or provider state.
+- `scripts/demo/probe-packaged-car-cleanup-ownership.py` placed sentinels in the
+  fixture RDF and Vector datasets, forced an occupied-port failure before the
+  provider phase, and verified that the lifecycle neither removed the unowned
+  sentinels nor emitted a success marker. The probe then removed its own
+  sentinels and emitted `SIE_PACKAGED_CAR_CLEANUP_OWNERSHIP_OK`.
+- `CNCF_SERVER_PORT=19537 scripts/demo/run-local-mcp-demo.sh` still completed
+  with `SIE_MCP_DEMO_OK`, proving that the shared probe's optional
+  container-visible source URI preserves the in-memory default path.
+- `P4-40` and `P4-41` are complete. `P4-42` and `P4-43` remain open.
 
 ## Handoff
 

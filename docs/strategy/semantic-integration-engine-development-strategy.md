@@ -264,5 +264,8 @@ ingestion is also verified to leave rendered HTML dormant until the explicit
 `KnowledgeStoreAdmin.indexHtmlSite` command runs. CAR descriptor, generated ABI,
 main JAR, runtime compatibility, and resolved CNCF/Scala versions are now
 checked against `project.yaml` by one automated verifier. The active Phase 4
-slice is `P4-41`: resolve the packaged CAR from the configured local warehouse
-and execute the shared MCP probe through the full-stack path.
+full-stack path now resolves the exact SNAPSHOT CAR from the local warehouse,
+runs it with the project-verified CNCF runtime classpath, and executes the shared
+MCP probe with deterministic provider and container cleanup. The active Phase 4
+slice is `P4-42`: verify packaged-CAR help, manual, OpenAPI, and MCP routes
+through their canonical protocols.
