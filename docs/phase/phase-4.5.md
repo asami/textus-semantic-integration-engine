@@ -2,9 +2,9 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Rerun failed Session 010 against the validated kind-qualified
-  exact component-reference lookup, then resume sustained design sessions
-  without entering Phase 5.
+- Current step: Continue sustained component-design sessions until the 14-day,
+  20-session, and five-business-day stability gates are satisfied, then run
+  final Phase 4.5 closure validation without entering Phase 5.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active smoke step changes, when an
   item in `phase-4.5-checklist.md` changes, or when smoke evidence is added.
@@ -346,17 +346,17 @@ Evidence recorded on 2026-07-15 JST:
   no-match. Setup and final actual-BoK probes both proved that one CAR and one
   SAR were published, so the design result was rejected despite conservative
   handling of absent SAR detail.
-- The session is failed and excluded from accepted counts. `SMOKE-006` is an
-  unresolved SIE-owned P1 Phase 4.5 fix, so the five-business-day stability
-  gate cannot start. Cleanup and final provider/handoff checks passed. Phase 5
-  has not started.
+- The initial attempt failed and was excluded from accepted counts at that
+  point. `SMOKE-006` was recorded as an unresolved SIE-owned P1 Phase 4.5 fix,
+  so the five-business-day stability gate could not start. Cleanup and final
+  provider/handoff checks passed. Phase 5 did not start.
 - The `SMOKE-006` implementation adds optional `kind` to the exact lookup CML
   request, filters the typed catalog by kind, and carries the discriminator
   through both generated SemanticRetrieval actions and the legacy MCP facade.
 - Executable specifications cover same-name, same-version CAR/SAR selection,
   unsupported-kind no-match, public CNCF MCP projection, and legacy MCP
-  projection. The finding remains open until full validation and a successful
-  provider-backed Session 010 rerun are recorded.
+  projection. The finding remained open until full validation and a successful
+  provider-backed Session 010 rerun were recorded.
 - CML regeneration exposed that the PATH launcher still selected Cozy `0.2.25`,
   which dropped operation summaries from the generated CNCF projection. The
   CAR now records Cozy `0.3.0-SNAPSHOT` as a build-time version in
@@ -369,5 +369,20 @@ Evidence recorded on 2026-07-15 JST:
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
 - Normal CAR lint completed without failures. The existing source-tree
   `abi.manifest.missing` warning remains; the generated CAR descriptor contract
-  passed. `SMOKE-006` stays open until the provider-backed rerun proves the
-  complete SIE-to-CBD handoff.
+  passed.
+- The provider-backed Session 010 verification rerun used commit `1f212d2` and
+  completed ten read-only calls: SIE status, two kind-filtered searches, two
+  kind-qualified exact lookups, CBD status, and CAR/SAR detail and usage
+  lookups. Both SIE exact lookups matched and preserved their CAR/SAR kind.
+- CBD matched the CAR artifact and usage evidence. CBD had no rich SAR catalog
+  detail, so Codex retained SIE's SAR existence evidence, reported SAR
+  composition and deployment detail as unavailable, and did not infer either.
+- Setup and final probes each reported two terms, one CAR, one SAR, two
+  published references, and successful CAR handoff. Cleanup removed the state
+  file and left no listener on ports 19531, 19532, or 19534.
+- Session 010 is accepted-with-debt after the successful rerun; its initial
+  failed attempt remains in the session history. The aggregate is ten accepted
+  sessions on one calendar day. `SMOKE-006` is fixed, and the
+  five-business-day stability window starts on 2026-07-15 JST. Duration,
+  session-count, stability, and final closure gates remain open. Phase 5 has
+  not started.
