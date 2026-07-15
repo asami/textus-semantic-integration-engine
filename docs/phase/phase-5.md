@@ -2,7 +2,7 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 5.2 Textus product composition, starting with `P5-23`.
+- Current step: Subphase 5.2 Textus product composition, starting with `P5-24`.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -365,3 +365,26 @@ MCP publication-policy evidence recorded on 2026-07-15 JST:
 - This evidence completes `P5-22`. The next item is `P5-23`, the live design
   flow from SIE terminology grounding and component reference discovery to CBD
   Support component detail and usage evidence.
+
+Live component-design flow evidence recorded on 2026-07-15 JST:
+
+- The representative BoK fixture now publishes the curated
+  `architecture:runtime` term and an existence-only
+  `org.textus:textus-runtime:car@1.0.0` component reference. The independent
+  CBD catalog publishes the same exact identity with
+  `RuntimeInspection.inspectRuntime` model metadata.
+- The baseline SAR flow called SIE `searchTerms` and `explainTerm`, retained the
+  exact term definition and BoK evidence URI, then called
+  `searchComponentReferences` and `getComponentReference` to establish the
+  exact CAR identity. The SIE handoff contained no operation, dependency, or
+  runtime-compatibility detail.
+- The exact SIE identity was passed to CBD Support `getComponent` and
+  `getUsage`. CBD selected `fixture-catalog` version `1.0.0`, returned the
+  observed `RuntimeInspection.inspectRuntime` operation, and produced both an
+  attributable observed fact and deterministic intent inference.
+- The executable probe emitted `CBD_SIE_DESIGN_FLOW_OK`. The complete
+  representative SAR gate also reran all four publication profiles and emitted
+  `CBD_SIE_SAR_POLICY_MATRIX_OK`, so the new fixture did not weaken `P5-22`.
+- This evidence completes `P5-23`. The next item is `P5-24`, proving that SIE
+  remains reference-only for CAR/SAR data while CBD Support remains usable
+  without copying SIE internal storage.

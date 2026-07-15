@@ -259,7 +259,10 @@ evidence remains SIE-owned. The complete publication-policy profile matrix
 is owned by `scripts/check-cbd-sie-sar.sh` in the `textus-cbd-support`
 repository. It verifies global, service, and operation disable controls and
 rejects all 13 non-public administration, ingestion, rebuild, import, and
-legacy-facade operations through the shared MCP invocation route.
+legacy-facade operations through the shared MCP invocation route. The baseline
+also grounds a BoK term through SIE, verifies an exact existence-only CAR
+reference, and hands that identity to CBD Support for catalog detail, observed
+operation metadata, and attributable usage guidance.
 
 Detailed KS-14 prerequisites, provider endpoints, diagnostics, and maintenance
 commands are documented in `docker/ks-14/README.md`.

@@ -53,7 +53,7 @@ Closure condition:
   `/mcp` with stable identities and deterministic collision handling.
 - [x] `P5-22` Service/operation policy and CAR/SAR disable controls can narrow
   publication but cannot expose denied administration or ingestion operations.
-- [ ] `P5-23` A live design flow grounds terminology in SIE, discovers a
+- [x] `P5-23` A live design flow grounds terminology in SIE, discovers a
   reference, and obtains component details and usage evidence from CBD Support.
 - [ ] `P5-24` SIE MCP responses remain reference-only for CAR/SAR components and
   CBD Support remains usable without copying SIE internal storage.

@@ -257,9 +257,12 @@ deterministic fail-closed collision handling. The four-profile representative
 SAR matrix also proves that service/operation and CAR/SAR configuration only
 narrows publication while 13 non-public administration, ingestion, rebuild,
 import, and legacy-facade operations remain denied, completing `P5-21` and
-`P5-22`. The next boundary is Subphase 5.2 `P5-23`: verify a live design flow
-from SIE terminology grounding and component-reference discovery to CBD
-Support component detail and usage evidence.
+`P5-22`. The representative SAR now also executes the complete design handoff:
+SIE grounds the term and proves an exact existence-only CAR reference, then CBD
+Support resolves catalog detail, operation metadata, and attributable usage
+guidance, completing `P5-23`. The next boundary is Subphase 5.2 `P5-24`: prove
+SIE remains reference-only and CBD Support remains independently usable without
+copying SIE internal storage.
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:
