@@ -216,3 +216,17 @@ Evidence recorded on 2026-07-15 JST:
 - The aggregate ledger now contains two accepted-with-debt sessions on one
   calendar day. Terminology grounding is at two accepted observations and
   no-match is at one; no sustained-use checklist threshold is complete yet.
+- `P45-20260715-003` kept one SIE process alive while Fuseki changed from ready
+  to unavailable and back to ready. Chroma remained ready, OpenAPI remained
+  responsive, and terminology search continued to return candidate results
+  during the outage.
+- Codex explicitly withheld RDF relationship and authoritative provenance
+  claims while the graph provider was unavailable. After Fuseki restarted, the
+  same SIE PID reported healthy status and exact RDF evidence matched again.
+- The final actual-BoK and CBD handoff probes passed after recovery, followed by
+  successful owned-process cleanup. The complete session took approximately
+  220 seconds across twelve MCP calls and three low-reasoning Codex runs.
+- The aggregate ledger now contains three accepted-with-debt sessions on one
+  calendar day. Terminology grounding has three accepted observations,
+  provider degradation/recovery is complete, and `P45-24` is checked; the
+  remaining sustained-use thresholds stay open.

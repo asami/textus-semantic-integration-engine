@@ -50,7 +50,7 @@ Closure condition:
   three accepted observations.
 - [ ] `P45-23` Normal provider-backed operation and in-memory diagnostic
   isolation are both demonstrated.
-- [ ] `P45-24` One provider degradation and recovery exercise preserves runtime
+- [x] `P45-24` One provider degradation and recovery exercise preserves runtime
   availability and restores ready status.
 - [ ] `P45-25` One actual BoK refresh replaces source-owned knowledge without
   stale or duplicate results.

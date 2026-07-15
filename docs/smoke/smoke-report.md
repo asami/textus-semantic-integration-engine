@@ -10,21 +10,21 @@ use `smoke-session-template.md` or linked dated notes.
 - First accepted session: 2026-07-15 JST
 - Last accepted session: 2026-07-15 JST
 - Calendar-day span: 1
-- Accepted sessions, including accepted-with-debt: 2 / 20 minimum
-- Accepted-with-debt sessions: 2
+- Accepted sessions, including accepted-with-debt: 3 / 20 minimum
+- Accepted-with-debt sessions: 3
 - Failed sessions: 0
 
 ## Scenario Coverage
 
 | Scenario | Accepted count | Required | Evidence |
 | --- | ---: | ---: | --- |
-| Terminology grounding | 2 | 3 | `P45-20260715-001`, `P45-20260715-002` |
+| Terminology grounding | 3 | 3 | `P45-20260715-001`, `P45-20260715-002`, `P45-20260715-003` |
 | CAR discovery | 1 | 3 | `P45-20260715-001` |
 | SAR discovery | 1 | 3 | `P45-20260715-001` |
 | Ambiguity | 0 | 3 | |
 | No-match | 1 | 3 | `P45-20260715-002` |
 | SIE-to-CBD detail handoff | 1 | representative | `P45-20260715-001` |
-| Provider degradation/recovery | 0 | 1 | |
+| Provider degradation/recovery | 1 | 1 | `P45-20260715-003` |
 | BoK refresh/replacement | 0 | 1 | |
 | Explicit HtmlIndexer boundary | 0 | 1 | |
 
@@ -42,6 +42,9 @@ use `smoke-session-template.md` or linked dated notes.
   return related candidates. Exact explain or exact component lookup is the
   authoritative existence check and returned explicit no-match in session
   `P45-20260715-002`.
+- Degraded-evidence observations: session `P45-20260715-003` retained Vector
+  candidates while Fuseki was unavailable, withheld graph-backed claims, and
+  restored exact RDF evidence after provider recovery.
 - Information gaps: the local smoke CAR has no ABI manifest and its component
   descriptor has no version; the catalog path version remains observable.
 - SIE/CBD ownership observations: the Codex handoff used only the SIE response
@@ -49,12 +52,15 @@ use `smoke-session-template.md` or linked dated notes.
 
 ## Operational Summary
 
-- Provider availability and recovery: normal Fuseki/Chroma-backed publication
-  is complete; the required degradation/recovery exercise remains open.
+- Provider availability and recovery: session `P45-20260715-003` kept one SIE
+  process responsive while Fuseki changed from ready to unavailable and back
+  to ready; Chroma remained ready throughout.
 - Latency observations: session `P45-20260715-001` completed five MCP calls and
   its design report in approximately 57 seconds; session
   `P45-20260715-002` completed eight MCP calls and its report in approximately
-  161 seconds with high model reasoning effort.
+  161 seconds with high model reasoning effort; session
+  `P45-20260715-003` completed twelve MCP calls and provider transitions in
+  approximately 220 seconds across three low-reasoning Codex runs.
 - Refresh and dataset ownership: CAR and SAR sharing one name now retain
   distinct kind-qualified RDF and Vector identities.
 - Configuration and cleanup: loopback ports, PID ledger, source locations,
@@ -68,7 +74,7 @@ use `smoke-session-template.md` or linked dated notes.
 | --- | --- | --- | --- | --- | --- | --- |
 | `SMOKE-001` | P1 | Fuseki rejected actual BoK descriptions containing line breaks. | SIE | fixed | Phase 4.5 fix | SPARQL control-character spec and successful actual ingestion on 2026-07-15 |
 | `SMOKE-002` | P1 | Same-name CAR/SAR profiles collided in RDF and Vector provider identities. | SIE | fixed | Phase 4.5 fix | Kind-qualified projection spec and successful two-component publication on 2026-07-15 |
-| `SMOKE-003` | P2 | CNCF MCP projection omits `readOnlyHint`, so non-interactive Codex requires an exact-server approval override. | CNCF | open | Phase 5 `P5-22` | Codex cancellation without override, followed by the seven-call setup probe and eight-call session `P45-20260715-002` with bounded approval on 2026-07-15 |
+| `SMOKE-003` | P2 | CNCF MCP projection omits `readOnlyHint`, so non-interactive Codex requires an exact-server approval override. | CNCF | open | Phase 5 `P5-22` | Codex cancellation without override, followed by the seven-call setup probe and sessions `P45-20260715-002` and `P45-20260715-003` with bounded approval on 2026-07-15 |
 | `SMOKE-004` | P2 | CBD token matching does not match `nict knowledgehub` to `nict-knowledgehub`. | CBD Support | open | CBD Support backlog | Actual-catalog no-match with informal spelling; exact identity succeeds |
 | `SMOKE-005` | P2 | SIE exposes the actual SAR existence record but the Cozy BoK output has no corresponding rich SAR machine index for CBD detail. | Cozy | open | Producer contract clarification, then Phase 5 | `P45-20260715-001` |
 
@@ -96,9 +102,9 @@ use `smoke-session-template.md` or linked dated notes.
   term, and component calls returned matched results and status was healthy.
 - Codex handoff: RDF term matched, CAR reference matched at
   `0.1.0-smoke`, CBD usage matched, and four evidence references were returned.
-- Setup probes remain excluded from the count. The first two real design
-  sessions are recorded separately as `P45-20260715-001` and
-  `P45-20260715-002`.
+- Setup probes remain excluded from the count. The first three real design
+  sessions are recorded separately as `P45-20260715-001`,
+  `P45-20260715-002`, and `P45-20260715-003`.
 
 ## Phase 5 Input
 
