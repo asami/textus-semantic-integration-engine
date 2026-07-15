@@ -539,3 +539,21 @@ Evidence recorded on 2026-07-15 JST:
 - The aggregate is eighteen accepted-with-debt sessions on one calendar day.
   Duration, total-session, five-business-day stability, and final closure gates
   remain open. Phase 5 has not started.
+- `P45-20260715-019` designed a provenance-aware advisory dependency lock for
+  `nict-knowledgehub:car@0.1.0-smoke`.
+- SIE supplied exact existence and source evidence. CBD supplied an exact
+  published-catalog profile, artifact URI, catalog-declared SHA-256, operation
+  names, usage references, publication time, and bounded freshness evidence.
+- Codex limited the lock candidate to exact identity plus catalog-declared
+  artifact coordinates and checksum. It retained SIE evidence, CBD operations,
+  usage, and freshness as provenance and forbade ABI, compatibility,
+  implementation, deployment, current-freshness, or generation claims.
+- The first setup attempt timed out before any MCP call while a separately
+  owned CBD SAR verification used local build/runtime preparation. Owned state
+  was cleaned, and one retry after that verification ended completed all three
+  SIE and four CBD Support read-only calls without MCP retry.
+- Final actual-BoK, provider, and CBD handoff checks passed. Owned-process
+  cleanup removed the state file and all three listeners.
+- The aggregate is nineteen accepted-with-debt sessions on one calendar day.
+  Duration, total-session, five-business-day stability, and final closure gates
+  remain open. Phase 5 has not started.
