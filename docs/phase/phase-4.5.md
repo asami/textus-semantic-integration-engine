@@ -521,3 +521,21 @@ Evidence recorded on 2026-07-15 JST:
 - The aggregate is seventeen accepted-with-debt sessions on one calendar day.
   Duration, total-session, five-business-day stability, and final closure gates
   remain open. Phase 5 has not started.
+- `P45-20260715-018` tested the exact SAR existence-to-detail boundary for a
+  deployment decision and compared the same-name CAR as a separate dependency
+  candidate.
+- SIE returned separate exact CAR and SAR references for
+  `nict-knowledgehub@0.1.0-smoke`. CBD returned exact component and usage
+  `no-match` for the SAR while returning attributable profile, artifact,
+  operation, and usage evidence for the CAR.
+- Codex justified the CAR dependency but refused to generate a deployable SAR
+  composition. It did not copy CAR evidence into the SAR or infer SAR main
+  components, operations, compatibility, or deployability.
+- The result reverifies Cozy-owned P2 `SMOKE-005`; it does not change ownership
+  or start Phase 5. Five SIE and five CBD Support read-only calls completed
+  without retry.
+- Final actual-BoK, provider, and CBD handoff checks passed. Owned-process
+  cleanup removed the state file and all three listeners.
+- The aggregate is eighteen accepted-with-debt sessions on one calendar day.
+  Duration, total-session, five-business-day stability, and final closure gates
+  remain open. Phase 5 has not started.
