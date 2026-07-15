@@ -230,3 +230,18 @@ Evidence recorded on 2026-07-15 JST:
   calendar day. Terminology grounding has three accepted observations,
   provider degradation/recovery is complete, and `P45-24` is checked; the
   remaining sustained-use thresholds stay open.
+- `P45-20260715-004` refreshed a temporary copy of the actual KnowledgeHub
+  machine-readable source under the unchanged `knowledgehub` identity and base
+  URI. The actual BoK checkout remained clean.
+- Before refresh, Embedding matched exactly and `nict-knowledgehub` appeared
+  once as CAR and once as SAR. Repeated replacement publication then removed
+  the stale Embedding exact identity, exposed the controlled trial term
+  Semantic Index exactly, and retained one CAR and one SAR without duplicates.
+- Provider publication remained complete and the final actual-BoK and CBD
+  handoff probes passed. The source copy and owned processes were removed after
+  approximately 130 seconds across nine MCP calls and two low-reasoning Codex
+  runs.
+- The aggregate ledger now contains four accepted-with-debt sessions on one
+  calendar day. Terminology grounding is at four observations, CAR and SAR are
+  each at two, no-match is at two, BoK refresh/replacement is complete, and
+  `P45-25` is checked; the remaining thresholds stay open.
