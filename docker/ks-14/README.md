@@ -154,6 +154,19 @@ The default local warehouse is `~/.cncf/local`; override it with
 runtime bundle, and fixture datasets while leaving the reusable store
 containers running.
 
+### Provider Migration Dry Run
+
+```sh
+scripts/phase5/run-provider-migration-dry-run.sh
+```
+
+This P5-43 lifecycle starts an owned local SIE server on port `19537` and calls
+public `KnowledgeStoreAdmin` initialization routes against a dedicated dry-run
+dataset and staged collection. It verifies the resulting provider inventories,
+then removes only the dry-run state. The legacy default graph and
+`simplemodeling` collection are not touched. The complete procedure is in
+[`docs/spec/provider-operator-migration.md`](../../docs/spec/provider-operator-migration.md).
+
 ## Store Maintenance
 
 Start or check the external stores independently:

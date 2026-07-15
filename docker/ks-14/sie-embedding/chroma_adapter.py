@@ -121,16 +121,9 @@ class DatasetInspectRequest(StrictRequest):
 
 @app.get("/api/v1/heartbeat")
 def heartbeat():
-    for collection in client.list_collections():
-        metadata = getattr(collection, "metadata", None)
-        if (metadata or {}).get("textus_sie_ks14"):
-            try:
-                embedding_contract.validate_collection_metadata(metadata)
-            except ValueError as error:
-                raise HTTPException(
-                    status_code=409,
-                    detail="collection embedding identity mismatch",
-                ) from error
+    # Liveness must not reject a staged migration because a legacy collection
+    # has a different embedding identity. Selected collections are validated by
+    # _collection at every data operation.
     return {
         "status": "ok",
         "storage": "chroma-persistent-client",

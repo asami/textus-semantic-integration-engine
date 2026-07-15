@@ -9,7 +9,7 @@ Stage Status:
   event attributes and generic component metrics. The `P5-35` query-limit,
   chunk-size/overlap, per-document indexing-capacity, and aggregate provider-
   capacity, complete rebuild lifecycle, and production embedding slices are
-  complete. `P5-35` is closed.
+  complete. `P5-35` and `P5-43` are closed.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -1066,3 +1066,24 @@ Provider administration procedure progress recorded on 2026-07-16 JST:
 - This closes `P5-42`. `P5-43` is the next standalone migration item and owns
   configuration, credentials, startup, staged rollout, coexistence, rollback,
   cleanup, and a live operator dry run.
+
+Provider operator migration evidence recorded on 2026-07-16 JST:
+
+- `docs/spec/provider-operator-migration.md` records configuration and opaque
+  credential boundaries, startup/readiness, staged rollout, coexistence,
+  rollback, and source-owned cleanup.
+- `scripts/phase5/run-provider-migration-dry-run.sh` starts local KS-14 stores
+  and an owned SIE process, then drives the public `KnowledgeStoreAdmin`
+  initialization routes using only `urn:textus:sie:dry-run:*` and the separate
+  `simplemodeling-v2-dry-run` collection.
+- The live lifecycle printed `SIE_PROVIDER_MIGRATION_DRY_RUN_OK` and
+  `SIE_PROVIDER_MIGRATION_LIFECYCLE_OK`. It verified exact Fuseki/Chroma
+  inventories and removed only its owned graph and dataset.
+- Legacy collection coexistence required the KS-14 adapter heartbeat to report
+  service liveness only; selected collections retain embedding identity
+  validation at each data operation.
+- Fuseki's valid `201 Created` data response exposed a missing protocol status
+  in `simplemodeling-lib`. `goldenport-core` tests passed 371/371 after adding
+  `Created`; CNCF `HttpDriverSpec` passed 6/6 after its regression case, and
+  tested `0.4.1-SNAPSHOT` / `0.5.1-SNAPSHOT` artifacts were published locally.
+- This closes `P5-43`.

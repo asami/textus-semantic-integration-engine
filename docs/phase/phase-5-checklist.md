@@ -81,8 +81,9 @@ Closure condition:
   or rebuilt with stable source/dataset identity and verification evidence.
 - [x] `P5-42` RDF ingest, Vector ingest, and optional HtmlIndexer procedures use
   the new administration boundary and preserve metadata-only defaults.
-- [ ] `P5-43` Configuration, credentials, startup, staged rollout, coexistence,
+- [x] `P5-43` Configuration, credentials, startup, staged rollout, coexistence,
   rollback, and cleanup are covered by an operator migration guide and dry run.
+  The guide and isolated lifecycle have live KS-14 evidence.
 - [ ] `P5-44` Breaking changes and the absence of exact standalone query-response
   compatibility are explicit.
 
