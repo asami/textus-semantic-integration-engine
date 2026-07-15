@@ -538,6 +538,51 @@ final class ChromaVectorDbProvider private[semanticintegration] (
       metadata
     )
 
+  private[semanticintegration] override def indexDocument(
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    indexing: SemanticIndexingParameters,
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] =
+    _index_document(
+      None,
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      Some(indexing.chunkSize),
+      Some(indexing.overlap),
+      metadata,
+      Some(indexing)
+    )
+
+  private[semanticintegration] override def indexDocument(
+    invocation: ProviderInvocation,
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    indexing: SemanticIndexingParameters,
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] =
+    _index_document(
+      Some(invocation),
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      Some(indexing.chunkSize),
+      Some(indexing.overlap),
+      metadata,
+      Some(indexing)
+    )
+
   private def _index_document(
     invocation: Option[ProviderInvocation],
     sourceid: String,
@@ -547,28 +592,40 @@ final class ChromaVectorDbProvider private[semanticintegration] (
     content: Option[String],
     chunksize: Option[Int],
     overlap: Option[Int],
-    metadata: Option[String]
+    metadata: Option[String],
+    indexing: Option[SemanticIndexingParameters] = None
   ): Consequence[IndexDocumentResult] =
-    _post_json(
-      invocation,
-      "documents",
-      Json.obj(
-        "sourceId" -> Json.fromString(sourceid),
-        "documentId" -> documentid.map(Json.fromString).getOrElse(Json.Null),
-        "title" -> title.map(Json.fromString).getOrElse(Json.Null),
-        "uri" -> uri.map(Json.fromString).getOrElse(Json.Null),
-        "content" -> content.map(Json.fromString).getOrElse(Json.Null),
-        "chunkSize" -> chunksize.map(Json.fromInt).getOrElse(Json.Null),
-        "overlap" -> overlap.map(Json.fromInt).getOrElse(Json.Null),
-        "metadata" -> metadata.map(Json.fromString).getOrElse(Json.Null)
-      )
-    ).map { json =>
-      val cursor = json.hcursor
-      IndexDocumentResult(
-        documentId = cursor.downField("documentId").as[String].getOrElse(documentid.getOrElse(sourceid)),
-        chunkCount = cursor.downField("chunkCount").as[Int].getOrElse(0),
-        status = cursor.downField("status").as[String].getOrElse("indexed")
-      )
+    content.fold(Consequence.success(()))(text =>
+      indexing.fold(Consequence.success(()))(_.validateContent(text))
+    ).flatMap { _ =>
+      _post_json(
+        invocation,
+        "documents",
+        Json.obj(
+          "sourceId" -> Json.fromString(sourceid),
+          "documentId" -> documentid.map(Json.fromString).getOrElse(Json.Null),
+          "title" -> title.map(Json.fromString).getOrElse(Json.Null),
+          "uri" -> uri.map(Json.fromString).getOrElse(Json.Null),
+          "content" -> content.map(Json.fromString).getOrElse(Json.Null),
+          "chunkSize" -> chunksize.map(Json.fromInt).getOrElse(Json.Null),
+          "overlap" -> overlap.map(Json.fromInt).getOrElse(Json.Null),
+          "maximumDocumentCharacters" -> indexing
+            .map(x => Json.fromInt(x.maximumDocumentCharacters))
+            .getOrElse(Json.Null),
+          "maximumChunksPerDocument" -> indexing
+            .map(x => Json.fromInt(x.maximumChunksPerDocument))
+            .getOrElse(Json.Null),
+          "metadata" -> metadata.map(Json.fromString).getOrElse(Json.Null)
+        )
+      ).map { json =>
+        val cursor = json.hcursor
+        val result = IndexDocumentResult(
+          documentId = cursor.downField("documentId").as[String].getOrElse(documentid.getOrElse(sourceid)),
+          chunkCount = cursor.downField("chunkCount").as[Int].getOrElse(0),
+          status = cursor.downField("status").as[String].getOrElse("indexed")
+        )
+        (result, indexing.fold(Consequence.success(()))(_.validateChunkCount(result.chunkCount)))
+      }.flatMap { case (result, validation) => validation.map(_ => result) }
     }
 
   override def replaceDataset(dataset: VectorDataset): Consequence[ProviderMutationResult] =
@@ -580,31 +637,57 @@ final class ChromaVectorDbProvider private[semanticintegration] (
   ): Consequence[ProviderMutationResult] =
     _replace_dataset(Some(invocation), dataset)
 
+  private[semanticintegration] override def replaceDataset(
+    dataset: VectorDataset,
+    indexing: SemanticIndexingParameters
+  ): Consequence[ProviderMutationResult] =
+    _replace_dataset(None, dataset, Some(indexing))
+
+  private[semanticintegration] override def replaceDataset(
+    invocation: ProviderInvocation,
+    dataset: VectorDataset,
+    indexing: SemanticIndexingParameters
+  ): Consequence[ProviderMutationResult] =
+    _replace_dataset(Some(invocation), dataset, Some(indexing))
+
   private def _replace_dataset(
     invocation: Option[ProviderInvocation],
-    dataset: VectorDataset
+    dataset: VectorDataset,
+    indexing: Option[SemanticIndexingParameters] = None
   ): Consequence[ProviderMutationResult] =
-    _post_json(
-      invocation,
-      "datasets/replace",
-      Json.obj(
-        "datasetId" -> Json.fromString(dataset.datasetId),
-        "documents" -> Json.fromValues(dataset.documents.map { document =>
-          Json.obj(
-            "documentId" -> Json.fromString(document.documentId),
-            "title" -> document.title.map(Json.fromString).getOrElse(Json.Null),
-            "uri" -> document.uri.map(Json.fromString).getOrElse(Json.Null),
-            "content" -> Json.fromString(document.content),
-            "metadata" -> document.metadata.map(Json.fromString).getOrElse(Json.Null)
-          )
-        })
-      )
-    ).map { json =>
-      ProviderMutationResult(
-        dataset.datasetId,
-        json.hcursor.downField("status").as[String].getOrElse("replaced"),
-        json.hcursor.downField("recordCount").as[Int].getOrElse(dataset.documents.size)
-      )
+    dataset.documents.foldLeft(Consequence.success(())) { (z, document) =>
+      z.flatMap(_ => indexing.fold(Consequence.success(()))(_.validateContent(document.content)))
+    }.flatMap { _ =>
+      _post_json(
+        invocation,
+        "datasets/replace",
+        Json.obj(
+          "datasetId" -> Json.fromString(dataset.datasetId),
+          "chunkSize" -> indexing.map(x => Json.fromInt(x.chunkSize)).getOrElse(Json.Null),
+          "overlap" -> indexing.map(x => Json.fromInt(x.overlap)).getOrElse(Json.Null),
+          "maximumDocumentCharacters" -> indexing
+            .map(x => Json.fromInt(x.maximumDocumentCharacters))
+            .getOrElse(Json.Null),
+          "maximumChunksPerDocument" -> indexing
+            .map(x => Json.fromInt(x.maximumChunksPerDocument))
+            .getOrElse(Json.Null),
+          "documents" -> Json.fromValues(dataset.documents.map { document =>
+            Json.obj(
+              "documentId" -> Json.fromString(document.documentId),
+              "title" -> document.title.map(Json.fromString).getOrElse(Json.Null),
+              "uri" -> document.uri.map(Json.fromString).getOrElse(Json.Null),
+              "content" -> Json.fromString(document.content),
+              "metadata" -> document.metadata.map(Json.fromString).getOrElse(Json.Null)
+            )
+          })
+        )
+      ).map { json =>
+        ProviderMutationResult(
+          dataset.datasetId,
+          json.hcursor.downField("status").as[String].getOrElse("replaced"),
+          json.hcursor.downField("recordCount").as[Int].getOrElse(dataset.documents.size)
+        )
+      }
     }
 
   override def removeDataset(datasetid: String): Consequence[ProviderMutationResult] =

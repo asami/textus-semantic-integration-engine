@@ -7,8 +7,9 @@ Stage Status:
   propagation; `P5-31`, `P5-32`, and `P5-33` are complete. `P5-34`
   has provider and retrieval CallTree correlation but awaits CNCF structured
   event attributes and generic component metrics. The `P5-35` query-limit
-  and chunk-size/overlap slices are complete; document/chunk-count capacity,
-  rebuild execution, and production embedding bounds remain.
+  chunk-size/overlap, and per-document indexing-capacity slices are complete;
+  aggregate provider capacity, rebuild execution, and production embedding
+  bounds remain.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -835,3 +836,31 @@ Semantic chunking parameter progress recorded on 2026-07-16 JST:
   normal CAR lint without failures. The 13 residual warnings remain the
   documented ambient-boundary, missing ABI baseline, and SNAPSHOT sbt-cozy
   findings.
+
+Per-document indexing-capacity progress recorded on 2026-07-16 JST:
+
+- `SemanticIndexingCapacityPolicy` now bounds each source/document at 1,048,576
+  characters and 4,096 generated chunks by default. Configurable absolute
+  maxima are 16,777,216 characters and 65,536 chunks.
+- Standalone runtime configuration owns
+  `textus.sie.indexing.maximum-document-characters` and
+  `textus.sie.indexing.maximum-chunks-per-document`. CAR/SAR ActionCalls
+  resolve the same keys from CNCF execution parameters and use fixed component
+  defaults when absent.
+- Source registration validates document size. Single-document indexing,
+  registered-source indexing, and every document in Vector dataset replacement
+  validate document size and generated chunk count before provider mutation.
+- In-memory provider resolution cannot bypass the bound by omitting inline
+  content. Chroma requests carry the effective limits, and SIE rejects a
+  provider-reported chunk count above the requested maximum.
+- `SemanticIndexingCapacityPolicySpec`, `SemanticIntegrationRuntimeSpec`,
+  `SemanticProviderSpec`, `ComponentFactorySpec`,
+  `ProviderDatasetLifecycleCoordinationSpec`, and `BokComponentKnowledgeSpec`
+  passed 66 focused tests across six suites. `P5-35` remains open for aggregate
+  provider capacity, rebuild execution control, and production embedding
+  bounds.
+- Release-checkpoint verification passed 148 tests across 23 suites with
+  `sbt --batch test cozyBuildCAR`, rebuilt
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`, and completed
+  normal CAR lint without failures. The same 13 documented ambient-boundary,
+  missing ABI baseline, and SNAPSHOT sbt-cozy warnings remain.

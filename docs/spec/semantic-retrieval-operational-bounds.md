@@ -2,9 +2,10 @@
 
 ## Status
 
-This document defines the Phase 5 query-limit and chunk-size/overlap portions
-of `P5-35`. It does not yet define document/chunk-count capacity, rebuild
-execution, or production embedding bounds, so `P5-35` remains open.
+This document defines the Phase 5 query-limit, chunk-size/overlap, and
+per-document indexing-capacity portions of `P5-35`. It does not yet define
+aggregate provider capacity, rebuild execution, or production embedding
+bounds, so `P5-35` remains open.
 
 ## Query Limit Contract
 
@@ -89,6 +90,37 @@ than `Consequence`; an invalid rebuild therefore returns
 `jobId=semantic-index-not-started`, `status=invalid`, and
 `processedCount=0`. No provider job or mutation starts in either case.
 
+## Per-Document Indexing Capacity
+
+`SemanticIndexingCapacityPolicy` bounds every source/document accepted through
+the runtime and every document in a Vector dataset replacement. The built-in
+policy uses:
+
+- maximum document size 1,048,576 characters;
+- maximum generated chunks per document 4,096;
+- absolute configurable document maximum 16,777,216 characters;
+- absolute configurable chunk-count maximum 65,536.
+
+The configurable minima are 80 characters and one chunk. Standalone runtime
+configuration uses:
+
+- `textus.sie.indexing.maximum-document-characters`;
+- `textus.sie.indexing.maximum-chunks-per-document`.
+
+CAR/SAR ActionCalls resolve these keys through CNCF parameters and use fixed
+component defaults when absent. Source registration validates document size.
+Indexing validates document size and estimated chunk count after chunking is
+resolved. The in-memory provider repeats this validation after resolving a
+previously registered source, so omitting inline content does not bypass the
+bound. Vector dataset replacement applies the same per-document checks before
+mutating any provider.
+
+The Chroma provider sends the effective chunking and per-document maxima to the
+provider endpoint. The endpoint must enforce those request fields before
+mutation. SIE also rejects a returned `chunkCount` above the requested maximum;
+that response check detects a provider contract violation but cannot undo a
+remote mutation that ignored the request.
+
 ## Observability
 
 Execution-aware retrieval records the effective, already-bounded value as the
@@ -126,12 +158,17 @@ initialization performs no source access or provider mutation, and that absent
 ActionCall configuration remains independent from standalone chunking
 defaults.
 
+`SemanticIndexingCapacityPolicySpec` proves exact document/chunk-count
+boundaries and configuration rejection. `SemanticIntegrationRuntimeSpec`
+proves inline, registered-source, and Vector dataset replacement rejection
+before in-memory mutation. `SemanticProviderSpec` proves Chroma receives both
+limits and rejects an excessive provider-reported chunk count.
+
 ## Remaining `P5-35` Boundary
 
 `P5-35` closure still requires documented and executable bounds for:
 
-- input document size and generated chunk count;
-- in-memory and external provider capacity behavior;
+- aggregate in-memory and external provider document/chunk capacity;
 - rebuild concurrency, batch size, cancellation, and recovery beyond the
   parameter validation defined above;
 - production embedding dimensions, request batch, timeout, and provider

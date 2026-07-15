@@ -400,6 +400,99 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         Then("the fixed 800-character component default produces one chunk")
         record.getInt("chunkCount") shouldBe Some(1)
       }
+
+      "reject document capacity above the ActionCall execution maximum" in {
+        import SemanticIntegrationEngineComponent.SemanticRetrievalService.*
+
+        Given("an index request above its execution document-size policy")
+        val factory = new impl.ComponentFactory()
+        val execution = new HttpExecution().context
+        execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+          List(
+            Property("textus.sie.indexing.maximum-document-characters", "100", None),
+            Property("textus.sie.indexing.maximum-chunks-per-document", "10", None)
+          ),
+          "provider",
+          None
+        ))
+        val action = IndexDocumentRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "sourceId" -> "capacity-source",
+            "content" -> ("x" * 101)
+          )
+        )
+        val core = ActionCall.Core(
+          action,
+          execution,
+          Some(SemanticIntegrationEngineComponent()),
+          None
+        )
+
+        When("the generated index ActionCall resolves indexing capacity")
+        val response = factory.SemanticRetrieval
+          .createIndexDocumentActionCall(core, action)
+          .execute()
+
+        Then("the oversized document fails before Vector provider work")
+        response.isSuccess shouldBe false
+      }
+
+      "reject registered-source chunk capacity through the ActionCall execution policy" in {
+        import SemanticIntegrationEngineComponent.SemanticRetrievalService.*
+
+        Given("a registered source whose requested chunking exceeds the execution chunk maximum")
+        val factory = new impl.ComponentFactory()
+        val execution = new HttpExecution().context
+        execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+          List(
+            Property("textus.sie.chunking.default-size", "80", None),
+            Property("textus.sie.chunking.default-overlap", "79", None),
+            Property("textus.sie.chunking.maximum-size", "80", None),
+            Property("textus.sie.chunking.maximum-overlap", "79", None),
+            Property("textus.sie.indexing.maximum-document-characters", "100", None),
+            Property("textus.sie.indexing.maximum-chunks-per-document", "10", None)
+          ),
+          "provider",
+          None
+        ))
+        val component = SemanticIntegrationEngineComponent()
+        val registeraction = RegisterSourceRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "sourceId" -> "registered-capacity-source",
+            "content" -> ("x" * 11)
+          )
+        )
+        val registercore = ActionCall.Core(
+          registeraction,
+          execution,
+          Some(component),
+          None
+        )
+        factory.SemanticRetrieval
+          .createRegisterSourceActionCall(registercore, registeraction)
+          .execute()
+          .isSuccess shouldBe true
+        val indexaction = IndexDocumentRequest.unsafeForTest(
+          null,
+          Record.dataAuto("sourceId" -> "registered-capacity-source")
+        )
+        val indexcore = ActionCall.Core(
+          indexaction,
+          execution,
+          Some(component),
+          None
+        )
+
+        When("the registered source is indexed without repeating inline content")
+        val response = factory.SemanticRetrieval
+          .createIndexDocumentActionCall(indexcore, indexaction)
+          .execute()
+
+        Then("the Vector provider revalidates the resolved source before mutation")
+        response.isSuccess shouldBe false
+      }
     }
   }
 

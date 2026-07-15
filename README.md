@@ -84,8 +84,13 @@ environment variables:
   `TEXTUS_SIE_CHUNKING_MAXIMUM_SIZE`
 - `textus.sie.chunking.maximum-overlap` /
   `TEXTUS_SIE_CHUNKING_MAXIMUM_OVERLAP`
+- `textus.sie.indexing.maximum-document-characters` /
+  `TEXTUS_SIE_INDEXING_MAXIMUM_DOCUMENT_CHARACTERS`
+- `textus.sie.indexing.maximum-chunks-per-document` /
+  `TEXTUS_SIE_INDEXING_MAXIMUM_CHUNKS_PER_DOCUMENT`
 
-The retrieval and chunking defaults and supported bounds are defined in
+The retrieval, chunking, and per-document indexing defaults and supported
+bounds are defined in
 `docs/spec/semantic-retrieval-operational-bounds.md`. CAR/SAR ActionCalls use
 CNCF resolved parameters for these values; the standalone property/environment
 loader is not consulted during an ActionCall.

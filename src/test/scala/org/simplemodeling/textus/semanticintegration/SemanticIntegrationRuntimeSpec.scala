@@ -10,7 +10,11 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
   SemanticRuntimeConfig,
   SemanticSource
 }
-import org.simplemodeling.textus.semanticintegration.runtime.spi.ProviderAuthenticationScheme
+import org.simplemodeling.textus.semanticintegration.runtime.spi.{
+  ProviderAuthenticationScheme,
+  SemanticChunkingPolicy,
+  SemanticIndexingCapacityPolicy
+}
 
 /*
  * @since   May. 15, 2026
@@ -46,7 +50,9 @@ final class SemanticIntegrationRuntimeSpec
           "textus.sie.chunking.default-size" -> "400",
           "textus.sie.chunking.default-overlap" -> "40",
           "textus.sie.chunking.maximum-size" -> "1000",
-          "textus.sie.chunking.maximum-overlap" -> "200"
+          "textus.sie.chunking.maximum-overlap" -> "200",
+          "textus.sie.indexing.maximum-document-characters" -> "20000",
+          "textus.sie.indexing.maximum-chunks-per-document" -> "200"
         )
 
         When("runtime configuration is loaded")
@@ -66,6 +72,8 @@ final class SemanticIntegrationRuntimeSpec
         config.chunkingDefaultOverlap shouldBe 40
         config.chunkingMaximumSize shouldBe 1000
         config.chunkingMaximumOverlap shouldBe 200
+        config.indexingMaximumDocumentCharacters shouldBe 20000
+        config.indexingMaximumChunksPerDocument shouldBe 200
         config.fusekiAuthentication.map(_.scheme) shouldBe Some(
           ProviderAuthenticationScheme.Bearer
         )
@@ -286,6 +294,49 @@ final class SemanticIntegrationRuntimeSpec
         rebuildresult.status shouldBe "invalid"
         rebuildresult.processedCount shouldBe 0
         runtime.status(Some("summary")).detail.get should include("chunks=0")
+      }
+
+      "rejects document and referenced-source chunk-count capacity before mutation" in {
+        import org.simplemodeling.textus.semanticintegration.runtime.spi.{
+          InMemoryRdfDbProvider,
+          InMemoryVectorDbProvider,
+          VectorDataset,
+          VectorDocument
+        }
+
+        Given("an in-memory runtime with small standalone indexing capacity")
+        val runtime = new SemanticIntegrationRuntime(
+          new InMemoryRdfDbProvider(),
+          new InMemoryVectorDbProvider(),
+          chunkingpolicy = SemanticChunkingPolicy.create(80, 79, 80, 79).TAKE,
+          indexingcapacitypolicy = SemanticIndexingCapacityPolicy.create(100, 10).TAKE
+        )
+        runtime.registerSource(SemanticSource(
+          sourceId = "capacity-source",
+          title = None,
+          uri = None,
+          content = "x" * 11,
+          mediaType = Some("text/plain"),
+          metadata = None
+        )).TAKE
+
+        When("inline content exceeds size and a registered source exceeds chunk count")
+        val documentexcess = runtime.indexDocument(
+          "inline-source", None, None, None, Some("x" * 101), None, None, None
+        )
+        val chunkexcess = runtime.indexDocument(
+          "capacity-source", None, None, None, None, None, None, None
+        )
+        val datasetexcess = runtime.replaceVectorDataset(VectorDataset(
+          "capacity-dataset",
+          Vector(VectorDocument("capacity-document", None, None, "x" * 11, None))
+        ))
+
+        Then("neither request mutates the Vector provider")
+        documentexcess.isSuccess shouldBe false
+        chunkexcess.isSuccess shouldBe false
+        datasetexcess.isSuccess shouldBe false
+        runtime.status(Some("summary")).detail.get should include("chunks=0, datasets=0")
       }
 
       "materializes query results without provider-specific payloads" in {

@@ -12,7 +12,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 /*
  * @since   May. 15, 2026
  *  version May. 20, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class ProviderStatus(
@@ -172,7 +172,37 @@ trait VectorDbProvider {
     metadata: Option[String]
   ): Consequence[IndexDocumentResult]
 
+  private[semanticintegration] def indexDocument(
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    indexing: SemanticIndexingParameters,
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] =
+    content.fold(Consequence.success(()))(indexing.validateContent).flatMap { _ =>
+      indexDocument(
+        sourceid,
+        documentid,
+        title,
+        uri,
+        content,
+        Some(indexing.chunkSize),
+        Some(indexing.overlap),
+        metadata
+      ).flatMap { result =>
+        indexing.validateChunkCount(result.chunkCount).map(_ => result)
+      }
+    }
+
   def replaceDataset(dataset: VectorDataset): Consequence[ProviderMutationResult]
+
+  private[semanticintegration] def replaceDataset(
+    dataset: VectorDataset,
+    indexing: SemanticIndexingParameters
+  ): Consequence[ProviderMutationResult] =
+    _validate_vector_documents(dataset, indexing).flatMap(_ => replaceDataset(dataset))
 
   def removeDataset(datasetid: String): Consequence[ProviderMutationResult]
 
@@ -222,11 +252,38 @@ trait VectorDbProvider {
       metadata
     )
 
+  private[semanticintegration] def indexDocument(
+    invocation: ProviderInvocation,
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    indexing: SemanticIndexingParameters,
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] =
+    indexDocument(
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      indexing,
+      metadata
+    )
+
   private[semanticintegration] def replaceDataset(
     invocation: ProviderInvocation,
     dataset: VectorDataset
   ): Consequence[ProviderMutationResult] =
     replaceDataset(dataset)
+
+  private[semanticintegration] def replaceDataset(
+    invocation: ProviderInvocation,
+    dataset: VectorDataset,
+    indexing: SemanticIndexingParameters
+  ): Consequence[ProviderMutationResult] =
+    replaceDataset(dataset, indexing)
 
   private[semanticintegration] def removeDataset(
     invocation: ProviderInvocation,
@@ -249,4 +306,12 @@ trait VectorDbProvider {
     overlap: Option[Int]
   ): JobResult =
     rebuild(sourceid, chunksize, overlap)
+
+  private def _validate_vector_documents(
+    dataset: VectorDataset,
+    indexing: SemanticIndexingParameters
+  ): Consequence[Unit] =
+    dataset.documents.foldLeft(Consequence.success(())) { (z, document) =>
+      z.flatMap(_ => indexing.validateContent(document.content))
+    }
 }

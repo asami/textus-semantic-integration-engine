@@ -12,7 +12,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 /*
  * @since   May. 15, 2026
  *  version May. 20, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final class InMemoryRdfDbProvider(
@@ -174,6 +174,52 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
     overlap: Option[Int],
     metadata: Option[String]
   ): Consequence[IndexDocumentResult] = synchronized {
+    _index_document(
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      chunksize.getOrElse(800),
+      overlap.getOrElse(100),
+      metadata,
+      None
+    )
+  }
+
+  private[semanticintegration] override def indexDocument(
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    indexing: SemanticIndexingParameters,
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] = synchronized {
+    _index_document(
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      indexing.chunkSize,
+      indexing.overlap,
+      metadata,
+      Some(indexing)
+    )
+  }
+
+  private def _index_document(
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    chunksize: Int,
+    overlap: Int,
+    metadata: Option[String],
+    indexing: Option[SemanticIndexingParameters]
+  ): Consequence[IndexDocumentResult] = {
     val resolved = content
       .filter(_.trim.nonEmpty)
       .map { text =>
@@ -183,18 +229,37 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
 
     resolved match {
       case Some(source) =>
-        val docid = documentid.filter(_.nonEmpty).getOrElse(source.sourceId)
-        val nextchunks = _chunk(source, docid, chunksize.getOrElse(800), overlap.getOrElse(100))
-        _chunks = _chunks.filterNot(c => c.documentId == docid || c.sourceId == source.sourceId) ++ nextchunks
-        _sources = _sources.updated(source.sourceId, source)
-        Consequence.success(IndexDocumentResult(docid, nextchunks.size, "indexed"))
+        indexing.fold(Consequence.success(()))(_.validateContent(source.content)).map { _ =>
+          val docid = documentid.filter(_.nonEmpty).getOrElse(source.sourceId)
+          val nextchunks = _chunk(source, docid, chunksize, overlap)
+          _chunks = _chunks.filterNot(c => c.documentId == docid || c.sourceId == source.sourceId) ++ nextchunks
+          _sources = _sources.updated(source.sourceId, source)
+          IndexDocumentResult(docid, nextchunks.size, "indexed")
+        }
       case None =>
         Consequence.failure(s"Source not found: $sourceid")
     }
   }
 
   override def replaceDataset(dataset: VectorDataset): Consequence[ProviderMutationResult] = synchronized {
-    val chunks = _chunks_for_dataset(dataset, 800, 100)
+    _replace_dataset(dataset, 800, 100)
+  }
+
+  private[semanticintegration] override def replaceDataset(
+    dataset: VectorDataset,
+    indexing: SemanticIndexingParameters
+  ): Consequence[ProviderMutationResult] = synchronized {
+    dataset.documents.foldLeft(Consequence.success(())) { (z, document) =>
+      z.flatMap(_ => indexing.validateContent(document.content))
+    }.flatMap(_ => _replace_dataset(dataset, indexing.chunkSize, indexing.overlap))
+  }
+
+  private def _replace_dataset(
+    dataset: VectorDataset,
+    chunksize: Int,
+    overlap: Int
+  ): Consequence[ProviderMutationResult] = {
+    val chunks = _chunks_for_dataset(dataset, chunksize, overlap)
     _datasets = _datasets.updated(dataset.datasetId, dataset)
     _dataset_chunks = _dataset_chunks.updated(dataset.datasetId, chunks)
     Consequence.success(ProviderMutationResult(dataset.datasetId, "replaced", dataset.documents.size))

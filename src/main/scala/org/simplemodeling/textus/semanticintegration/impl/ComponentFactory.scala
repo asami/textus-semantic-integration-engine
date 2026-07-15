@@ -69,6 +69,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   RdfConcept,
   SemanticChunkingParameters,
   SemanticChunkingPolicy,
+  SemanticIndexingCapacityPolicy,
+  SemanticIndexingParameters,
   SemanticRetrievalPolicy
 }
 
@@ -134,6 +136,27 @@ final class ComponentFactory private[semanticintegration] (
               chunking <- policy.resolve(requestedChunkSize, requestedOverlap)
             } yield chunking
           }
+
+          override def resolveIndexingCapacity(
+            chunking: SemanticChunkingParameters,
+            content: Option[String],
+            configured: SemanticIndexingCapacityPolicy
+          ): Consequence[SemanticIndexingParameters] =
+            for {
+              maximumdocumentcharacters <- _provider_config_int(
+                "textus.sie.indexing.maximum-document-characters",
+                SemanticIndexingCapacityPolicy.default.maximumDocumentCharacters
+              )
+              maximumchunksperdocument <- _provider_config_int(
+                "textus.sie.indexing.maximum-chunks-per-document",
+                SemanticIndexingCapacityPolicy.default.maximumChunksPerDocument
+              )
+              policy <- SemanticIndexingCapacityPolicy.create(
+                maximumdocumentcharacters,
+                maximumchunksperdocument
+              )
+              indexing <- policy.resolve(chunking, content)
+            } yield indexing
 
           override def resolveRetrievalLimit(
             requested: Option[Int],
@@ -653,32 +676,39 @@ final class ComponentFactory private[semanticintegration] (
           _optional_int(action.record, "overlap")
         ).flatMap { chunking =>
           _fetch_text(sourceurl, allowfallback = explicitsourceurl.isEmpty).flatMap { content =>
-            val source = SemanticSource(
-              sourceId = sourcekind,
-              title = Some(sourcekind),
-              uri = Some(sourceurl),
-              content = content,
-              mediaType = Some("application/ld+json"),
-              metadata = Some(s"endpoint=$endpoint;collection=$collection;mode=$mode")
-            )
-            for {
-              _ <- runtime.registerSource(provider_invocation, source)
-              result <- runtime.indexDocument(
-                provider_invocation,
-                sourceid = sourcekind,
-                documentid = Some(sourcekind),
+            runtime.resolveIndexing(
+              provider_invocation,
+              Some(content),
+              Some(chunking.chunkSize),
+              Some(chunking.overlap)
+            ).flatMap { indexing =>
+              val source = SemanticSource(
+                sourceId = sourcekind,
                 title = Some(sourcekind),
                 uri = Some(sourceurl),
-                content = Some(content),
-                chunksize = Some(chunking.chunkSize),
-                overlap = Some(chunking.overlap),
-                metadata = Some(s"sourceKind=$sourcekind")
+                content = content,
+                mediaType = Some("application/ld+json"),
+                metadata = Some(s"endpoint=$endpoint;collection=$collection;mode=$mode")
               )
-            } yield OperationResponse(_job_result_record(
-              "initialize-chroma",
-              s"${result.status}:endpoint=$endpoint collection=$collection mode=$mode",
-              result.chunkCount
-            ))
+              for {
+                _ <- runtime.registerSource(provider_invocation, source)
+                result <- runtime.indexDocument(
+                  provider_invocation,
+                  sourceid = sourcekind,
+                  documentid = Some(sourcekind),
+                  title = Some(sourcekind),
+                  uri = Some(sourceurl),
+                  content = Some(content),
+                  chunksize = Some(indexing.chunkSize),
+                  overlap = Some(indexing.overlap),
+                  metadata = Some(s"sourceKind=$sourcekind")
+                )
+              } yield OperationResponse(_job_result_record(
+                "initialize-chroma",
+                s"${result.status}:endpoint=$endpoint collection=$collection mode=$mode",
+                result.chunkCount
+              ))
+            }
           }
         }
       }

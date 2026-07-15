@@ -11,6 +11,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   RdfDataset,
   SemanticChunkingParameters,
   SemanticChunkingPolicy,
+  SemanticIndexingCapacityPolicy,
+  SemanticIndexingParameters,
   SemanticRetrievalPolicy,
   SemanticProviderFactory,
   SemanticProviderSet,
@@ -73,7 +75,8 @@ final class SemanticIntegrationRuntime(
   vectordb: VectorDbProvider,
   embeddingname: String = "lexical",
   retrievalpolicy: SemanticRetrievalPolicy = SemanticRetrievalPolicy.default,
-  chunkingpolicy: SemanticChunkingPolicy = SemanticChunkingPolicy.default
+  chunkingpolicy: SemanticChunkingPolicy = SemanticChunkingPolicy.default,
+  indexingcapacitypolicy: SemanticIndexingCapacityPolicy = SemanticIndexingCapacityPolicy.default
 ) {
   private val _invalid_rebuild_job_id = "semantic-index-not-started"
 
@@ -93,13 +96,23 @@ final class SemanticIntegrationRuntime(
   ): Consequence[SemanticChunkingParameters] =
     _resolve_chunking(Some(invocation), chunksize, overlap)
 
+  private[semanticintegration] def resolveIndexing(
+    invocation: ProviderInvocation,
+    content: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int]
+  ): Consequence[SemanticIndexingParameters] =
+    _resolve_indexing(Some(invocation), content, chunksize, overlap)
+
   private def _register_source(
     invocation: Option[ProviderInvocation],
     source: SemanticSource
   ): Consequence[String] =
-    _provider_call(invocation)(
-      vectordb.registerSource(source)
-    )(x => vectordb.registerSource(x, source))
+    _validate_document_capacity(invocation, source.content).flatMap { _ =>
+      _provider_call(invocation)(
+        vectordb.registerSource(source)
+      )(x => vectordb.registerSource(x, source))
+    }
 
   def indexDocument(
     sourceid: String,
@@ -157,15 +170,14 @@ final class SemanticIntegrationRuntime(
     overlap: Option[Int],
     metadata: Option[String]
   ): Consequence[IndexDocumentResult] =
-    _resolve_chunking(invocation, chunksize, overlap).flatMap { chunking =>
+    _resolve_indexing(invocation, content, chunksize, overlap).flatMap { indexing =>
       _provider_call(invocation)(vectordb.indexDocument(
         sourceid = sourceid,
         documentid = documentid,
         title = title,
         uri = uri,
         content = content,
-        chunksize = Some(chunking.chunkSize),
-        overlap = Some(chunking.overlap),
+        indexing = indexing,
         metadata = metadata
       ))(x => vectordb.indexDocument(
         x,
@@ -174,8 +186,7 @@ final class SemanticIntegrationRuntime(
         title,
         uri,
         content,
-        Some(chunking.chunkSize),
-        Some(chunking.overlap),
+        indexing,
         metadata
       ))
     }
@@ -322,9 +333,11 @@ final class SemanticIntegrationRuntime(
     invocation: Option[ProviderInvocation],
     dataset: VectorDataset
   ): Consequence[ProviderMutationResult] =
-    _provider_call(invocation)(
-      vectordb.replaceDataset(dataset)
-    )(x => vectordb.replaceDataset(x, dataset))
+    _resolve_indexing(invocation, None, None, None).flatMap { indexing =>
+      _provider_call(invocation)(
+        vectordb.replaceDataset(dataset, indexing)
+      )(x => vectordb.replaceDataset(x, dataset, indexing))
+    }
 
   def removeVectorDataset(datasetid: String): Consequence[ProviderMutationResult] =
     _remove_vector_dataset(None, datasetid)
@@ -634,6 +647,39 @@ final class SemanticIntegrationRuntime(
       )
       case None => chunkingpolicy.resolve(requestedchunksize, requestedoverlap)
     }
+
+  private def _resolve_indexing(
+    invocation: Option[ProviderInvocation],
+    content: Option[String],
+    requestedchunksize: Option[Int],
+    requestedoverlap: Option[Int]
+  ): Consequence[SemanticIndexingParameters] =
+    _resolve_chunking(invocation, requestedchunksize, requestedoverlap).flatMap { chunking =>
+      invocation match {
+        case Some(x) => x.control.resolveIndexingCapacity(
+          chunking,
+          content,
+          indexingcapacitypolicy
+        )
+        case None => indexingcapacitypolicy.resolve(chunking, content)
+      }
+    }
+
+  private def _validate_document_capacity(
+    invocation: Option[ProviderInvocation],
+    content: String
+  ): Consequence[Unit] =
+    invocation match {
+      case Some(x) => x.control.resolveIndexingCapacity(
+        SemanticChunkingParameters(
+          chunkingpolicy.defaultChunkSize,
+          chunkingpolicy.defaultOverlap
+        ),
+        None,
+        indexingcapacitypolicy
+      ).flatMap(_.validateDocument(content))
+      case None => indexingcapacitypolicy.validateDocument(content)
+    }
 }
 
 object SemanticIntegrationRuntime {
@@ -644,14 +690,16 @@ object SemanticIntegrationRuntime {
     (for {
       retrievalpolicy <- config.retrievalPolicy
       chunkingpolicy <- config.chunkingPolicy
+      indexingcapacitypolicy <- config.indexingCapacityPolicy
       providers <- SemanticProviderFactory.create(config.toDescriptor)
-    } yield (providers, retrievalpolicy, chunkingpolicy)) match {
-      case Consequence.Success((providers, retrievalpolicy, chunkingpolicy)) =>
+    } yield (providers, retrievalpolicy, chunkingpolicy, indexingcapacitypolicy)) match {
+      case Consequence.Success((providers, retrievalpolicy, chunkingpolicy, indexingcapacitypolicy)) =>
         new SemanticIntegrationRuntime(
           providers.rdfDb,
           providers.vectorDb,
           retrievalpolicy = retrievalpolicy,
-          chunkingpolicy = chunkingpolicy
+          chunkingpolicy = chunkingpolicy,
+          indexingcapacitypolicy = indexingcapacitypolicy
         )
       case Consequence.Failure(conclusion) => throw new IllegalArgumentException(conclusion.show)
     }

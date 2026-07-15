@@ -15,12 +15,15 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   InMemoryVectorDbProvider,
   RdfConcept,
   SemanticProviderDescriptor,
-  SemanticProviderFactory
+  SemanticProviderFactory,
+  SemanticIndexingParameters,
+  VectorDataset,
+  VectorDocument
 }
 
 /*
  * @since   May. 15, 2026
- * @version May. 20, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 class SemanticProviderSpec extends AnyFunSpec with Matchers {
@@ -149,6 +152,9 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
   describe("ChromaVectorDbProvider") {
     it("uses HTTP vector endpoints for source registration indexing search and rebuild") {
       var sourcebody = ""
+      var documentbody = ""
+      var documentchunkcount = 1
+      var datasetbody = ""
       val server = _server { exchange =>
         exchange.getRequestURI.getPath match {
           case "/api/v1/heartbeat" =>
@@ -157,11 +163,15 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
             sourcebody = _request_body(exchange)
             _send(exchange, 200, """{"status":"registered"}""")
           case "/api/v1/collections/simplemodeling/documents" =>
-            _send(exchange, 200, """{"documentId":"doc-sm","chunkCount":1,"status":"indexed"}""")
+            documentbody = _request_body(exchange)
+            _send(exchange, 200, s"""{"documentId":"doc-sm","chunkCount":$documentchunkcount,"status":"indexed"}""")
           case "/api/v1/collections/simplemodeling/query" =>
             _send(exchange, 200,
               """{"results":[{"id":"chunk-1","documentId":"doc-sm","sourceId":"sm","text":"semantic retrieval chunk","score":0.9,"metadata":"provider=chroma"}]}"""
             )
+          case "/api/v1/collections/simplemodeling/datasets/replace" =>
+            datasetbody = _request_body(exchange)
+            _send(exchange, 200, """{"status":"replaced","recordCount":1}""")
           case "/api/v1/collections/simplemodeling/rebuild" =>
             _send(exchange, 200, """{"jobId":"job-1","status":"accepted","processedCount":1}""")
           case _ =>
@@ -175,6 +185,25 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
         provider.registerSource(SemanticSource("sm", None, None, "content", None, None)).toOption shouldBe Some("registered")
         sourcebody should include (""""content":"content"""")
         provider.indexDocument("sm", Some("doc-sm"), None, None, Some("content"), Some(120), Some(0), None).map(_.chunkCount).toOption shouldBe Some(1)
+        val indexing = SemanticIndexingParameters(120, 0, 1000, 1)
+        provider.indexDocument(
+          "sm", Some("doc-sm"), None, None, Some("content"), indexing, None
+        ).map(_.chunkCount).toOption shouldBe Some(1)
+        documentbody should include("\"maximumDocumentCharacters\":1000")
+        documentbody should include("\"maximumChunksPerDocument\":1")
+        documentchunkcount = 2
+        provider.indexDocument(
+          "sm", Some("doc-sm"), None, None, Some("content"), indexing, None
+        ).isSuccess shouldBe false
+        provider.replaceDataset(
+          VectorDataset(
+            "dataset-sm",
+            Vector(VectorDocument("doc-sm", None, None, "content", None))
+          ),
+          indexing
+        ).isSuccess shouldBe true
+        datasetbody should include("\"maximumDocumentCharacters\":1000")
+        datasetbody should include("\"maximumChunksPerDocument\":1")
         provider.search("semantic", None, Some(1)).map(_.map(_.id)).toOption shouldBe Some(Vector("chunk-1"))
         provider.rebuild(None, Some(120), Some(0)).processedCount shouldBe 1
       } finally {

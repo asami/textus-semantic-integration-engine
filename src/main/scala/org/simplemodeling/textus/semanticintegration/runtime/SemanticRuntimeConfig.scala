@@ -6,6 +6,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderEndpointSecurityPolicy,
   ProviderResiliencePolicy,
   SemanticChunkingPolicy,
+  SemanticIndexingCapacityPolicy,
   SemanticRetrievalPolicy,
   SemanticProviderDescriptor
 }
@@ -34,6 +35,8 @@ final case class SemanticRuntimeConfig(
   chunkingDefaultOverlap: Int = 100,
   chunkingMaximumSize: Int = 8192,
   chunkingMaximumOverlap: Int = 2048,
+  indexingMaximumDocumentCharacters: Int = 1048576,
+  indexingMaximumChunksPerDocument: Int = 4096,
   fusekiAuthentication: Option[ProviderAuthentication] = None,
   chromaAuthentication: Option[ProviderAuthentication] = None
 ) {
@@ -59,6 +62,12 @@ final case class SemanticRuntimeConfig(
       defaultOverlap = chunkingDefaultOverlap,
       maximumChunkSize = chunkingMaximumSize,
       maximumOverlap = chunkingMaximumOverlap
+    )
+
+  def indexingCapacityPolicy: Consequence[SemanticIndexingCapacityPolicy] =
+    SemanticIndexingCapacityPolicy.create(
+      maximumDocumentCharacters = indexingMaximumDocumentCharacters,
+      maximumChunksPerDocument = indexingMaximumChunksPerDocument
     )
 
   def toDescriptor: SemanticProviderDescriptor =
@@ -113,6 +122,16 @@ object SemanticRuntimeConfig {
       chunkingDefaultOverlap = _int(lookup, "textus.sie.chunking.default-overlap", 100),
       chunkingMaximumSize = _int(lookup, "textus.sie.chunking.maximum-size", 8192),
       chunkingMaximumOverlap = _int(lookup, "textus.sie.chunking.maximum-overlap", 2048),
+      indexingMaximumDocumentCharacters = _int(
+        lookup,
+        "textus.sie.indexing.maximum-document-characters",
+        1048576
+      ),
+      indexingMaximumChunksPerDocument = _int(
+        lookup,
+        "textus.sie.indexing.maximum-chunks-per-document",
+        4096
+      ),
       fusekiAuthentication = _authentication(lookup, "fuseki"),
       chromaAuthentication = _authentication(lookup, "chroma")
     )
@@ -127,6 +146,11 @@ object SemanticRuntimeConfig {
         throw new IllegalArgumentException(conclusion.show)
     }
     config.chunkingPolicy match {
+      case Consequence.Success(_) => config
+      case Consequence.Failure(conclusion) =>
+        throw new IllegalArgumentException(conclusion.show)
+    }
+    config.indexingCapacityPolicy match {
       case Consequence.Success(_) => config
       case Consequence.Failure(conclusion) =>
         throw new IllegalArgumentException(conclusion.show)

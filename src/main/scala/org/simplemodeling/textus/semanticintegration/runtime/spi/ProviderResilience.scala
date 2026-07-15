@@ -270,6 +270,13 @@ private[semanticintegration] trait ProviderExecutionControl {
   ): Consequence[SemanticChunkingParameters] =
     configured.resolve(requestedChunkSize, requestedOverlap)
 
+  def resolveIndexingCapacity(
+    chunking: SemanticChunkingParameters,
+    content: Option[String],
+    configured: SemanticIndexingCapacityPolicy
+  ): Consequence[SemanticIndexingParameters] =
+    configured.resolve(chunking, content)
+
   def resolveRetrievalLimit(
     requested: Option[Int],
     configured: SemanticRetrievalPolicy
