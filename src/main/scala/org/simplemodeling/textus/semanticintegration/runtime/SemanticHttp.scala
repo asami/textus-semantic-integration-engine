@@ -12,7 +12,7 @@ import org.goldenport.protocol.Property
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class SemanticHttpResponse(
@@ -23,7 +23,19 @@ final case class SemanticHttpResponse(
     if (statusCode >= 200 && statusCode < 300)
       Consequence.success(body)
     else
-      Consequence.failure(s"HTTP $statusCode while fetching $url: $body")
+      _failure(url)
+
+  private def _failure(url: String): Consequence[String] = {
+    val message = s"HTTP $statusCode while fetching $url"
+    statusCode match {
+      case 401 => Consequence.securityAuthenticationRequired(message)
+      case 403 => Consequence.securityPermissionDenied(message)
+      case 404 => Consequence.resourceNotFound(message)
+      case 408 | 425 | 429 | 500 | 502 | 503 | 504 =>
+        Consequence.serviceUnavailable(message)
+      case _ => Consequence.protocolInvalid(message)
+    }
+  }
 }
 
 object SemanticHttp {

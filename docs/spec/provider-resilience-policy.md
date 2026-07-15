@@ -55,6 +55,14 @@ the effective policy rather than retaining two timeout sources.
 - A retry occurs only for an explicitly classified transient transport or
   provider response. Invalid requests, authorization failures, parse failures,
   compatibility failures, and other permanent outcomes are not retried.
+- The HTTP transient allowlist is `408`, `425`, `429`, `500`, `502`, `503`, and
+  `504`. Other redirects, client failures, and server compatibility failures
+  such as `501` and `505` are permanent unless a later explicit provider policy
+  adds them.
+- HTTP response classification produces structured semantic failures.
+  `ProviderFailureDisposition.classify` reads the resulting semantic status; it
+  does not parse exception or response text. Provider response bodies are not
+  copied into failure messages.
 - A permanent outcome proves that the provider transport answered, closes a
   half-open probe, and is returned unchanged. It does not increment the circuit
   availability-failure count.
@@ -92,7 +100,8 @@ also requires:
 - passing ActionCall `current_instant` and provider execution context through
   SemanticIntegrationRuntime to Fuseki and Chroma;
 - binding `ProviderExecutionControl.awaitDelay` to the CNCF-owned internal DSL;
-- mapping transient transport and provider HTTP outcomes into the executor;
+- passing structured transient transport and provider HTTP outcomes into the
+  executor from the Fuseki and Chroma adapters;
 - applying circuit admission before HTTP work and recording terminal outcomes;
 - deterministic adapter tests proving attempt counts, timeout propagation,
   retry classification, backoff, open rejection, half-open recovery, and

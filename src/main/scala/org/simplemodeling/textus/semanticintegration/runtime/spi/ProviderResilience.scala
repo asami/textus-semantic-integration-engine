@@ -230,6 +230,14 @@ private[semanticintegration] enum ProviderFailureDisposition {
   case Permanent
 }
 
+private[semanticintegration] object ProviderFailureDisposition {
+  def classify(conclusion: Conclusion): ProviderFailureDisposition =
+    if (conclusion.status.webCode.code == 503)
+      ProviderFailureDisposition.Transient
+    else
+      ProviderFailureDisposition.Permanent
+}
+
 private[semanticintegration] trait ProviderExecutionControl {
   def currentInstant: Instant
 

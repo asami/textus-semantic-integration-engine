@@ -484,3 +484,23 @@ Provider resilience execution-contract evidence recorded on 2026-07-15 JST:
   component DSL after its concurrent execution-profile work settles; SIE must
   then propagate ActionCall execution context/current time and wire classified
   Fuseki/Chroma HTTP outcomes into this executor.
+
+Provider HTTP classification evidence recorded on 2026-07-15 JST:
+
+- `SemanticHttpResponse.requireSuccess` now maps the bounded transient status
+  allowlist (`408`, `425`, `429`, `500`, `502`, `503`, `504`) to structured
+  service-unavailable failures. Authentication, permission, not-found, request,
+  redirect, and compatibility outcomes remain permanent.
+- `ProviderFailureDisposition.classify` consumes semantic status from
+  `Conclusion`; retry execution does not inspect message or response text.
+  Provider response bodies are excluded from generated failure messages.
+- `SemanticHttpResilienceSpec` proves the transient/permanent status matrix,
+  response-body exclusion, one virtual-backoff retry for `503`, and immediate
+  return for `400`.
+- Focused `SemanticHttpResilienceSpec`, `ProviderResilienceExecutionSpec`, and
+  `SemanticProviderSpec` execution passed 12 tests across three suites.
+- The complete SIE suite passed 93 tests across 14 suites after the structured
+  HTTP classification change.
+- `P5-30` remains open. The remaining implementation boundary is CNCF internal
+  delay binding plus ActionCall execution-context propagation into the actual
+  Fuseki and Chroma adapter calls.
