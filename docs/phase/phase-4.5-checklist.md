@@ -48,7 +48,7 @@ Closure condition:
 - [ ] `P45-21` At least 20 real component-design sessions are accepted.
 - [ ] `P45-22` Terminology, CAR, SAR, ambiguity, and no-match each have at least
   three accepted observations.
-- [ ] `P45-23` Normal provider-backed operation and in-memory diagnostic
+- [x] `P45-23` Normal provider-backed operation and in-memory diagnostic
   isolation are both demonstrated.
 - [x] `P45-24` One provider degradation and recovery exercise preserves runtime
   availability and restores ready status.

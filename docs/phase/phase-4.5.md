@@ -264,3 +264,18 @@ Evidence recorded on 2026-07-15 JST:
   calendar day. CAR, SAR, and no-match each reached three accepted
   observations, and `P45-26` is checked. `P45-22` remains open because no
   legitimate ambiguity observation has yet occurred.
+- `P45-20260715-006` ran a real platform-abstraction design decision through
+  the in-memory diagnostic mode. External provider endpoint variables were
+  deliberately unreachable, while status reported healthy `in-memory-rdf`,
+  `in-memory-vector`, lexical embedding, and a ready knowledge space.
+- The checked-in fixture produced exactly two score-`1.0` Platform identities.
+  Search and exact explanation both returned `ambiguous`; Codex required an
+  explicit identity choice and did not promote either candidate or treat the
+  fixture as actual BoK authority.
+- The fixture probe passed before the three read-only MCP calls. OpenAPI stayed
+  responsive afterward, and the owned server, port, and temporary runtime were
+  cleaned successfully. `P45-23` is checked using this diagnostic evidence and
+  the existing provider-backed sessions.
+- The aggregate ledger now contains six accepted-with-debt sessions on one
+  calendar day. Ambiguity has one of three required observations, so `P45-22`
+  and all duration/session-count gates remain open. Phase 5 has not started.
