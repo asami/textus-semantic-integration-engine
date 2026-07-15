@@ -2,9 +2,9 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Continue sustained component-design sessions, add legitimate
-  ambiguity observations, and complete the remaining duration, diagnostic, and
-  usability evidence.
+- Current step: Continue sustained component-design sessions until the 14-day,
+  20-session, and five-business-day stability gates are satisfied, then run
+  final Phase 4.5 closure validation without entering Phase 5.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active smoke step changes, when an
   item in `phase-4.5-checklist.md` changes, or when smoke evidence is added.
@@ -304,3 +304,19 @@ Evidence recorded on 2026-07-15 JST:
   remains in the Cozy BoK producer backlog with Phase 5 `P5-23` / `P5-24` as
   downstream consumers only after producer clarification. `P45-34` is checked;
   this assignment does not start Phase 5.
+- `P45-20260715-008` used the entity-context operation to compare Platform A
+  and Platform B for a shared runtime ownership decision. Search and exact
+  explanation retained two exact identities as `ambiguous`.
+- Both final contexts were `frame_only` and contained six document-to-chunk
+  `has-part` relationships. Neither context contained ownership, runtime
+  containment, or equivalent evidence, and generated provenance described
+  retrieval execution rather than architectural ownership.
+- Codex rejected result ordering and similarity asymmetry as ownership proof,
+  retained the controlled-fixture limitation, and required an explicit
+  identity or genuine ownership relationship. The fixture probe, six MCP calls,
+  continuity check, and owned-process cleanup passed.
+- The aggregate ledger now contains eight accepted-with-debt sessions on one
+  calendar day. Ambiguity reached three accepted workflow observations, so all
+  five required scenario classes meet the count threshold and `P45-22` is
+  checked. These observations use one controlled identity pair and do not claim
+  data diversity. Phase 5 has not started.
