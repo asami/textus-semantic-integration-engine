@@ -19,7 +19,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 15, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ProviderHttpExecutorSpec
@@ -36,16 +36,22 @@ final class ProviderHttpExecutorSpec
           SemanticHttpResponse(503, "busy"),
           SemanticHttpResponse(200, "ready")
         ))
-        val executor = new ProviderHttpExecutor(policy, transport)
+        val executor = new ProviderHttpExecutor("test-provider", policy, transport)
         val control = new DeterministicControl(Instant.parse("2026-07-28T09:00:00Z"))
-        val context = ExecutionContext.create()
+        val context = ExecutionContext.withFrameworkCallTreeEnabled(
+          ExecutionContext.create(),
+          enabled = true
+        )
 
         When("the provider GET is executed")
         val result = executor.get(
           control,
           context,
-          "https://provider.example/query",
-          Map("Accept" -> "application/json")
+          "https://provider.example/confidential-query?token=url-secret",
+          Map(
+            "Accept" -> "application/json",
+            "Authorization" -> "Bearer header-secret"
+          )
         )
 
         Then("both attempts use the ActionCall context and bounded per-attempt timeout")
@@ -57,13 +63,35 @@ final class ProviderHttpExecutorSpec
         transport.requests.map(_.timeoutseconds) shouldBe Vector(7, 7)
         transport.requests.forall(_.executioncontext eq context) shouldBe true
         control.delays shouldBe Vector(Duration.ofMillis(125))
+
+        And("CallTree correlates the retry without provider payload or credential data")
+        val calltree = context.observability.callTreeContext.build()
+          .getOrElse(fail("calltree missing"))
+          .toRecord
+          .print
+        calltree should include ("provider-http")
+        calltree should include ("calltree_kind=provider-http")
+        calltree should include ("provider=test-provider")
+        calltree should include ("method=GET")
+        calltree should include ("attempt=1")
+        calltree should include ("attempt=2")
+        calltree should include ("failure_disposition=transient")
+        calltree should include ("attempt_count=2")
+        calltree should include ("retry_count=1")
+        calltree should include ("circuit_before=closed")
+        calltree should include ("circuit_after=closed")
+        calltree should include ("provider_outcome=reachable")
+        calltree should not include "confidential-query"
+        calltree should not include "url-secret"
+        calltree should not include "header-secret"
+        calltree should not include "busy"
       }
 
       "returns a permanent response without retrying" in {
         Given("a provider transport rejecting a POST request")
         val policy = ProviderResiliencePolicy.create(5, 2, 100, 200, 2, 1000).TAKE
         val transport = new RecordingTransport(Vector(SemanticHttpResponse(400, "invalid")))
-        val executor = new ProviderHttpExecutor(policy, transport)
+        val executor = new ProviderHttpExecutor("test-provider", policy, transport)
         val control = new DeterministicControl(Instant.parse("2026-07-28T09:00:00Z"))
 
         When("the provider POST is executed")
@@ -89,9 +117,12 @@ final class ProviderHttpExecutorSpec
           SemanticHttpResponse(503, "down"),
           SemanticHttpResponse(200, "recovered")
         ))
-        val executor = new ProviderHttpExecutor(policy, transport)
+        val executor = new ProviderHttpExecutor("test-provider", policy, transport)
         val control = new DeterministicControl(Instant.parse("2026-07-28T09:00:00Z"))
-        val context = ExecutionContext.create()
+        val context = ExecutionContext.withFrameworkCallTreeEnabled(
+          ExecutionContext.create(),
+          enabled = true
+        )
 
         When("one call opens the circuit and another arrives before its deadline")
         val failed = executor.get(control, context, "https://provider.example/status")
@@ -109,6 +140,17 @@ final class ProviderHttpExecutorSpec
         Then("the probe reaches the transport and closes the circuit")
         recovered.TAKE shouldBe "recovered"
         transport.requests.size shouldBe 2
+
+        And("CallTree distinguishes circuit rejection and recovery")
+        val calltree = context.observability.callTreeContext.build()
+          .getOrElse(fail("calltree missing"))
+          .toRecord
+          .print
+        calltree should include ("admission=rejected")
+        calltree should include ("circuit_after=open")
+        calltree should include ("circuit_transition_before=half-open")
+        calltree should include ("circuit_transition_after=closed")
+        calltree should include ("circuit_after=closed")
       }
     }
   }

@@ -44,7 +44,7 @@ final class FusekiRdfDbProvider private[semanticintegration] (
     this(config, ProviderHttpTransport.default)
 
   private val _http_executor =
-    new ProviderHttpExecutor(config.effectiveResiliencePolicy, transport)
+    new ProviderHttpExecutor("fuseki", config.effectiveResiliencePolicy, transport)
   private val _endpoint = config.validatedEndpoint.TAKE
 
   override val name: String = "fuseki"
@@ -425,7 +425,7 @@ final class ChromaVectorDbProvider private[semanticintegration] (
     this(config, ProviderHttpTransport.default)
 
   private val _http_executor =
-    new ProviderHttpExecutor(config.effectiveResiliencePolicy, transport)
+    new ProviderHttpExecutor("chroma", config.effectiveResiliencePolicy, transport)
   private val _rebuild_sequence = new AtomicLong(0L)
   private val _endpoint = config.validatedEndpoint.TAKE
 

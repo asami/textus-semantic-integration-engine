@@ -4,9 +4,9 @@ Stage Status:
 - Current status: IN_PROGRESS
 - Current step: Subphase 5.3 Runtime and provider hardening. `P5-30` retains
   the CNCF bounded-delay DSL binding after ActionCall execution-context
-  propagation; `P5-31`, `P5-32`, and `P5-33` are complete. The next independent
-  hardening boundary is `P5-34` observability while CNCF delay support remains
-  a dependency for `P5-30`.
+  propagation; `P5-31`, `P5-32`, and `P5-33` are complete. `P5-34`
+  observability is in progress: provider HTTP CallTree correlation is present,
+  while structured logs, metrics, and retrieval-level correlation remain.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -723,3 +723,26 @@ Provider authentication configuration closure recorded on 2026-07-16 JST:
 - Together with the previously verified HTTPS requirement, exact-origin
   authorization, non-following redirects, per-attempt credential resolution,
   retry rotation, and redacted failures, this evidence completes `P5-33`.
+
+Provider CallTree observability progress recorded on 2026-07-16 JST:
+
+- Each execution-aware Fuseki and Chroma HTTP call emits one `provider-http`
+  span in the caller-owned CNCF CallTree. Each admitted transport attempt emits
+  one nested `provider-http-attempt` span with attempt number, timeout, outcome,
+  status, and transient/permanent disposition.
+- The provider span correlates attempt/retry counts, circuit admission or
+  rejection, circuit transition and revision, provider reachability, and final
+  semantic outcome. Open-circuit rejection creates no attempt span, while a
+  successful deadline probe records the half-open-to-closed transition.
+- The observation model is allowlist-based. It excludes endpoint URLs, paths,
+  query data, bodies, headers, credential references and values, and free-form
+  provider errors before CNCF sanitization.
+- `ProviderHttpExecutorSpec` proves retry and circuit correlation and verifies
+  that representative URL query data, response content, and authorization
+  values are absent from the rendered CallTree. Focused provider, runtime, and
+  ActionCall validation passed 37 tests across four suites. The normative
+  contract and remaining boundary are recorded in
+  `docs/spec/provider-observability.md`.
+- `P5-34` remains open. Structured logs, bounded metrics, retrieval-level
+  correlation, and their executable sensitive-data controls are not yet
+  implemented.

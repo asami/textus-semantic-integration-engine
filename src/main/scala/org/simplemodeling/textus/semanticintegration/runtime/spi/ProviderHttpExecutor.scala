@@ -1,5 +1,6 @@
 package org.simplemodeling.textus.semanticintegration.runtime.spi
 
+import scala.util.control.NonFatal
 import org.goldenport.Consequence
 import org.goldenport.cncf.context.ExecutionContext
 import org.simplemodeling.textus.semanticintegration.runtime.{
@@ -54,6 +55,7 @@ private[semanticintegration] object ProviderHttpTransport {
 }
 
 private[semanticintegration] final class ProviderHttpExecutor(
+  providername: String,
   policy: ProviderResiliencePolicy,
   transport: ProviderHttpTransport = ProviderHttpTransport.default
 ) {
@@ -171,13 +173,83 @@ private[semanticintegration] final class ProviderHttpExecutor(
     url: String,
     body: Option[String],
     headers: () => Consequence[Map[String, String]]
-  ): Consequence[String] =
-    _executor.executeObserved(
-      control,
-      ProviderFailureDisposition.classify,
-      _availability.observe
-    ) { (_, timeout) =>
-      headers().flatMap { resolvedheaders =>
+  ): Consequence[String] = {
+    val calltree = executioncontext.observability.callTreeContext
+    val circuitbefore = _executor.circuitSnapshot
+    var attemptcount = 0
+    var observation: Option[ProviderExecutionObservation] = None
+    if (calltree.isEnabled)
+      calltree.enter("provider-http", Map(
+        "calltree_kind" -> "provider-http",
+        "provider" -> providername,
+        "method" -> _method_label(method),
+        "timeout_ms" -> policy.timeout.toMillis.toString,
+        "max_attempts" -> (policy.maxRetries + 1).toString,
+        "circuit_state" -> _circuit_label(circuitbefore.state),
+        "circuit_revision" -> circuitbefore.revision.toString
+      ))
+    try {
+      val result = _executor.executeObserved(
+        control,
+        ProviderFailureDisposition.classify,
+        x => {
+          observation = Some(x)
+          _availability.observe(x)
+        }
+      ) { (attemptnumber, timeout) =>
+        attemptcount = attemptnumber
+        _execute_attempt(
+          executioncontext,
+          method,
+          url,
+          body,
+          headers,
+          attemptnumber,
+          timeout
+        )
+      }
+      if (calltree.isEnabled)
+        calltree.leave(_execution_attributes(
+          result,
+          circuitbefore,
+          observation,
+          attemptcount
+        ))
+      result
+    } catch {
+      case NonFatal(e) =>
+        if (calltree.isEnabled)
+          calltree.leave(Map(
+            "outcome" -> "exception",
+            "attempt_count" -> attemptcount.toString,
+            "retry_count" -> Math.max(0, attemptcount - 1).toString,
+            "circuit_state" -> _circuit_label(_executor.circuitSnapshot.state),
+            "circuit_revision" -> _executor.circuitSnapshot.revision.toString
+          ))
+        throw e
+    }
+  }
+
+  private def _execute_attempt(
+    executioncontext: ExecutionContext,
+    method: ProviderHttpMethod,
+    url: String,
+    body: Option[String],
+    headers: () => Consequence[Map[String, String]],
+    attemptnumber: Int,
+    timeout: java.time.Duration
+  ): Consequence[String] = {
+    val calltree = executioncontext.observability.callTreeContext
+    if (calltree.isEnabled)
+      calltree.enter("provider-http-attempt", Map(
+        "calltree_kind" -> "provider-http-attempt",
+        "provider" -> providername,
+        "method" -> _method_label(method),
+        "attempt" -> attemptnumber.toString,
+        "timeout_ms" -> timeout.toMillis.toString
+      ))
+    try {
+      val result = headers().flatMap { resolvedheaders =>
         val request = ProviderHttpRequest(
           method,
           url,
@@ -188,5 +260,76 @@ private[semanticintegration] final class ProviderHttpExecutor(
         )
         transport.execute(request).flatMap(_.requireSuccess(url))
       }
+      if (calltree.isEnabled)
+        result match {
+          case Consequence.Success(_) =>
+            calltree.leave(Map("outcome" -> "success"))
+          case Consequence.Failure(conclusion) =>
+            calltree.leave(Map(
+              "outcome" -> "failure",
+              "status" -> conclusion.status.webCode.code.toString,
+              "failure_disposition" -> _disposition_label(
+                ProviderFailureDisposition.classify(conclusion)
+              )
+            ))
+        }
+      result
+    } catch {
+      case NonFatal(e) =>
+        if (calltree.isEnabled)
+          calltree.leave(Map("outcome" -> "exception"))
+        throw e
+    }
+  }
+
+  private def _execution_attributes(
+    result: Consequence[String],
+    circuitbefore: ProviderCircuitSnapshot,
+    observation: Option[ProviderExecutionObservation],
+    attemptcount: Int
+  ): Map[String, String] = {
+    val circuitafter = observation.map(_.circuit.after).getOrElse(_executor.circuitSnapshot)
+    val base = Map(
+      "outcome" -> (if (result.isSuccess) "success" else "failure"),
+      "attempt_count" -> attemptcount.toString,
+      "retry_count" -> Math.max(0, attemptcount - 1).toString,
+      "admission" -> (if (attemptcount == 0) "rejected" else "admitted"),
+      "circuit_before" -> _circuit_label(circuitbefore.state),
+      "circuit_after" -> _circuit_label(circuitafter.state),
+      "circuit_revision" -> circuitafter.revision.toString
+    )
+    val reachability = observation.map(x => Map(
+      "provider_outcome" -> (x.outcome match {
+        case ProviderExecutionOutcome.Reachable => "reachable"
+        case ProviderExecutionOutcome.Failed => "failed"
+      }),
+      "circuit_transition_before" -> _circuit_label(x.circuit.before.state),
+      "circuit_transition_after" -> _circuit_label(x.circuit.after.state)
+    )).getOrElse(Map.empty)
+    val status = result match {
+      case Consequence.Success(_) => Map.empty
+      case Consequence.Failure(conclusion) =>
+        Map("status" -> conclusion.status.webCode.code.toString)
+    }
+    base ++ reachability ++ status
+  }
+
+  private def _method_label(method: ProviderHttpMethod): String =
+    method match {
+      case ProviderHttpMethod.Get => "GET"
+      case ProviderHttpMethod.Post => "POST"
+    }
+
+  private def _circuit_label(state: ProviderCircuitState): String =
+    state match {
+      case ProviderCircuitState.Closed => "closed"
+      case ProviderCircuitState.Open => "open"
+      case ProviderCircuitState.HalfOpen => "half-open"
+    }
+
+  private def _disposition_label(disposition: ProviderFailureDisposition): String =
+    disposition match {
+      case ProviderFailureDisposition.Transient => "transient"
+      case ProviderFailureDisposition.Permanent => "permanent"
     }
 }
