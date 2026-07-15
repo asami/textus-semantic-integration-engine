@@ -10,8 +10,8 @@ use `smoke-session-template.md` or linked dated notes.
 - First accepted session: 2026-07-15 JST
 - Last accepted session: 2026-07-15 JST
 - Calendar-day span: 1
-- Accepted sessions, including accepted-with-debt: 10 / 20 minimum
-- Accepted-with-debt sessions: 10
+- Accepted sessions, including accepted-with-debt: 11 / 20 minimum
+- Accepted-with-debt sessions: 11
 - Failed sessions: 0
 - Failed attempts retained in session history: 1
 - P0/P1-free business days after the latest fix: 1 / 5
@@ -20,12 +20,12 @@ use `smoke-session-template.md` or linked dated notes.
 
 | Scenario | Accepted count | Required | Evidence |
 | --- | ---: | ---: | --- |
-| Terminology grounding | 9 | 3 | `P45-20260715-001` through `P45-20260715-009` |
-| CAR discovery | 4 | 3 | `P45-20260715-001`, `P45-20260715-004`, `P45-20260715-005`, `P45-20260715-010` |
+| Terminology grounding | 10 | 3 | `P45-20260715-001` through `P45-20260715-009`, `P45-20260715-011` |
+| CAR discovery | 5 | 3 | `P45-20260715-001`, `P45-20260715-004`, `P45-20260715-005`, `P45-20260715-010`, `P45-20260715-011` |
 | SAR discovery | 4 | 3 | `P45-20260715-001`, `P45-20260715-004`, `P45-20260715-005`, `P45-20260715-010` |
 | Ambiguity | 3 | 3 | `P45-20260715-006` through `P45-20260715-008` |
 | No-match | 3 | 3 | `P45-20260715-002`, `P45-20260715-004`, `P45-20260715-005` |
-| SIE-to-CBD detail handoff | 2 | representative | `P45-20260715-001`, `P45-20260715-010` |
+| SIE-to-CBD detail handoff | 3 | representative | `P45-20260715-001`, `P45-20260715-010`, `P45-20260715-011` |
 | Provider degradation/recovery | 1 | 1 | `P45-20260715-003` |
 | BoK refresh/replacement | 1 | 1 | `P45-20260715-004` |
 | Explicit HtmlIndexer boundary | 1 | 1 | `P45-20260715-005` |
@@ -79,16 +79,21 @@ use `smoke-session-template.md` or linked dated notes.
   records. After `SMOKE-006`, the verification rerun preserved both kinds,
   retained SIE SAR existence when CBD SAR detail was absent, and accepted
   direct CAR reuse without inferring SAR composition.
+- Explainable-retrieval observations: session `P45-20260715-011` grounded RDF
+  and Embedding exactly, assigned Embedding to candidate discovery and RDF to
+  relationship and evidence explanation, and reused the exact CAR interface
+  for ingestion, search, and evaluation. Codex did not infer that those
+  operations already implement the complete explainable retrieval flow.
 - Information gaps: the actual BoK `nict-knowledgehub` smoke CAR metadata has
   no ABI manifest, and its recorded `component_descriptor` has no version; the
   catalog path version remains observable. The current SIE-generated CAR
   descriptor has a version and is a separate artifact.
 - SIE/CBD ownership observations: the Codex handoff used only the SIE response
   identity and the CBD public MCP operation, without reading SIE storage.
-- Ledger audit: all ten accepted sessions used suitable read-only retrieval
+- Ledger audit: all eleven accepted sessions used suitable read-only retrieval
   tools without administration operations, retained evidence and uncertainty,
-  and have complete debt records. Sessions 001 and 010 track their observed
-  `SMOKE-005`; missing ABI/schema information remains explicit design
+  and have complete debt records. Sessions 001, 010, and 011 track their
+  observed `SMOKE-005`; missing ABI/schema information remains explicit design
   uncertainty rather than an unowned smoke finding.
 
 ## Operational Summary
@@ -115,7 +120,9 @@ use `smoke-session-template.md` or linked dated notes.
   approximately 75 seconds after runtime preparation. The initial
   `P45-20260715-010` attempt used fifteen read-only calls and approximately 100
   seconds before exposing the kind-qualified lookup defect; its verification
-  rerun completed five SIE and five CBD Support calls successfully.
+  rerun completed five SIE and five CBD Support calls successfully. Session
+  `P45-20260715-011` completed seven SIE and three CBD Support calls in
+  approximately 100 seconds after runtime preparation.
 - Refresh and dataset ownership: CAR and SAR sharing one name now retain
   distinct kind-qualified RDF and Vector identities. Repeated refresh under the
   same `knowledgehub` identity removed stale terms without duplicating either
@@ -135,9 +142,9 @@ use `smoke-session-template.md` or linked dated notes.
 | --- | --- | --- | --- | --- | --- | --- |
 | `SMOKE-001` | P1 | Fuseki rejected actual BoK descriptions containing line breaks. | SIE | fixed | Phase 4.5 fix | SPARQL control-character spec and successful actual ingestion on 2026-07-15 |
 | `SMOKE-002` | P1 | Same-name CAR/SAR profiles collided in RDF and Vector provider identities. | SIE | fixed | Phase 4.5 fix | Kind-qualified projection spec and successful two-component publication on 2026-07-15 |
-| `SMOKE-003` | P2 | CNCF MCP projection omits `readOnlyHint`, so non-interactive Codex requires an exact-server approval override. | CNCF | open | Phase 5 `P5-22` | Codex cancellation without override, followed by the seven-call setup probe and sessions `P45-20260715-002` through `P45-20260715-010` with bounded approval on 2026-07-15 |
+| `SMOKE-003` | P2 | CNCF MCP projection omits `readOnlyHint`, so non-interactive Codex requires an exact-server approval override. | CNCF | open | Phase 5 `P5-22` | Codex cancellation without override, followed by the seven-call setup probe and sessions `P45-20260715-002` through `P45-20260715-011` with bounded approval on 2026-07-15 |
 | `SMOKE-004` | P2 | CBD token matching does not match `nict knowledgehub` to `nict-knowledgehub`. | CBD Support | open | CBD Support backlog | Actual-catalog no-match with informal spelling; exact identity succeeds |
-| `SMOKE-005` | P2 | SIE exposes the actual SAR existence record but the Cozy BoK output has no corresponding rich SAR machine index for CBD detail. | Cozy | open | Cozy BoK producer backlog; Phase 5 `P5-23` / `P5-24` consume it only after producer contract clarification | `P45-20260715-001`, `P45-20260715-010` |
+| `SMOKE-005` | P2 | SIE exposes the actual SAR existence record but the Cozy BoK output has no corresponding rich SAR machine index for CBD detail. | Cozy | open | Cozy BoK producer backlog; Phase 5 `P5-23` / `P5-24` consume it only after producer contract clarification | `P45-20260715-001`, `P45-20260715-010`, `P45-20260715-011` |
 | `SMOKE-006` | P1 | Exact component-reference lookup had no kind discriminator and could not select a same-name, same-version SAR when a CAR was also present. | SIE | fixed | Phase 4.5 fix | Commit `1f212d2`, 32 focused tests, 80 full tests, CAR build, normal CAR lint, and the successful provider-backed `P45-20260715-010` rerun |
 
 ## Regression Evidence
@@ -169,8 +176,8 @@ use `smoke-session-template.md` or linked dated notes.
   term, and component calls returned matched results and status was healthy.
 - Codex handoff: RDF term matched, CAR reference matched at
   `0.1.0-smoke`, CBD usage matched, and four evidence references were returned.
-- Setup probes remain excluded from the count. Ten real design sessions are
-  recorded as `P45-20260715-001` through `P45-20260715-010`.
+- Setup probes remain excluded from the count. Eleven real design sessions are
+  recorded as `P45-20260715-001` through `P45-20260715-011`.
 - Session 010 retains its initial failed attempt and counts once after its
   successful kind-qualified verification rerun.
 

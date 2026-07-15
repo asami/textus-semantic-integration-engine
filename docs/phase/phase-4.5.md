@@ -386,3 +386,19 @@ Evidence recorded on 2026-07-15 JST:
   five-business-day stability window starts on 2026-07-15 JST. Duration,
   session-count, stability, and final closure gates remain open. Phase 5 has
   not started.
+- `P45-20260715-011` used exact RDF and Embedding terminology plus the exact
+  `nict-knowledgehub:car@0.1.0-smoke` identity to design an explainable
+  similarity-search component boundary.
+- Codex assigned Embedding to related-candidate discovery and RDF to
+  relationship, path, source, and evidence explanation. CBD matched the CAR
+  and returned ingestion, search, and evaluation operations with four usage
+  references.
+- The decision reuses the CAR interface but does not claim that its operations
+  already implement the complete retrieval flow. Ranking, thresholds, fusion,
+  evaluation metrics, RDF-to-Embedding joins, neural embeddings, performance,
+  and production readiness remain explicit uncertainties.
+- Ten read-only calls completed without retry. Setup and final provider and
+  handoff checks passed, and cleanup removed all owned state and listeners.
+- The aggregate is eleven accepted-with-debt sessions on one calendar day.
+  Duration, total-session, five-business-day stability, and final closure gates
+  remain open. Phase 5 has not started.
