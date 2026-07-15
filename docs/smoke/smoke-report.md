@@ -12,7 +12,7 @@ use `smoke-session-template.md` or linked dated notes.
 - Calendar-day span: 1
 - Accepted sessions, including accepted-with-debt: 9 / 20 minimum
 - Accepted-with-debt sessions: 9
-- Failed sessions: 0
+- Failed sessions: 1
 
 ## Scenario Coverage
 
@@ -72,6 +72,12 @@ use `smoke-session-template.md` or linked dated notes.
   used semantic similarity for candidate discovery but required curated BoK or
   a provenance-bearing RDF relationship before accepting an architecture
   claim.
+- Exact-handoff failure: session `P45-20260715-010` proved that the exact
+  component-reference request cannot distinguish same-name, same-version CAR
+  and SAR records because it has no `kind` field. Codex made eleven lookup
+  attempts and incorrectly reported SAR no-match while the final actual-BoK
+  probe still reported one SAR. The session is failed and excluded from
+  accepted counts.
 - Information gaps: the actual BoK `nict-knowledgehub` smoke CAR metadata has
   no ABI manifest, and its recorded `component_descriptor` has no version; the
   catalog path version remains observable. The current SIE-generated CAR
@@ -105,7 +111,9 @@ use `smoke-session-template.md` or linked dated notes.
   in-memory runtime preparation; session `P45-20260715-008` completed six MCP
   calls in approximately 55 seconds after in-memory runtime preparation;
   session `P45-20260715-009` completed four provider-backed MCP calls in
-  approximately 75 seconds after runtime preparation.
+  approximately 75 seconds after runtime preparation. Failed session
+  `P45-20260715-010` used fifteen read-only calls and approximately 100 seconds
+  after runtime preparation before exposing the kind-qualified lookup defect.
 - Refresh and dataset ownership: CAR and SAR sharing one name now retain
   distinct kind-qualified RDF and Vector identities. Repeated refresh under the
   same `knowledgehub` identity removed stale terms without duplicating either
@@ -125,21 +133,27 @@ use `smoke-session-template.md` or linked dated notes.
 | --- | --- | --- | --- | --- | --- | --- |
 | `SMOKE-001` | P1 | Fuseki rejected actual BoK descriptions containing line breaks. | SIE | fixed | Phase 4.5 fix | SPARQL control-character spec and successful actual ingestion on 2026-07-15 |
 | `SMOKE-002` | P1 | Same-name CAR/SAR profiles collided in RDF and Vector provider identities. | SIE | fixed | Phase 4.5 fix | Kind-qualified projection spec and successful two-component publication on 2026-07-15 |
-| `SMOKE-003` | P2 | CNCF MCP projection omits `readOnlyHint`, so non-interactive Codex requires an exact-server approval override. | CNCF | open | Phase 5 `P5-22` | Codex cancellation without override, followed by the seven-call setup probe and sessions `P45-20260715-002` through `P45-20260715-009` with bounded approval on 2026-07-15 |
+| `SMOKE-003` | P2 | CNCF MCP projection omits `readOnlyHint`, so non-interactive Codex requires an exact-server approval override. | CNCF | open | Phase 5 `P5-22` | Codex cancellation without override, followed by the seven-call setup probe and sessions `P45-20260715-002` through `P45-20260715-010` with bounded approval on 2026-07-15 |
 | `SMOKE-004` | P2 | CBD token matching does not match `nict knowledgehub` to `nict-knowledgehub`. | CBD Support | open | CBD Support backlog | Actual-catalog no-match with informal spelling; exact identity succeeds |
 | `SMOKE-005` | P2 | SIE exposes the actual SAR existence record but the Cozy BoK output has no corresponding rich SAR machine index for CBD detail. | Cozy | open | Cozy BoK producer backlog; Phase 5 `P5-23` / `P5-24` consume it only after producer contract clarification | `P45-20260715-001` |
+| `SMOKE-006` | P1 | Exact component-reference lookup has no kind discriminator and cannot select a same-name, same-version SAR when a CAR is also present. | SIE | open | Phase 4.5 fix implemented; provider-backed rerun pending | `P45-20260715-010`: actual BoK and direct probes reported one CAR and one SAR, while eleven exact lookups ended with SAR no-match |
 
 ## Regression Evidence
 
 - Focused checks: 21 provider, component projection, metadata, and retrieval
   tests passed on 2026-07-15.
+- `SMOKE-006` focused checks: 32 runtime catalog, generated CNCF MCP, and legacy
+  MCP projection tests passed with Cozy `0.3.0-SNAPSHOT` generation on
+  2026-07-15.
 - Local in-memory lifecycle:
 - Stores-only lifecycle:
 - Packaged-CAR lifecycle:
-- `sbt test cozyBuildCAR`: 79 tests passed and
+- Latest `sbt test cozyBuildCar`: 80 tests passed and
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car` was built on
   2026-07-15.
-- Normal CAR lint:
+- Normal CAR lint: passed without failures; the source-tree
+  `abi.manifest.missing` warning remains and the generated CAR descriptor
+  contract passed.
 
 ## Setup Verification
 
@@ -156,6 +170,8 @@ use `smoke-session-template.md` or linked dated notes.
 - Setup probes remain excluded from the count. The first nine real design
   sessions are recorded separately as `P45-20260715-001` through
   `P45-20260715-009`.
+- Failed session `P45-20260715-010` is recorded separately and does not change
+  accepted-session or scenario counts.
 
 ## Phase 5 Input
 

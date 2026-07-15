@@ -33,7 +33,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 class BokComponentRetrievalSpec extends AnyWordSpec with GivenWhenThen with SieSpecVocabulary {
@@ -142,6 +142,47 @@ class BokComponentRetrievalSpec extends AnyWordSpec with GivenWhenThen with SieS
         Then("the result is an explicit no-match with no synthetic profile")
         missing.status shouldBe "no-match"
         missing.profile shouldBe None
+      }
+
+      "selects same-name CAR and SAR profiles with a kind-qualified identity" in {
+        Given("same-name and same-version CAR and SAR profiles")
+        val catalog = new BokComponentCatalog()
+        val car = _profile(
+          "nict-knowledgehub",
+          "NICT KnowledgeHub CAR",
+          "searchKnowledge",
+          "Reusable knowledge-search component."
+        )
+        val sar = car.copy(
+          title = "NICT KnowledgeHub SAR",
+          kind = "sar",
+          summary = Some("Deployable knowledge-search composition.")
+        )
+        catalog.replaceDataset("urn:test:nict-car", Vector(car))
+        catalog.replaceDataset("urn:test:nict-sar", Vector(sar))
+
+        When("each kind-qualified exact identity is requested")
+        val carfound = catalog.getComponent(
+          "nict-knowledgehub",
+          Some("0.2.0"),
+          Some("car")
+        )
+        val sarfound = catalog.getComponent(
+          "nict-knowledgehub",
+          Some("0.2.0"),
+          Some("sar")
+        )
+        val unknownkind = catalog.getComponent(
+          "nict-knowledgehub",
+          Some("0.2.0"),
+          Some("service")
+        )
+
+        Then("the selected profile preserves its kind and unsupported kinds remain no-match")
+        carfound.profile.map(_.kind) shouldBe Some("car")
+        sarfound.profile.map(_.kind) shouldBe Some("sar")
+        unknownkind.status shouldBe "no-match"
+        unknownkind.profile shouldBe None
       }
 
       "keeps the previous catalog generation until Vector publication succeeds" in {

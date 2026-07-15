@@ -109,8 +109,9 @@ version.
 
 ## CAR Registration Preparation
 
-`project.yaml` is the source of truth for CAR identity, the Scala toolchain,
-direct build dependencies, descriptor metadata, and runtime compatibility.
+`project.yaml` is the source of truth for CAR identity, the Scala and Cozy
+development toolchain, direct build dependencies, descriptor metadata, and
+runtime compatibility.
 The exact CNCF version under `build.dependencies.compile` records the version
 used to compile and test this CAR. `packaging.car.runtime.cncf` independently
 records the versions required to run it. Component-owned runtime dependencies
@@ -121,14 +122,16 @@ already published CAR versions. The current `0.2.0-SNAPSHOT` build remains a
 development line and is not added to the published catalog until the `0.2.0`
 release.
 
-This repository uses the published `sbt-cozy 0.1.14` with Cozy CLI `0.2.25`.
-The plugin owns source generation and CAR packaging, including the canonical
-`cozyBuildCar`, `cozyPublishCar`, and `cozyPublishLocalCar` tasks.
+This repository uses the published `sbt-cozy 0.1.14` with Cozy runtime
+`0.3.0-SNAPSHOT`. `build.cozyVersion` selects that development runtime through
+the Cozy launcher independently from CAR runtime compatibility. The plugin owns
+source generation and CAR packaging, including the canonical `cozyBuildCar`,
+`cozyPublishCar`, and `cozyPublishLocalCar` tasks.
 
 The minimal project build shape is:
 
-- CAR identity, Scala version, direct dependencies, descriptor metadata, and
-  runtime compatibility in `project.yaml`;
+- CAR identity, Scala and Cozy development versions, direct dependencies,
+  descriptor metadata, and runtime compatibility in `project.yaml`;
 - dependency-coordinate conversion in `project/ProjectYamlBuild.scala`;
 - plugin enablement and project metadata projection in `build.sbt`;
 - standard `publish` / `publishLocal` delegation supplied by `sbt-cozy` for
@@ -249,7 +252,9 @@ After ingestion, SIE exposes only BoK-managed component existence through:
 
 - `searchComponentReferences`: searches CAR/SAR existence and returns a small,
   evidence-bearing `ComponentReference`;
-- `getComponentReference`: resolves one exact existence reference.
+- `getComponentReference`: resolves one exact existence reference by name,
+  optional version, and optional CAR/SAR kind. Pass the kind returned by search
+  whenever CAR and SAR identities share a name and version.
 
 The legacy internal MCP facade uses the compatibility names
 `sie.searchComponentReferences` and `sie.getComponentReference`. CNCF `/mcp`

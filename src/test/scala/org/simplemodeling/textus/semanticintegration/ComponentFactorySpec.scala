@@ -25,7 +25,7 @@ import org.scalatest.wordspec.AnyWordSpec
 /*
  * @since   May. 18, 2026
  *  version Jun. 28, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVocabulary {
@@ -104,7 +104,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           "SemanticIntegrationEngine.SemanticRetrieval.searchTerms" -> "Search curated BoK terminology for knowledge grounding.",
           "SemanticIntegrationEngine.SemanticRetrieval.explainTerm" -> "Return one evidence-bearing curated BoK term or an explicit no-match state.",
           "SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences" -> "Search CAR and SAR existence records managed as BoK knowledge. Detailed CBD usage and compatibility guidance is provided by textus-cbd-support.",
-          "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference" -> "Return one CAR or SAR existence reference suitable for handoff to textus-cbd-support."
+          "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference" -> "Return one CAR or SAR existence reference suitable for handoff to textus-cbd-support. Pass the kind returned by search when CAR and SAR share a name and version."
         )
         all(names) should not include "CbdRetrieval"
       }
@@ -263,7 +263,17 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference",
         JsonObject(
           "name" -> Json.fromString("textus-account"),
-          "version" -> Json.fromString("0.2.0")
+          "version" -> Json.fromString("0.2.0"),
+          "kind" -> Json.fromString("car")
+        )
+      )
+      val wrongkindlookup = _mcp_call_json(
+        adapter,
+        "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference",
+        JsonObject(
+          "name" -> Json.fromString("textus-account"),
+          "version" -> Json.fromString("0.2.0"),
+          "kind" -> Json.fromString("sar")
         )
       )
 
@@ -300,7 +310,10 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
       lookup.hcursor.get[String]("status").toOption shouldBe Some("matched")
       lookup.hcursor.downField("reference").get[String]("name").toOption shouldBe
         Some("textus-account")
+      lookup.hcursor.downField("reference").get[String]("kind").toOption shouldBe Some("car")
       lookup.hcursor.downField("reference").get[String]("evidence_uri").toOption should not be empty
+      wrongkindlookup.hcursor.get[String]("status").toOption shouldBe Some("no-match")
+      wrongkindlookup.hcursor.downField("reference").focus.forall(_.isNull) shouldBe true
     }
   }
 
@@ -552,14 +565,23 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         When("the exact component reference is requested")
         val detail = _call_(
           "sie.getComponentReference",
-          """{"name":"textus-account","version":"0.2.0"}"""
+          """{"name":"textus-account","version":"0.2.0","kind":"car"}"""
+        )
+        val wrongkinddetail = _call_(
+          "sie.getComponentReference",
+          """{"name":"textus-account","version":"0.2.0","kind":"sar"}"""
         )
 
         Then("the result remains a reference and delegates usage understanding to CBD support")
         detail.hcursor.get[String]("status").toOption shouldBe Some("matched")
         detail.hcursor.downField("reference").get[String]("name").toOption shouldBe Some("textus-account")
         detail.hcursor.downField("reference").get[String]("version").toOption shouldBe Some("0.2.0")
+        detail.hcursor.downField("reference").get[String]("kind").toOption shouldBe Some("car")
         detail.hcursor.downField("reference").downField("dependencies").focus shouldBe None
+
+        And("the kind discriminator is preserved by the legacy MCP facade")
+        wrongkinddetail.hcursor.get[String]("status").toOption shouldBe Some("no-match")
+        wrongkinddetail.hcursor.downField("reference").focus.exists(_.isNull) shouldBe true
 
         When("an unavailable component is requested")
         val missingdetail = _call_("sie.getComponentReference", """{"name":"missing-component"}""")

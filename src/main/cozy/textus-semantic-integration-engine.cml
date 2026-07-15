@@ -317,7 +317,7 @@ ComponentReferenceLookupResponse
 
 ##### DESCRIPTION
 
-Return one CAR or SAR existence reference suitable for handoff to textus-cbd-support.
+Return one CAR or SAR existence reference suitable for handoff to textus-cbd-support. Pass the kind returned by search when CAR and SAR share a name and version.
 
 ## Mcp
 
@@ -1098,7 +1098,7 @@ Input query for CAR and SAR existence references.
 
 ### DESCRIPTION
 
-Input query for one exact CAR or SAR existence reference.
+Input query for one exact CAR or SAR existence reference. Kind is required when CAR and SAR share a name and version.
 
 ### ATTRIBUTE
 
@@ -1106,6 +1106,7 @@ Input query for one exact CAR or SAR existence reference.
 |------|------|--------------|
 | name | string | 1 |
 | version | string | ? |
+| kind | string | ? |
 
 ## McpInitializeRequest
 

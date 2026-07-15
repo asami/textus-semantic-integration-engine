@@ -2,9 +2,9 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Continue sustained component-design sessions until the 14-day,
-  20-session, and five-business-day stability gates are satisfied, then run
-  final Phase 4.5 closure validation without entering Phase 5.
+- Current step: Rerun failed Session 010 against the validated kind-qualified
+  exact component-reference lookup, then resume sustained design sessions
+  without entering Phase 5.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active smoke step changes, when an
   item in `phase-4.5-checklist.md` changes, or when smoke evidence is added.
@@ -336,3 +336,38 @@ Evidence recorded on 2026-07-15 JST:
 - The aggregate ledger now contains nine accepted-with-debt sessions on one
   calendar day. Duration, total-session, five-business-day stability, and final
   closure gates remain open. Phase 5 has not started.
+- `P45-20260715-010` attempted to decide between direct CAR reuse and adoption
+  of a same-name SAR by handing exact SIE references to CBD Support.
+- SIE remained healthy and exact lookup returned the CAR, but the request
+  contract contains only `name` and optional `version`. Runtime lookup returns
+  the first matching profile and cannot select `kind=sar` when CAR and SAR have
+  the same name and version.
+- Codex made eleven exact lookup attempts, then incorrectly reported SAR
+  no-match. Setup and final actual-BoK probes both proved that one CAR and one
+  SAR were published, so the design result was rejected despite conservative
+  handling of absent SAR detail.
+- The session is failed and excluded from accepted counts. `SMOKE-006` is an
+  unresolved SIE-owned P1 Phase 4.5 fix, so the five-business-day stability
+  gate cannot start. Cleanup and final provider/handoff checks passed. Phase 5
+  has not started.
+- The `SMOKE-006` implementation adds optional `kind` to the exact lookup CML
+  request, filters the typed catalog by kind, and carries the discriminator
+  through both generated SemanticRetrieval actions and the legacy MCP facade.
+- Executable specifications cover same-name, same-version CAR/SAR selection,
+  unsupported-kind no-match, public CNCF MCP projection, and legacy MCP
+  projection. The finding remains open until full validation and a successful
+  provider-backed Session 010 rerun are recorded.
+- CML regeneration exposed that the PATH launcher still selected Cozy `0.2.25`,
+  which dropped operation summaries from the generated CNCF projection. The
+  CAR now records Cozy `0.3.0-SNAPSHOT` as a build-time version in
+  `project.yaml`, and `build.sbt` passes it to `cozy --runtime`; CAR runtime
+  compatibility remains separately owned by `packaging.car.runtime.cncf`.
+- Cozy `0.3.0-SNAPSHOT` regenerated 27 Scala sources with operation summaries
+  and the new request field intact. The two focused executable specifications
+  passed 32 tests, then `sbt --batch test cozyBuildCar` passed 80 tests in 11
+  suites and built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+- Normal CAR lint completed without failures. The existing source-tree
+  `abi.manifest.missing` warning remains; the generated CAR descriptor contract
+  passed. `SMOKE-006` stays open until the provider-backed rerun proves the
+  complete SIE-to-CBD handoff.

@@ -4,7 +4,7 @@ import org.goldenport.Consequence
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class BokComponentSearchFilters(
@@ -69,12 +69,14 @@ final class BokComponentCatalog {
 
   def getComponent(
     name: String,
-    version: Option[String]
+    version: Option[String],
+    kind: Option[String] = None
   ): BokComponentLookupResult = {
     val normalizedname = _normalize(name)
     val found = _entries
       .filter(x => _normalize(x.profile.name) == normalizedname)
       .filter(x => version.forall(_has_component_version(x.profile, _)))
+      .filter(x => kind.forall(y => _normalize(x.profile.kind) == _normalize(y)))
       .sortBy(x => (x.profile.name, x.datasetId))
       .headOption
     BokComponentLookupResult(

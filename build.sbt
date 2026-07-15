@@ -16,7 +16,11 @@ lazy val root = project
 
     cozyGeneratorBackend := "cozy",
     cozyDelegateProjectDir := None,
-    cozyDelegateCommand := Seq("cozy"),
+    cozyDelegateCommand := Seq(
+      "cozy",
+      "--runtime",
+      ProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "build.cozyVersion")
+    ),
     cozyManifestMetadata ++=
       cozyProjectMetadata.value.mapUnder("packaging.car.manifest_metadata") ++
         Map("component" -> ProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "project.component.name"))

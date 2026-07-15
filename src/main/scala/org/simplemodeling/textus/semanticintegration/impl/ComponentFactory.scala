@@ -67,7 +67,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
 /*
  * @since   May. 15, 2026
  *  version Jun. 28, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory {
@@ -430,7 +430,8 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       exec_from {
         val result = _component_catalog.getComponent(
           _required_string(action.record, "name"),
-          _optional_string(action.record, "version")
+          _optional_string(action.record, "version"),
+          _optional_string(action.record, "kind")
         )
         Consequence.success(OperationResponse(_component_reference_lookup_record(result)))
       }
@@ -796,21 +797,20 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
       McpToolDescriptor(
         "sie.getComponentReference",
         "Return one BoK-managed CAR or SAR existence reference for CBD catalog handoff.",
-        """{"type":"object","required":["name"],"properties":{"name":{"type":"string"},"version":{"type":"string"}}}"""
+        """{"type":"object","required":["name"],"properties":{"name":{"type":"string"},"version":{"type":"string"},"kind":{"type":"string"}}}"""
       )
     )
 
   private def _parse_arguments(arguments: Option[String]): Consequence[JsonObject] =
     arguments match {
       case Some(value) =>
-        parse(value) match {
-          case Right(json) =>
+        parse(value).fold(
+          error => Consequence.failure(error.getMessage),
+          json =>
             json.asObject
               .map(Consequence.success)
               .getOrElse(Consequence.failure("arguments must be a JSON object"))
-          case Left(error) =>
-            Consequence.failure(error.getMessage)
-        }
+        )
       case None =>
         Consequence.success(JsonObject.empty)
     }
@@ -995,7 +995,11 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
             _mcp_success(
               name,
               _component_reference_lookup_json(
-                _component_catalog.getComponent(componentname, _json_string(args, "version"))
+                _component_catalog.getComponent(
+                  componentname,
+                  _json_string(args, "version"),
+                  _json_string(args, "kind")
+                )
               ).noSpaces
             )
           case None =>
