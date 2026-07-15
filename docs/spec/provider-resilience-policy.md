@@ -1,0 +1,81 @@
+# Provider Resilience Policy
+
+## Status
+
+This document defines the Phase 5 provider resilience contract. The bounded
+policy model and deterministic circuit state machine are implemented. Runtime
+configuration, ActionCall clock propagation, and HTTP execution wiring remain
+open under `P5-30`; these property names are not active configuration until that
+wiring is complete.
+
+## Ownership
+
+SIE owns resilience policy for the Fuseki RDF DB and Chroma Vector DB provider
+adapters. CNCF owns the `ExecutionContext`, runtime clock selection, internal
+clock DSL, provider call execution, HTTP driver, and observability mechanisms.
+
+SIE must not read `Clock.systemUTC()`, `Instant.now()`, or another ambient clock
+for retry or circuit decisions. An ActionCall obtains time through
+`current_instant` and passes that execution time to the provider boundary.
+
+## Configuration Contract
+
+The complete provider policy uses the following common properties and
+equivalent uppercase underscore environment names:
+
+| Property | Minimum | Maximum | Default |
+| --- | ---: | ---: | ---: |
+| `textus.sie.provider.timeout-seconds` | 1 | 120 | 5 |
+| `textus.sie.provider.max-retries` | 0 | 5 | 2 |
+| `textus.sie.provider.initial-backoff-millis` | 1 | 60000 | 100 |
+| `textus.sie.provider.max-backoff-millis` | initial backoff | 60000 | 1000 |
+| `textus.sie.provider.circuit-failure-threshold` | 1 | 20 | 3 |
+| `textus.sie.provider.circuit-open-millis` | 100 | 300000 | 30000 |
+
+Invalid policy values fail provider construction. They must not be silently
+clamped, converted to unbounded work, or replaced with defaults after a caller
+explicitly supplied them.
+
+## Retry And Backoff
+
+- Timeout applies to each provider attempt, not to an unbounded operation.
+- `max-retries` counts additional attempts after the initial attempt.
+- Retry backoff doubles from `initial-backoff-millis` and is capped by
+  `max-backoff-millis`.
+- A retry occurs only for an explicitly classified transient transport or
+  provider response. Invalid requests, authorization failures, parse failures,
+  compatibility failures, and other permanent outcomes are not retried.
+- Backoff scheduling uses the CNCF execution clock and execution mechanism; a
+  provider adapter must not call `Thread.sleep` directly.
+
+## Circuit Breaker
+
+- Circuit state is owned by one configured provider instance.
+- Closed state counts consecutive terminal provider-call failures. A successful
+  call resets the count.
+- Reaching `circuit-failure-threshold` opens the circuit until the caller's
+  execution instant reaches the configured open deadline.
+- An open circuit rejects calls without HTTP work.
+- At the deadline, exactly one call becomes a half-open probe. Concurrent calls
+  remain rejected until that probe records success or failure.
+- A successful probe closes and resets the circuit. A failed probe starts a
+  complete new open interval.
+
+`ProviderCircuitBreaker` receives `Instant` explicitly. This makes offset and
+manual CNCF clocks authoritative and allows deterministic tests without a
+fixed production clock.
+
+## Completion Boundary
+
+The policy model and state transitions alone do not complete `P5-30`. Closure
+also requires:
+
+- loading and validating all properties through the component configuration
+  boundary;
+- passing ActionCall `current_instant` and provider execution context through
+  SemanticIntegrationRuntime to Fuseki and Chroma;
+- executing classified retries and capped backoff through CNCF mechanisms;
+- applying circuit admission before HTTP work and recording terminal outcomes;
+- deterministic adapter tests proving attempt counts, timeout propagation,
+  retry classification, backoff, open rejection, half-open recovery, and
+  independent RDF/Vector circuit state.

@@ -421,3 +421,24 @@ Reference-only and independent-CBD evidence recorded on 2026-07-15 JST:
 - This evidence completes `P5-24` and Subphase 5.2. The next implementation
   boundary is Subphase 5.3 `P5-30`, deterministic bounded provider timeout,
   retry, backoff, and circuit-breaker policy.
+
+Provider resilience foundation evidence recorded on 2026-07-15 JST:
+
+- `ProviderResiliencePolicy` defines validated finite bounds for per-attempt
+  timeout, retry count, exponential capped backoff, circuit failure threshold,
+  and circuit open duration. Invalid and internally inconsistent values cannot
+  become executable policy.
+- `ProviderCircuitBreaker` implements closed, open, and single-probe half-open
+  admission with caller-supplied `Instant` values. It has no ambient system or
+  fixed production clock, so CNCF offset/manual execution time can remain the
+  authority when the adapter wiring is added.
+- `ProviderResilienceSpec` passed four executable scenarios covering inclusive
+  policy boundaries, invalid policy rejection, threshold opening, deadline
+  admission, concurrent half-open rejection, failed-probe reopening, and
+  successful recovery.
+- `docs/spec/provider-resilience-policy.md` records the canonical future
+  property names, bounds, retry classification, circuit ownership, CNCF clock
+  rule, and the remaining HTTP/ActionCall integration boundary.
+- This checkpoint does not complete `P5-30`. Provider configuration loading,
+  ActionCall execution-context propagation, classified HTTP retries/backoff,
+  and Fuseki/Chroma circuit wiring remain the next bounded slice.
