@@ -184,5 +184,23 @@ Setup evidence recorded on 2026-07-15 JST:
   `CozyBokProjectSpec` passed all 37 tests, including generated CAR/SAR
   existence-index coverage.
 - These commands are setup verification, not accepted component-design
-  sessions. The duration and session counters remain at zero until a real
-  design task is recorded with the session protocol.
+  sessions.
+
+## Sustained Use Evidence
+
+Evidence recorded on 2026-07-15 JST:
+
+- `P45-20260715-001` used Codex for a real RDF-oriented component-design
+  decision. Codex selected SIE terminology and component-reference tools,
+  preserved the same-name CAR/SAR distinction, and handed the exact CAR
+  identity to CBD Support for usage evidence.
+- The session accepted reuse of
+  `knowledgehub/nict-knowledgehub:car@0.1.0-smoke` subject to ABI validation. It
+  explicitly separated exact curated facts from low-score deterministic usage
+  inference and retained missing ABI, schema, runtime, dependency, and SAR
+  detail uncertainty.
+- Provider publication and direct handoff probes passed before and after the
+  session. The five MCP calls and final design report completed in approximately
+  57 seconds, and owned processes were cleaned up successfully.
+- The aggregate ledger now contains one accepted-with-debt session on one
+  calendar day. No sustained-use checklist threshold is complete yet.

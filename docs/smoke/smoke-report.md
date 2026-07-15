@@ -7,23 +7,23 @@ use `smoke-session-template.md` or linked dated notes.
 
 ## Trial Window
 
-- First accepted session:
-- Last accepted session:
-- Calendar-day span:
-- Accepted sessions: 0 / 20 minimum
-- Accepted-with-debt sessions:
-- Failed sessions:
+- First accepted session: 2026-07-15 JST
+- Last accepted session: 2026-07-15 JST
+- Calendar-day span: 1
+- Accepted sessions, including accepted-with-debt: 1 / 20 minimum
+- Accepted-with-debt sessions: 1
+- Failed sessions: 0
 
 ## Scenario Coverage
 
 | Scenario | Accepted count | Required | Evidence |
 | --- | ---: | ---: | --- |
-| Terminology grounding | 0 | 3 | |
-| CAR discovery | 0 | 3 | |
-| SAR discovery | 0 | 3 | |
+| Terminology grounding | 1 | 3 | `P45-20260715-001` |
+| CAR discovery | 1 | 3 | `P45-20260715-001` |
+| SAR discovery | 1 | 3 | `P45-20260715-001` |
 | Ambiguity | 0 | 3 | |
 | No-match | 0 | 3 | |
-| SIE-to-CBD detail handoff | 0 | representative | |
+| SIE-to-CBD detail handoff | 1 | representative | `P45-20260715-001` |
 | Provider degradation/recovery | 0 | 1 | |
 | BoK refresh/replacement | 0 | 1 | |
 | Explicit HtmlIndexer boundary | 0 | 1 | |
@@ -35,7 +35,9 @@ use `smoke-session-template.md` or linked dated notes.
   sessions.
 - Knowledge/evidence quality: SIE retained CAR/SAR existence-only evidence;
   CBD returned four usage references for the selected CAR.
-- Ranking and response-size observations:
+- Ranking and response-size observations: exact SIE matches remained distinct
+  from CBD's low-score deterministic operation inferences; the final report
+  retained all evidence and uncertainty without exposing raw provider payloads.
 - Information gaps: the local smoke CAR has no ABI manifest and its component
   descriptor has no version; the catalog path version remains observable.
 - SIE/CBD ownership observations: the Codex handoff used only the SIE response
@@ -45,7 +47,8 @@ use `smoke-session-template.md` or linked dated notes.
 
 - Provider availability and recovery: normal Fuseki/Chroma-backed publication
   is complete; the required degradation/recovery exercise remains open.
-- Latency observations:
+- Latency observations: session `P45-20260715-001` completed five MCP calls and
+  its design report in approximately 57 seconds.
 - Refresh and dataset ownership: CAR and SAR sharing one name now retain
   distinct kind-qualified RDF and Vector identities.
 - Configuration and cleanup: loopback ports, PID ledger, source locations,
@@ -61,6 +64,7 @@ use `smoke-session-template.md` or linked dated notes.
 | `SMOKE-002` | P1 | Same-name CAR/SAR profiles collided in RDF and Vector provider identities. | SIE | fixed | Phase 4.5 fix | Kind-qualified projection spec and successful two-component publication on 2026-07-15 |
 | `SMOKE-003` | P2 | CNCF MCP projection omits `readOnlyHint`, so non-interactive Codex requires an exact-server approval override. | CNCF | open | Phase 5 `P5-22` | Codex cancellation without override and seven successful calls with bounded approval on 2026-07-15 |
 | `SMOKE-004` | P2 | CBD token matching does not match `nict knowledgehub` to `nict-knowledgehub`. | CBD Support | open | CBD Support backlog | Actual-catalog no-match with informal spelling; exact identity succeeds |
+| `SMOKE-005` | P2 | SIE exposes the actual SAR existence record but the Cozy BoK output has no corresponding rich SAR machine index for CBD detail. | Cozy | open | Producer contract clarification, then Phase 5 | `P45-20260715-001` |
 
 ## Regression Evidence
 
@@ -86,8 +90,8 @@ use `smoke-session-template.md` or linked dated notes.
   term, and component calls returned matched results and status was healthy.
 - Codex handoff: RDF term matched, CAR reference matched at
   `0.1.0-smoke`, CBD usage matched, and four evidence references were returned.
-- Accepted design-session count remains zero because setup probes do not meet
-  the real design-task criterion.
+- Setup probes remain excluded from the count. The first real design session is
+  recorded separately as `P45-20260715-001`.
 
 ## Phase 5 Input
 
