@@ -483,3 +483,20 @@ Evidence recorded on 2026-07-15 JST:
 - The aggregate is fifteen accepted-with-debt sessions on one calendar day.
   Duration, total-session, five-business-day stability, and final closure gates
   remain open. Phase 5 has not started.
+- `P45-20260715-016` designed a bilingual terminology normalizer for
+  code-review comments and tested registered readings against inferred
+  paraphrases.
+- `Embedding` and `エンベディング` independently resolved to exact
+  `technology:embedding`. `意味ベクトル` remained exact no-match while its
+  semantic candidates ranked RDF above Embedding, and unregistered
+  `アールディーエフ` also remained no-match.
+- Codex chose `dataset_id + canonical_id` for canonical caching and kept
+  original input, advisory candidates, and no-match state separate. Only an
+  exact server-confirmed identity may populate the canonical cache; inferred
+  relevance cannot create a translation or alias.
+- Eight read-only SIE calls completed without retry. Final actual-BoK,
+  provider, and CBD handoff checks passed, and owned-process cleanup removed
+  the state file and all three listeners.
+- The aggregate is sixteen accepted-with-debt sessions on one calendar day.
+  Duration, total-session, five-business-day stability, and final closure gates
+  remain open. Phase 5 has not started.
