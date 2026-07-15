@@ -402,3 +402,22 @@ Evidence recorded on 2026-07-15 JST:
 - The aggregate is eleven accepted-with-debt sessions on one calendar day.
   Duration, total-session, five-business-day stability, and final closure gates
   remain open. Phase 5 has not started.
+- `P45-20260715-012` tested whether a component could declare a dependency on
+  a dedicated Embedding-provider CAR. Semantic search returned
+  `nict-knowledgehub` as a candidate, while exact lookup returned no-match for
+  `embedding-provider:car` and preserved the candidate's different exact
+  identity.
+- CBD confirmed the candidate as a broader Knowledge CAR with ingestion,
+  search, and evaluation operations. Codex rejected the dedicated provider
+  dependency and did not promote embedding-related tags or similarity into a
+  provider identity or contract.
+- Codex omitted the requested exact `explainTerm` call after `searchTerms` had
+  already returned an exact canonical definition and evidence. The accepted
+  decision remained grounded; recurrence is being monitored before this is
+  classified as wrong tool selection.
+- Eight read-only calls completed. Unrelated Codex remote plugin, analytics,
+  Apps MCP, and sampling transport warnings did not affect local SIE or CBD
+  calls. Final probes and owned-process cleanup passed.
+- The aggregate is twelve accepted-with-debt sessions on one calendar day.
+  Duration, total-session, five-business-day stability, and final closure gates
+  remain open. Phase 5 has not started.
