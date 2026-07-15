@@ -3,10 +3,7 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Current step: Subphase 5.3 Runtime and provider hardening. `P5-30`, `P5-31`,
-  `P5-32`, and `P5-33` are complete. `P5-34`
-  has provider and retrieval CallTree correlation plus CNCF structured-event
-  attribute and bounded generic component-metric foundations. SIE provider and
-  retrieval bindings remain. The `P5-35` query-limit,
+  `P5-32`, `P5-33`, and `P5-34` are complete. The `P5-35` query-limit,
   chunk-size/overlap, per-document indexing-capacity, and aggregate provider-
   capacity, complete rebuild lifecycle, and production embedding slices are
   complete. `P5-35` and `P5-43` are closed.
@@ -1131,3 +1128,26 @@ Bounded component-metric foundation recorded on 2026-07-16 JST:
   not close the item. SIE must next emit safe provider and retrieval structured
   events and metrics for attempts, retries, latency, circuit rejection,
   provider availability, and partial retrieval outcomes.
+
+Provider observability completion recorded on 2026-07-16 JST:
+
+- `SemanticObservability` is the only SIE binding from provider/retrieval
+  execution to CNCF structured events and `ComponentMetricsRegistry`. It uses
+  caller-owned `ExecutionContext.observability` and `ExecutionContext.clock`;
+  it does not construct a second context or use a system clock.
+- `semantic.provider.completed` and `semantic.retrieval.completed` emit only
+  allowlisted operational fields. Fixed, bounded metrics cover provider
+  attempts, retries, latency, circuit rejection, availability, and complete,
+  partial, or unavailable retrieval outcomes. Every declaration fixes the
+  `component=textus-semantic-integration-engine` identity label and a 128-series
+  limit.
+- `ProviderHttpExecutorSpec` passed 3/3 scenarios, including retry, circuit
+  rejection, metrics, structured event output, and URL/header/body exclusion.
+  `SemanticIntegrationRuntimeInvocationSpec` passed 4/4 scenarios, including
+  partial and unavailable retrieval, metrics/event output, and query/source/
+  provider-response exclusion.
+- `sbt --batch cozyBuildCAR` built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car` after the
+  observability binding.
+- The normative event, metric, clock, and sensitive-data contract is recorded
+  in `docs/spec/provider-observability.md`. This completes `P5-34`.

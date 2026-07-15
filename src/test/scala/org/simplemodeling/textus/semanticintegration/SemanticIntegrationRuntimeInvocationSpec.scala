@@ -4,6 +4,8 @@ import java.time.{Duration, Instant}
 import scala.collection.mutable.ArrayBuffer
 import org.goldenport.Consequence
 import org.goldenport.cncf.context.ExecutionContext
+import org.goldenport.cncf.log.{LogBackend, LogBackendHolder, StructuredLogEvent}
+import org.goldenport.cncf.metrics.ComponentMetricsRegistry
 import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -148,27 +150,58 @@ final class SemanticIntegrationRuntimeInvocationSpec
           ExecutionContext.create(),
           enabled = true
         )
+        SemanticObservabilitySpecSupport.exclusive {
+          val backend = new StructuredMemoryBackend
+          ComponentMetricsRegistry.shared.clear()
+          LogBackendHolder.install(backend)
 
-        When("query continues through RDF after the Vector provider failure")
-        val result = runtime.query(
-          ProviderInvocation(control, context),
-          querytext,
-          None,
-          Some(3)
-        ).TAKE
+          try {
+            When("query continues through RDF after the Vector provider failure")
+            val result = runtime.query(
+              ProviderInvocation(control, context),
+              querytext,
+              None,
+              Some(3)
+            ).TAKE
 
-        Then("the successful partial result and both provider outcomes are correlated")
-        result.rdfResults.map(_.id) shouldBe Vector("confidential-entity")
-        val calltree = context.observability.callTreeContext.build()
-          .getOrElse(fail("calltree missing"))
-          .toRecord
-          .print
-        calltree should include ("retrieval_outcome=partial")
-        calltree should include ("rdf_outcome=success")
-        calltree should include ("vector_outcome=failure")
-        calltree should include ("provider=chroma")
-        calltree should not include querytext
-        calltree should not include responsebody
+            Then("the successful partial result and both provider outcomes are correlated")
+            result.rdfResults.map(_.id) shouldBe Vector("confidential-entity")
+            val calltree = context.observability.callTreeContext.build()
+              .getOrElse(fail("calltree missing"))
+              .toRecord
+              .print
+            calltree should include ("retrieval_outcome=partial")
+            calltree should include ("rdf_outcome=success")
+            calltree should include ("vector_outcome=failure")
+            calltree should include ("provider=chroma")
+            calltree should not include querytext
+            calltree should not include responsebody
+
+            And("the partial outcome is exported as a bounded metric and safe structured event")
+            val metrics = ComponentMetricsRegistry.shared.snapshot()
+            val retrieval = metrics.find(x =>
+              x.name == "semantic.retrieval.request" &&
+                x.labels.get("outcome").contains("partial")
+            )
+              .getOrElse(fail("retrieval metric missing"))
+            retrieval.labels.get("outcome") shouldBe Some("partial")
+            retrieval.labels.get("rdf_outcome") shouldBe Some("success")
+            retrieval.labels.get("vector_outcome") shouldBe Some("failure")
+            val events = backend.events.filter(x =>
+              x.message.contains("semantic.retrieval.completed") &&
+                x.attributes.print.contains("outcome=partial")
+            )
+            events should have size 1
+            val eventtext = events.head.attributes.print
+            eventtext should include ("outcome=partial")
+            eventtext should not include querytext
+            eventtext should not include responsebody
+            eventtext should not include "confidential-entity"
+          } finally {
+            ComponentMetricsRegistry.shared.clear()
+            LogBackendHolder.reset()
+          }
+        }
       }
 
       "correlates RDF query and explanation without exposing semantic identifiers" in {
@@ -319,5 +352,21 @@ final class SemanticIntegrationRuntimeInvocationSpec
     }
 
     def delays: Vector[Duration] = _delays.toVector
+  }
+
+  private final class StructuredMemoryBackend extends LogBackend {
+    private val _events = ArrayBuffer.empty[StructuredLogEvent]
+
+    def events: Vector[StructuredLogEvent] = _events.synchronized {
+      _events.toVector
+    }
+
+    override def logStructured(event: StructuredLogEvent): Unit = _events.synchronized {
+      _events += event
+    }
+
+    def writeLine(line: String): Unit = {
+      val _ = line
+    }
   }
 }

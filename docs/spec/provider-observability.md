@@ -5,11 +5,11 @@
 This document defines the Phase 5 provider observability contract. Provider
 HTTP execution and each admitted attempt are correlated with the caller-owned
 CNCF CallTree. Semantic query and explanation correlate their RDF and Vector
-outcomes in the same CallTree. CNCF structured backends can now receive the
-caller-supplied `Record` attributes through `StructuredLogEvent`; SIE event
-binding remains open under `P5-34`. CNCF also provides the bounded
-`ComponentMetricsRegistry` and publishes its entries through the `component`
-runtime-metric scope; SIE provider and retrieval bindings remain open.
+outcomes in the same CallTree. SIE emits the corresponding safe structured
+events through the caller-owned `ExecutionContext`. It records bounded provider
+and retrieval metrics exclusively through CNCF `ComponentMetricsRegistry`,
+which publishes entries through the `component` runtime-metric scope. This
+completes `P5-34`.
 
 ## Ownership
 
@@ -20,6 +20,31 @@ structured logging, and metrics integration.
 SIE records observations only through the `ExecutionContext` supplied by the
 calling ActionCall. It must not create an independent observability context for
 provider work or retries.
+
+## Structured Event and Metric Contract
+
+SIE emits `semantic.provider.completed` after each provider execution. Its
+allowlisted attributes are component identity, provider identity, HTTP method,
+outcome, admission, final circuit state, reachability, HTTP status, attempt
+count, retry count, initial circuit state, and circuit revision. Each admitted
+attempt contributes `semantic.provider.attempt`; the outer execution contributes
+`semantic.provider.request`, `semantic.provider.retry` when a retry occurred,
+`semantic.provider.circuit_rejection` when admission was rejected, and
+`semantic.provider.availability` when reachability was observed.
+
+SIE emits `semantic.retrieval.completed` after each execution-aware query, RDF
+query, or explanation. Its allowlisted attributes are component identity,
+operation, retrieval outcome, RDF and Vector outcomes, applicable source scope,
+status, final semantic outcome, and aggregate/provider result counts. The same
+fixed labels record `semantic.retrieval.request`; `outcome=partial` and
+`outcome=unavailable` are retained as bounded metric series.
+
+Every metric declaration fixes its name, permitted labels, a maximum of 128
+series, and the `component=textus-semantic-integration-engine` identity label.
+Provider and retrieval durations use `ExecutionContext.clock`, never a system
+clock. The event and metric helpers select only the listed attributes; they do
+not accept URLs, text payloads, headers, identifiers, exceptions, or provider
+diagnostics.
 
 ## CallTree Contract
 
@@ -84,7 +109,9 @@ defense in depth and is not authorization to add unrestricted provider data.
 - an open circuit rejects work without an attempt and a later half-open probe
   records its transition to closed;
 - URL path/query data, response body, and authorization-header values do not
-  appear in the rendered CallTree.
+  appear in the rendered CallTree, structured event, or metric labels;
+- retry attempt, retry, latency, provider availability, and circuit-rejection
+  metrics use the corresponding fixed labels.
 
 `SemanticIntegrationRuntimeInvocationSpec` proves:
 
@@ -94,22 +121,16 @@ defense in depth and is not authorization to add unrestricted provider data.
 - complete, partial, and unavailable outcomes retain the applicable provider
   outcomes and observed counts;
 - query text, source identity, entity type, entity identity, and provider
-  response content do not appear in the rendered CallTree.
+  response content do not appear in the rendered CallTree or structured event;
+- the partial retrieval metric carries only complete/partial/unavailable and
+  provider outcome labels.
 
 ## Completion Boundary
-
-This CallTree and CNCF structured-event slice does not complete `P5-34`.
-Closure additionally requires:
-
-- SIE provider and retrieval structured events with the same safe correlation
-  keys;
-- bounded metrics for attempts, retry, latency, circuit rejection, provider
-  availability, and partial retrieval outcomes;
-- executable sensitive-data controls covering every logging, metric-label, and
-  diagnostic export path.
 
 `ComponentMetricsRegistry` is the only generic metric path permitted for those
 SIE metrics. Each SIE declaration must fix its metric name, allowed labels, and
 bounded series limit, and must include the fixed `component` identity label.
 Labels outside that declaration are rejected before they reach the runtime
-dashboard or OpenTelemetry exporter.
+dashboard or OpenTelemetry exporter. The provider and retrieval specs exercise
+the CallTree, structured-event, and metric-label exports with representative
+sensitive inputs, closing `P5-34`.

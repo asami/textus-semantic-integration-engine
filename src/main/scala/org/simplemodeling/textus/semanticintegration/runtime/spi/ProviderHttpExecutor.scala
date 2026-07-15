@@ -5,6 +5,7 @@ import org.goldenport.Consequence
 import org.goldenport.cncf.context.ExecutionContext
 import org.simplemodeling.textus.semanticintegration.runtime.{
   SemanticHttp,
+  SemanticObservability,
   SemanticHttpResponse
 }
 
@@ -195,6 +196,7 @@ private[semanticintegration] final class ProviderHttpExecutor(
     body: Option[String],
     headers: () => Consequence[Map[String, String]]
   ): Consequence[String] = {
+    val startedat = executioncontext.clock.instant()
     val calltree = executioncontext.observability.callTreeContext
     val circuitbefore = _executor.circuitSnapshot
     var attemptcount = 0
@@ -229,24 +231,41 @@ private[semanticintegration] final class ProviderHttpExecutor(
           timeout
         )
       }
+      val attributes = _execution_attributes(
+        result,
+        circuitbefore,
+        observation,
+        attemptcount
+      )
       if (calltree.isEnabled)
-        calltree.leave(_execution_attributes(
-          result,
-          circuitbefore,
-          observation,
-          attemptcount
-        ))
+        calltree.leave(attributes)
+      SemanticObservability.providerExecution(
+        executioncontext,
+        providername,
+        _method_label(method),
+        attributes,
+        startedat
+      )
       result
     } catch {
       case NonFatal(e) =>
+        val attributes = Map(
+          "outcome" -> "exception",
+          "attempt_count" -> attemptcount.toString,
+          "retry_count" -> Math.max(0, attemptcount - 1).toString,
+          "admission" -> (if (attemptcount == 0) "rejected" else "admitted"),
+          "circuit_after" -> _circuit_label(_executor.circuitSnapshot.state),
+          "circuit_revision" -> _executor.circuitSnapshot.revision.toString
+        )
         if (calltree.isEnabled)
-          calltree.leave(Map(
-            "outcome" -> "exception",
-            "attempt_count" -> attemptcount.toString,
-            "retry_count" -> Math.max(0, attemptcount - 1).toString,
-            "circuit_state" -> _circuit_label(_executor.circuitSnapshot.state),
-            "circuit_revision" -> _executor.circuitSnapshot.revision.toString
-          ))
+          calltree.leave(attributes)
+        SemanticObservability.providerExecution(
+          executioncontext,
+          providername,
+          _method_label(method),
+          attributes,
+          startedat
+        )
         throw e
     }
   }
@@ -260,6 +279,7 @@ private[semanticintegration] final class ProviderHttpExecutor(
     attemptnumber: Int,
     timeout: java.time.Duration
   ): Consequence[String] = {
+    val startedat = executioncontext.clock.instant()
     val calltree = executioncontext.observability.callTreeContext
     if (calltree.isEnabled)
       calltree.enter("provider-http-attempt", Map(
@@ -281,24 +301,38 @@ private[semanticintegration] final class ProviderHttpExecutor(
         )
         transport.execute(request).flatMap(_.requireSuccess(url))
       }
+      val attributes = result match {
+        case Consequence.Success(_) => Map("outcome" -> "success")
+        case Consequence.Failure(conclusion) => Map(
+          "outcome" -> "failure",
+          "status" -> conclusion.status.webCode.code.toString,
+          "failure_disposition" -> _disposition_label(
+            ProviderFailureDisposition.classify(conclusion)
+          )
+        )
+      }
       if (calltree.isEnabled)
-        result match {
-          case Consequence.Success(_) =>
-            calltree.leave(Map("outcome" -> "success"))
-          case Consequence.Failure(conclusion) =>
-            calltree.leave(Map(
-              "outcome" -> "failure",
-              "status" -> conclusion.status.webCode.code.toString,
-              "failure_disposition" -> _disposition_label(
-                ProviderFailureDisposition.classify(conclusion)
-              )
-            ))
-        }
+        calltree.leave(attributes)
+      SemanticObservability.providerAttempt(
+        executioncontext,
+        providername,
+        _method_label(method),
+        attributes,
+        startedat
+      )
       result
     } catch {
       case NonFatal(e) =>
+        val attributes = Map("outcome" -> "exception")
         if (calltree.isEnabled)
-          calltree.leave(Map("outcome" -> "exception"))
+          calltree.leave(attributes)
+        SemanticObservability.providerAttempt(
+          executioncontext,
+          providername,
+          _method_label(method),
+          attributes,
+          startedat
+        )
         throw e
     }
   }

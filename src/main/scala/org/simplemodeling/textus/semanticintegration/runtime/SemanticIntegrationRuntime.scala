@@ -664,6 +664,7 @@ final class SemanticIntegrationRuntime(
     invocation match {
       case None => body._1
       case Some(x) =>
+        val startedat = x.executioncontext.clock.instant()
         val calltree = x.executioncontext.observability.callTreeContext
         val sourceattributes = sourcefiltered.map(y => Map(
           "source_scope" -> (if (y) "filtered" else "all")
@@ -678,19 +679,40 @@ final class SemanticIntegrationRuntime(
           ) ++ sourceattributes)
         try {
           val (result, attributes) = body
+          val outcomeattributes = attributes ++ (result match {
+            case Consequence.Success(_) => Map("outcome" -> "success")
+            case Consequence.Failure(conclusion) => Map(
+              "outcome" -> "failure",
+              "status" -> conclusion.status.webCode.code.toString
+            )
+          })
           if (calltree.isEnabled)
-            calltree.leave(attributes ++ (result match {
-              case Consequence.Success(_) => Map("outcome" -> "success")
-              case Consequence.Failure(conclusion) => Map(
-                "outcome" -> "failure",
-                "status" -> conclusion.status.webCode.code.toString
-              )
-            }))
+            calltree.leave(outcomeattributes)
+          SemanticObservability.retrieval(
+            x.executioncontext,
+            operation,
+            sourceattributes,
+            outcomeattributes,
+            startedat
+          )
           result
         } catch {
           case NonFatal(e) =>
+            val attributes = Map(
+              "outcome" -> "exception",
+              "retrieval_outcome" -> "unavailable",
+              "rdf_outcome" -> "unknown",
+              "vector_outcome" -> "unknown"
+            )
             if (calltree.isEnabled)
-              calltree.leave(Map("outcome" -> "exception"))
+              calltree.leave(attributes)
+            SemanticObservability.retrieval(
+              x.executioncontext,
+              operation,
+              sourceattributes,
+              attributes,
+              startedat
+            )
             throw e
         }
     }

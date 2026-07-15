@@ -68,7 +68,7 @@ Closure condition:
   idempotent across partial failures, retries, rebuilds, and cleanup.
 - [x] `P5-33` Credential, secret, TLS, and outbound-origin policy is documented
   and validated without leaking sensitive values.
-- [ ] `P5-34` Structured logs, metrics, and CallTree/diagnostic correlation make
+- [x] `P5-34` Structured logs, metrics, and CallTree/diagnostic correlation make
   provider and retrieval failures observable with sensitive-data controls.
 - [x] `P5-35` Query limits, chunking, capacity, rebuild, and production
   embedding configuration have documented operational bounds.
