@@ -32,7 +32,7 @@ Closure condition:
 
 ## Canonical Full-Surface CAR ABI
 
-- [ ] `P5-10` Cozy generates the current ABI from canonical CML/model metadata
+- [x] `P5-10` Cozy generates the current ABI from canonical CML/model metadata
   rather than from handwritten SIE JSON or generated Scala parsing.
 - [ ] `P5-11` The ABI contains complete component, service/operation signature,
   request/response type, entity-field, and dependency-range surfaces.

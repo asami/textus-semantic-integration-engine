@@ -199,3 +199,19 @@ Start evidence recorded on 2026-07-15 JST:
   closure checkpoint passed review, normal CAR lint, and the 81-test SIE suite.
 - Phase 5 is `IN_PROGRESS`. Subphase 5.1 owns the first implementation slice;
   no `P5-10` through `P5-14` completion is claimed by this status transition.
+
+Subphase 5.1 evidence recorded on 2026-07-15 JST:
+
+- Cozy commit `ae5ea72` derives CAR ABI operation signatures and entity
+  identities from generated `cozy.cml.model-metadata.v1` documents, rejects
+  missing or incompatible canonical metadata for CML CARs, and does not parse
+  generated Scala or require handwritten SIE ABI JSON.
+- sbt-cozy commit `4799ff4` preserves one or several generated model metadata
+  documents as deterministic CAR packaging side outputs.
+- `sbt --batch "testOnly cozy.CozyArchivePackagerSpec"` passed 30 tests in the
+  Cozy repository.
+- `sbt --batch "testOnly org.goldenport.cozy.CozyDelegatedGeneratorSpec"`
+  passed 14 tests in the sbt-cozy repository.
+- This evidence completes `P5-10` only. SIE still uses sbt-cozy `0.1.14`, and
+  its current CAR remains skeletal until the `0.1.15-SNAPSHOT` bridge is
+  adopted and `P5-11` / `P5-12` verification passes.

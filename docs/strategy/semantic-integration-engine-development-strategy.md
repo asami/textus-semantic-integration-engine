@@ -246,7 +246,9 @@ Subphase 5.1 canonical full-surface CAR ABI generation.
 Phase 4: Development/Demo Verification Surface and Phase 4.5: Operational Smoke
 Trial are complete. Phase 5: Product Integration and Runtime Hardening is the
 active development focus. Its first implementation boundary is Subphase 5.1
-canonical full-surface CAR ABI generation (`P5-10` through `P5-14`).
+canonical full-surface CAR ABI generation. Canonical Cozy model-to-ABI
+generation (`P5-10`) is complete; complete SIE surfaces and sbt-cozy/CAR
+transport (`P5-11` through `P5-14`) remain active.
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:
