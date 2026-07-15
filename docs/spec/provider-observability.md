@@ -5,8 +5,9 @@
 This document defines the Phase 5 provider observability contract. Provider
 HTTP execution and each admitted attempt are correlated with the caller-owned
 CNCF CallTree. Semantic query and explanation correlate their RDF and Vector
-outcomes in the same CallTree. Structured logging/events and metrics remain
-open under `P5-34`.
+outcomes in the same CallTree. CNCF structured backends can now receive the
+caller-supplied `Record` attributes through `StructuredLogEvent`; SIE event
+binding and bounded metrics remain open under `P5-34`.
 
 ## Ownership
 
@@ -95,10 +96,11 @@ defense in depth and is not authorization to add unrestricted provider data.
 
 ## Completion Boundary
 
-This CallTree slice does not complete `P5-34`. Closure additionally requires:
+This CallTree and CNCF structured-event slice does not complete `P5-34`.
+Closure additionally requires:
 
-- structured provider and retrieval logging/events with the same safe
-  correlation keys;
+- SIE provider and retrieval structured events with the same safe correlation
+  keys;
 - bounded metrics for attempts, retry, latency, circuit rejection, provider
   availability, and partial retrieval outcomes;
 - executable sensitive-data controls covering every logging, metric-label, and

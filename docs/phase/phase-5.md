@@ -770,14 +770,18 @@ Semantic retrieval CallTree progress recorded on 2026-07-16 JST:
 
 Observability framework dependency recorded on 2026-07-16 JST:
 
-- CNCF `ObservabilityContext.emit*` accepts a structured `Record`, but the
-  current logging backend does not export those attributes. CNCF also has no
-  public generic component-metric registry for SIE-owned provider and
-  retrieval metrics.
+- CNCF `ObservabilityContext.emit*` accepts a structured `Record`, and the new
+  `StructuredLogEvent` backend contract preserves those attributes for a
+  structured backend while legacy backends retain their string-log behavior.
+  `ObservabilityEngineSpec` proves the exact `Record` reaches a structured
+  backend.
+- CNCF still has no public generic component-metric registry for SIE-owned
+  provider and retrieval metrics, and SIE does not yet emit the provider or
+  retrieval structured events through this new contract.
 - SIE does not introduce an independent logging or metrics stack because CNCF
-  owns collection and export. `P5-34` remains open until CNCF exposes the
-  required attribute-preserving event and bounded metric surfaces; the
-  existing provider/retrieval CallTree contract remains active meanwhile.
+  owns collection and export. `P5-34` remains open until the generic bounded
+  metric surface and SIE event/metric bindings are complete; the existing
+  provider/retrieval CallTree contract remains active meanwhile.
 
 Semantic retrieval query-limit progress recorded on 2026-07-16 JST:
 
