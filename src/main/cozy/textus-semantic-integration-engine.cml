@@ -488,7 +488,7 @@ JobResultResponse
 
 ##### DESCRIPTION
 
-Initialize a Fuseki dataset from SimpleModeling site JSON-LD and ontology TTL sources.
+Replace one source-owned Fuseki named graph from SimpleModeling site JSON-LD and ontology TTL sources.
 
 #### initializeChroma
 
@@ -510,7 +510,7 @@ JobResultResponse
 
 ##### DESCRIPTION
 
-Prepare the Chroma collection used for semantic document retrieval.
+Replace one source-owned Chroma document dataset used for semantic retrieval.
 
 #### rebuildChroma
 
@@ -786,6 +786,14 @@ Import, validate, resolve, confirm, publish, and optionally materialize one pape
 |------|------|--------------|
 | value | string | 1 |
 
+## ProviderDatasetId
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
 ## BokMatchKind
 
 ### ATTRIBUTE
@@ -1005,7 +1013,7 @@ Input command for MCP tool dispatch.
 
 ### DESCRIPTION
 
-Input command for Fuseki dataset initialization.
+Input command for source-owned Fuseki named-graph initialization. `dataset` selects the physical Fuseki dataset, while `datasetId` identifies the logical named graph shared with other providers.
 
 ### ATTRIBUTE
 
@@ -1013,16 +1021,17 @@ Input command for Fuseki dataset initialization.
 |------|------|--------------|
 | endpoint | string | ? |
 | dataset | string | ? |
+| datasetId | ProviderDatasetId | ? |
 | siteJsonldUrl | string | ? |
 | ontologyBaseUrl | string | ? |
 | ontologyPaths | string | ? |
-| skipIfNotEmpty | string | ? |
+| skipIfNotEmpty | boolean | ? |
 
 ## ChromaInitializationRequest
 
 ### DESCRIPTION
 
-Input command for Chroma collection initialization.
+Input command for source-owned Chroma dataset initialization. `collection` selects physical storage and `datasetId` identifies logical ownership.
 
 ### ATTRIBUTE
 
@@ -1030,6 +1039,7 @@ Input command for Chroma collection initialization.
 |------|------|--------------|
 | endpoint | string | ? |
 | collection | string | ? |
+| datasetId | ProviderDatasetId | ? |
 | mode | string | ? |
 | sourceKind | string | ? |
 | sourceUrl | string | ? |
@@ -1078,7 +1088,7 @@ Explicit input command for optional non-BoK HTML crawl and Vector DB indexing.
 | name | type | multiplicity |
 |------|------|--------------|
 | siteJsonldUrl | string | 1 |
-| datasetId | string | ? |
+| datasetId | ProviderDatasetId | ? |
 | pageLimit | int | ? |
 
 ## PaperFlowRequest

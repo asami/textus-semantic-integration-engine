@@ -269,9 +269,10 @@ provider security, retrieval/chunk/capacity/rebuild limits, and production
 embedding compatibility (`P5-31` through `P5-33` and `P5-35`). `P5-30`
 retains its CNCF bounded-delay DSL dependency, and `P5-34` retains its CNCF
 structured-event and generic component-metric dependency. Subphase 5.4 has an
-approved standalone operation disposition and provider dataset rebuild contract
-(`P5-40` and `P5-41`). The next independently executable boundary is `P5-42`,
-RDF/Vector ingest and optional HtmlIndexer administration procedures.
+approved standalone operation disposition, provider dataset rebuild contract,
+and source-owned administration procedures (`P5-40` through `P5-42`). The next
+independently executable boundary is `P5-43`, deployment configuration, startup,
+staged rollout, rollback, cleanup, and operator dry-run evidence.
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:

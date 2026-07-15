@@ -3,7 +3,6 @@ package org.simplemodeling.textus.semanticintegration.runtime
 import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
-import java.time.Instant
 import scala.util.Try
 
 import io.circe.Json
@@ -11,11 +10,15 @@ import io.circe.parser.parse
 import org.goldenport.Consequence
 import org.goldenport.cncf.context.ExecutionContext
 import org.jsoup.Jsoup
-import org.simplemodeling.textus.semanticintegration.runtime.spi.{VectorDataset, VectorDocument}
+import org.simplemodeling.textus.semanticintegration.runtime.spi.{
+  ProviderInvocation,
+  VectorDataset,
+  VectorDocument
+}
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class HtmlSiteIndexConfig(
@@ -29,18 +32,49 @@ object HtmlSiteIndexer {
   def index(
     runtime: SemanticIntegrationRuntime,
     config: HtmlSiteIndexConfig,
-    executioncontext: Option[ExecutionContext] = None
+    executioncontext: ExecutionContext
+  ): Consequence[JobResult] =
+    _index(runtime, config, executioncontext, None, None)
+
+  private[semanticintegration] def index_controlled(
+    runtime: SemanticIntegrationRuntime,
+    config: HtmlSiteIndexConfig,
+    invocation: ProviderInvocation
+  ): Consequence[JobResult] =
+    _index(
+      runtime,
+      config,
+      invocation.executioncontext,
+      Some(invocation),
+      Some(invocation.executioncontext)
+    )
+
+  private def _index(
+    runtime: SemanticIntegrationRuntime,
+    config: HtmlSiteIndexConfig,
+    executioncontext: ExecutionContext,
+    invocation: Option[ProviderInvocation],
+    httpexecutioncontext: Option[ExecutionContext]
   ): Consequence[JobResult] =
     for {
       manifesturi <- _manifest_uri(config.siteJsonldUrl)
-      manifest <- _fetch(manifesturi, config.timeoutSeconds, executioncontext)
+      manifest <- _fetch(manifesturi, config.timeoutSeconds, httpexecutioncontext)
       pageuris <- _page_uris(manifesturi, manifest, config.pageLimit)
-      documents <- _documents(pageuris, config, executioncontext)
-      mutation <- runtime.replaceVectorDataset(VectorDataset(config.datasetId, documents))
+      documents <- _documents(pageuris, config, httpexecutioncontext)
+      dataset = VectorDataset(config.datasetId, documents)
+      mutation <- invocation match {
+        case Some(x) => runtime.replaceVectorDataset(x, dataset)
+        case None => runtime.replaceVectorDataset(dataset)
+      }
+      inventory <- invocation match {
+        case Some(x) => runtime.inspectVectorDataset(x, config.datasetId)
+        case None => runtime.inspectVectorDataset(config.datasetId)
+      }
+      _ <- _verify_inventory(documents, inventory.recordIds, inventory.recordCount)
     } yield JobResult(
-      _job_id(),
+      _job_id(executioncontext),
       mutation.error.map(x => s"degraded:$x").getOrElse("indexed"),
-      mutation.recordCount
+      inventory.recordCount
     )
 
   private def _manifest_uri(value: String): Consequence[URI] =
@@ -139,8 +173,23 @@ object HtmlSiteIndexer {
       .map(x => f"${x & 0xff}%02x")
       .mkString
 
-  private def _job_id(): String =
-    s"index-html-site-${Instant.now().toEpochMilli}"
+  private def _verify_inventory(
+    documents: Vector[VectorDocument],
+    observedids: Vector[String],
+    observedcount: Int
+  ): Consequence[Unit] = {
+    val expectedids = documents.map(_.documentId).distinct.sorted
+    val actualids = observedids.sorted
+    if (actualids == expectedids && observedcount == expectedids.size)
+      Consequence.success(())
+    else
+      Consequence.stateInvalid(
+        s"HTML site Vector inventory mismatch: expected=${expectedids.size},ids=${actualids.size},count=$observedcount"
+      )
+  }
+
+  private def _job_id(executioncontext: ExecutionContext): String =
+    s"index-html-site-${executioncontext.idGeneration.opaqueId("html-site-index")}"
 
   val MAXIMUM_PAGE_LIMIT = 1000
 }

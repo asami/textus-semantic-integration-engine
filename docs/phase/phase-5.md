@@ -1044,3 +1044,25 @@ Provider dataset migration progress recorded on 2026-07-16 JST:
 - This closes `P5-41` at the provider migration contract boundary. `P5-42`
   remains responsible for concrete RDF/Vector/HtmlIndexer administration
   procedures and metadata-only defaults.
+
+Provider administration procedure progress recorded on 2026-07-16 JST:
+
+- `KnowledgeStoreAdmin.initializeFuseki` now separates the physical Fuseki
+  dataset from a stable logical `datasetId`, replaces only that source-owned
+  named graph, fails declared source fetch/load errors, and verifies its triple
+  count before success.
+- `KnowledgeStoreAdmin.initializeChroma` now replaces a source-owned
+  `VectorDataset` instead of relying on an unscoped document upsert. It retains
+  source registration for rebuild and requires exact inventory read-back.
+- `KnowledgeStoreAdmin.indexHtmlSite` uses the same Vector replacement and
+  inventory boundary. Job identity and component HTTP work use the CNCF
+  execution context; normal BoK ingestion remains metadata-only and never calls
+  HtmlIndexer.
+- `docs/spec/provider-administration-procedures.md` defines physical/logical
+  identity, operation sequence, failure behavior, MCP exclusion, and the P5-43
+  deployment-procedure boundary.
+- Focused `ComponentFactorySpec` and `HtmlSiteIndexerSpec` validation passed all
+  41 tests after CML regenerated 61 Scala sources.
+- This closes `P5-42`. `P5-43` is the next standalone migration item and owns
+  configuration, credentials, startup, staged rollout, coexistence, rollback,
+  cleanup, and a live operator dry run.

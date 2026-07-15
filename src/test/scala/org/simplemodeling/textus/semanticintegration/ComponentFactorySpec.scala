@@ -1394,13 +1394,15 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
       }
     }
 
-    "initialize Chroma indexing" which {
-      "performs source registration and indexing" in {
+    "initialize source-owned Chroma data" which {
+      "registers a rebuild source and replaces its dataset" in {
         import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
 
         Given("a Chroma-compatible HTTP endpoint and source document")
         var sourceposts = 0
-        var documentposts = 0
+        var datasetposts = 0
+        var inventoryposts = 0
+        var datasetbody = ""
         val server = _server { exchange =>
           exchange.getRequestURI.getPath match {
             case path if path.endsWith("/sources") =>
@@ -1410,14 +1412,22 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
                 200,
                 """{"status":"registered","sourceId":"ks14"}"""
               )
-            case path if path.endsWith("/documents") =>
-              documentposts += 1
+            case path if path.endsWith("/datasets/replace") =>
+              datasetposts += 1
+              datasetbody = new String(exchange.getRequestBody.readAllBytes(), "UTF-8")
               _send(
                 exchange,
                 200,
                 EmbeddingSpecSupport.compatibleResponse(
-                  """{"documentId":"ks14","chunkCount":1,"status":"indexed"}"""
+                  """{"datasetId":"urn:test:simplemodeling-site","recordCount":7,"status":"replaced"}"""
                 )
+              )
+            case path if path.endsWith("/datasets/inspect") =>
+              inventoryposts += 1
+              _send(
+                exchange,
+                200,
+                """{"datasetId":"urn:test:simplemodeling-site","documentIds":["ks14"],"recordCount":1}"""
               )
             case path if path.endsWith("/heartbeat") =>
               _send(exchange, 200, EmbeddingSpecSupport.compatibleHeartbeat())
@@ -1438,6 +1448,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
             Record.dataAuto(
               "endpoint" -> server.endpoint,
               "collection" -> "testcollection",
+              "datasetId" -> "urn:test:simplemodeling-site",
               "sourceKind" -> "ks14",
               "sourceUrl" -> s"${server.endpoint}/site.jsonld",
               "chunkSize" -> 120,
@@ -1460,13 +1471,17 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           val record =
             response.asInstanceOf[OperationResponse.RecordResponse].record
 
-          Then("it registers the source and indexes at least one document chunk")
+          Then("it registers the source and replaces one exact source-owned dataset")
           sourceposts shouldBe 1
-          documentposts shouldBe 1
+          datasetposts shouldBe 1
+          inventoryposts shouldBe 1
+          datasetbody should include("\"datasetId\":\"urn:test:simplemodeling-site\"")
+          datasetbody should include("\"documentId\":\"ks14\"")
           record should have_record_string_containing("jobId", "initialize-chroma")
-          record should have_record_string_containing("status", "indexed")
+          record should have_record_string_containing("status", "replaced")
+          record should have_record_string_containing("status", "datasetId=urn:test:simplemodeling-site")
           record should have_record_string_containing("status", "endpoint=" + server.endpoint)
-          record should have_record_int_at_least("processedCount", 1)
+          record should have_record_int_value("processedCount", 1)
         } finally {
           server.close()
         }
@@ -1486,7 +1501,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         )
         val core = ActionCall.Core(
           action,
-          ExecutionContext.create(),
+          new HttpExecution().context,
           Some(SemanticIntegrationEngineComponent()),
           None
         )
@@ -1607,21 +1622,35 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
     }
 
     "initialize Fuseki graph storage" which {
-      "loads an empty dataset through the Graph Store protocol" in {
+      "replaces one source-owned named graph through the Graph Store protocol" in {
         import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
 
-        Given("a Fuseki-compatible HTTP endpoint with an empty dataset")
+        Given("a Fuseki-compatible HTTP endpoint with an empty source-owned graph")
         var posted = 0
+        var cleared = 0
+        var querybody = ""
+        var graphquery = ""
         val server = _server { exchange =>
           exchange.getRequestURI.getPath match {
-            case "/ds/query" =>
+            case "/site.jsonld" =>
               _send(
                 exchange,
                 200,
-                """{"results":{"bindings":[{"c":{"value":"0"}}]}}"""
+                """{"@id":"urn:test:simplemodeling-site","label":"SimpleModeling"}"""
               )
+            case "/ds/query" =>
+              querybody = new String(exchange.getRequestBody.readAllBytes(), "UTF-8")
+              _send(
+                exchange,
+                200,
+                s"""{"results":{"bindings":[{"c":{"value":"${if (posted == 0) 0 else 1}"}}]}}"""
+              )
+            case "/ds/update" =>
+              cleared += 1
+              _send(exchange, 200, """{"status":"cleared"}""")
             case "/ds/data" =>
               posted += 1
+              graphquery = Option(exchange.getRequestURI.getRawQuery).getOrElse("")
               _send(exchange, 200, """{"status":"loaded"}""")
             case _ =>
               _send(exchange, 200, """{"dataset":"ds"}""")
@@ -1634,13 +1663,14 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
             Record.dataAuto(
               "endpoint" -> server.endpoint,
               "dataset" -> "ds",
-              "siteJsonldUrl" -> "http://127.0.0.1:1/missing",
-              "skipIfNotEmpty" -> "false"
+              "datasetId" -> "urn:test:simplemodeling-site",
+              "siteJsonldUrl" -> s"${server.endpoint}/site.jsonld",
+              "skipIfNotEmpty" -> false
             )
           )
           val core = ActionCall.Core(
             action,
-            ExecutionContext.create(),
+            new HttpExecution().context,
             Some(SemanticIntegrationEngineComponent()),
             None
           )
@@ -1654,10 +1684,123 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           val record =
             response.asInstanceOf[OperationResponse.RecordResponse].record
 
-          Then("it posts source data through the Graph Store protocol")
+          Then("it replaces and verifies the source-owned named graph")
           posted shouldBe 1
+          cleared shouldBe 1
+          java.net.URLDecoder.decode(querybody, "UTF-8") should include(
+            "GRAPH <urn:test:simplemodeling-site>"
+          )
+          java.net.URLDecoder.decode(graphquery, "UTF-8") shouldBe
+            "graph=urn:test:simplemodeling-site"
           record should have_record_string_containing("jobId", "initialize-fuseki")
-          record should have_record_string_containing("status", "loaded")
+          record should have_record_string_containing("status", "replaced")
+          record should have_record_string_containing("status", "datasetId=urn:test:simplemodeling-site")
+          record should have_record_int_at_least("processedCount", 1)
+        } finally {
+          server.close()
+        }
+      }
+
+      "fails an unavailable declared source before clearing the current graph" in {
+        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+
+        Given("an empty named graph, available JSON-LD, and unavailable declared TTL source")
+        var mutations = 0
+        val server = _server { exchange =>
+          exchange.getRequestURI.getPath match {
+            case "/ds/query" =>
+              _send(
+                exchange,
+                200,
+                """{"results":{"bindings":[{"c":{"value":"0"}}]}}"""
+              )
+            case "/site.jsonld" =>
+              _send(
+                exchange,
+                200,
+                """{"@id":"urn:test:simplemodeling-site","label":"SimpleModeling"}"""
+              )
+            case "/missing.ttl" =>
+              _send(exchange, 503, """{"error":"unavailable"}""")
+            case _ =>
+              mutations += 1
+              _send(exchange, 500, """{"error":"unexpected mutation"}""")
+          }
+        }
+        try {
+          val factory = new impl.ComponentFactory()
+          val action = FusekiInitializationRequest.unsafeForTest(
+            null,
+            Record.dataAuto(
+              "endpoint" -> server.endpoint,
+              "dataset" -> "ds",
+              "datasetId" -> "urn:test:simplemodeling-site",
+              "siteJsonldUrl" -> s"${server.endpoint}/site.jsonld",
+              "ontologyPaths" -> s"${server.endpoint}/missing.ttl",
+              "skipIfNotEmpty" -> false
+            )
+          )
+          val core = ActionCall.Core(
+            action,
+            new HttpExecution().context,
+            Some(SemanticIntegrationEngineComponent()),
+            None
+          )
+
+          When("initializeFuseki prefetches every declared source")
+          val result = factory.KnowledgeStoreAdmin
+            .createInitializeFusekiActionCall(core, action)
+            .execute()
+
+          Then("the command fails closed without clearing or loading provider data")
+          result.isSuccess shouldBe false
+          mutations shouldBe 0
+        } finally {
+          server.close()
+        }
+      }
+
+      "fails malformed count verification before provider mutation" in {
+        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+
+        Given("a Fuseki endpoint returning a malformed named-graph count")
+        var mutations = 0
+        val server = _server { exchange =>
+          exchange.getRequestURI.getPath match {
+            case "/ds/query" =>
+              _send(exchange, 200, """{"results":{"bindings":[]}}""")
+            case _ =>
+              mutations += 1
+              _send(exchange, 500, """{"error":"unexpected mutation"}""")
+          }
+        }
+        try {
+          val factory = new impl.ComponentFactory()
+          val action = FusekiInitializationRequest.unsafeForTest(
+            null,
+            Record.dataAuto(
+              "endpoint" -> server.endpoint,
+              "dataset" -> "ds",
+              "datasetId" -> "urn:test:simplemodeling-site",
+              "siteJsonldUrl" -> s"${server.endpoint}/site.jsonld",
+              "skipIfNotEmpty" -> false
+            )
+          )
+          val core = ActionCall.Core(
+            action,
+            new HttpExecution().context,
+            Some(SemanticIntegrationEngineComponent()),
+            None
+          )
+
+          When("initializeFuseki verifies current graph state")
+          val result = factory.KnowledgeStoreAdmin
+            .createInitializeFusekiActionCall(core, action)
+            .execute()
+
+          Then("the malformed verification fails without provider mutation")
+          result.isSuccess shouldBe false
+          mutations shouldBe 0
         } finally {
           server.close()
         }

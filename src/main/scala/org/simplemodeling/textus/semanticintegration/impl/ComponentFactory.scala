@@ -64,8 +64,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
   SemanticSource
 }
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
-  ProviderExecutionControl,
   ProviderAuthentication,
+  ProviderExecutionControl,
   ProviderInvocation,
   RdfConcept,
   SemanticChunkingParameters,
@@ -78,7 +78,9 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   SemanticProviderCapacityPolicy,
   SemanticRebuildExecutionParameters,
   SemanticRebuildExecutionPolicy,
-  SemanticRetrievalPolicy
+  SemanticRetrievalPolicy,
+  VectorDataset,
+  VectorDocument
 }
 
 /*
@@ -97,6 +99,7 @@ final class ComponentFactory private[semanticintegration] (
   private val _component_catalog = new BokComponentCatalog()
   private val _term_catalog = new BokTermCatalog()
   private val _missing_provider_config = "\u0000"
+  private val _default_site_dataset_id = "urn:textus:sie:simplemodeling-site"
 
   private trait ProviderActionCallSupport extends ProviderBehaviorFeaturePart {
     self: ActionCall.Core.Holder =>
@@ -796,12 +799,14 @@ final class ComponentFactory private[semanticintegration] (
         FusekiStoreInitializer.initialize(FusekiInitializationConfig(
           endpoint = endpoint,
           dataset = dataset,
+          datasetId = _optional_string(action.record, "datasetId")
+            .getOrElse(_default_site_dataset_id),
           siteJsonldUrl = siteurl,
           ontologyBaseUrl = _optional_string(action.record, "ontologyBaseUrl"),
           ontologyPaths = _string_vector(action.record, "ontologyPaths"),
           skipIfNotEmpty = _optional_boolean(action.record, "skipIfNotEmpty").getOrElse(true),
           timeoutSeconds = _config.timeoutSeconds
-        )).map(result => OperationResponse(_job_result_record(result)))
+        ), core.executionContext).map(result => OperationResponse(_job_result_record(result)))
       }
   }
 
@@ -815,15 +820,17 @@ final class ComponentFactory private[semanticintegration] (
         val collection = _optional_string(action.record, "collection").getOrElse(_config.chromaCollection)
         val mode = _optional_string(action.record, "mode").getOrElse("auto")
         val sourcekind = _optional_string(action.record, "sourceKind").getOrElse("simplemodeling-site")
-        val explicitsourceurl = _optional_string(action.record, "sourceUrl")
-        val sourceurl = explicitsourceurl.getOrElse("https://www.simplemodeling.org/site.jsonld")
+        val datasetid = _optional_string(action.record, "datasetId")
+          .getOrElse(_default_site_dataset_id)
+        val sourceurl = _optional_string(action.record, "sourceUrl")
+          .getOrElse("https://www.simplemodeling.org/site.jsonld")
         val runtime = _runtime_for_chroma(endpoint, collection)
         runtime.resolveChunking(
           provider_invocation,
           _optional_int(action.record, "chunkSize"),
           _optional_int(action.record, "overlap")
         ).flatMap { chunking =>
-          _fetch_text(sourceurl, allowfallback = explicitsourceurl.isEmpty).flatMap { content =>
+          _fetch_text(sourceurl, core.executionContext).flatMap { content =>
             runtime.resolveIndexing(
               provider_invocation,
               Some(content),
@@ -840,22 +847,33 @@ final class ComponentFactory private[semanticintegration] (
               )
               for {
                 _ <- runtime.registerSource(provider_invocation, source)
-                result <- runtime.indexDocument(
+                result <- runtime.replaceVectorDataset(
                   provider_invocation,
-                  sourceid = sourcekind,
-                  documentid = Some(sourcekind),
-                  title = Some(sourcekind),
-                  uri = Some(sourceurl),
-                  content = Some(content),
-                  chunksize = Some(indexing.chunkSize),
-                  overlap = Some(indexing.overlap),
-                  metadata = Some(s"sourceKind=$sourcekind")
+                  VectorDataset(datasetid, Vector(VectorDocument(
+                    documentId = sourcekind,
+                    title = Some(sourcekind),
+                    uri = Some(sourceurl),
+                    content = content,
+                    metadata = Some(s"sourceKind=$sourcekind")
+                  ))),
+                  Some(indexing.chunkSize),
+                  Some(indexing.overlap)
                 )
+                inventory <- runtime.inspectVectorDataset(provider_invocation, datasetid)
+                _ <- if (
+                  inventory.recordIds == Vector(sourcekind) &&
+                    inventory.recordCount == 1
+                )
+                  Consequence.success(())
+                else
+                  Consequence.stateInvalid(
+                    "Chroma initialization inventory does not exactly match the source document"
+                  )
               } yield OperationResponse(_job_result_record(
                 core.executionContext,
                 "initialize-chroma",
-                s"${result.status}:endpoint=$endpoint collection=$collection mode=$mode",
-                result.chunkCount
+                s"${result.status}:endpoint=$endpoint collection=$collection datasetId=$datasetid mode=$mode",
+                inventory.recordCount
               ))
             }
           }
@@ -890,15 +908,15 @@ final class ComponentFactory private[semanticintegration] (
   private final case class IndexHtmlSiteActionCallImpl(
     core: ActionCall.Core,
     override val action: KnowledgeStoreAdminService.HtmlSiteIndexRequest
-  ) extends KnowledgeStoreAdminService.IndexHtmlSiteActionCall {
+  ) extends KnowledgeStoreAdminService.IndexHtmlSiteActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        HtmlSiteIndexer.index(_runtime, HtmlSiteIndexConfig(
+        HtmlSiteIndexer.index_controlled(_runtime, HtmlSiteIndexConfig(
           siteJsonldUrl = _required_string(action.record, "siteJsonldUrl"),
           datasetId = _optional_string(action.record, "datasetId").getOrElse("urn:textus:sie:html-site"),
           pageLimit = _optional_int(action.record, "pageLimit").getOrElse(100),
           timeoutSeconds = _config.timeoutSeconds
-        ), Some(core.executionContext)).map(result => OperationResponse(_job_result_record(result)))
+        ), provider_invocation).map(result => OperationResponse(_job_result_record(result)))
       }
   }
 
@@ -1905,21 +1923,13 @@ final class ComponentFactory private[semanticintegration] (
 
   private def _fetch_text(
     url: String,
-    allowfallback: Boolean
+    executioncontext: ExecutionContext
   ): Consequence[String] =
-    SemanticHttp.get(url, timeoutseconds = _config.timeoutSeconds) match {
-      case Consequence.Success(response) if response.statusCode >= 200 && response.statusCode < 300 =>
-        Consequence.success(response.body)
-      case _ if allowfallback =>
-        Consequence.success(_fallback_source_text)
-      case Consequence.Success(response) =>
-        Consequence.failure(s"HTTP ${response.statusCode} while fetching $url")
-      case Consequence.Failure(conclusion) =>
-        Consequence.failure(conclusion.display)
-    }
-
-  private val _fallback_source_text: String =
-    "Semantic Integration Engine provides RDF and vector knowledge retrieval for CNCF KnowledgeSpace."
+    SemanticHttp.get(
+      url,
+      timeoutseconds = _config.timeoutSeconds,
+      executioncontext = Some(executioncontext)
+    ).flatMap(_.requireSuccess(url))
 
   private def _implementation_version: String =
     Option(getClass.getPackage.getImplementationVersion).getOrElse("development")

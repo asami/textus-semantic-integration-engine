@@ -116,6 +116,12 @@ rebuild, and production embedding defaults and supported bounds are defined in
 CNCF resolved parameters for these values; the standalone property/environment
 loader is not consulted during an ActionCall.
 
+RDF, Vector, and optional rendered-HTML ingestion are explicit
+`KnowledgeStoreAdmin` procedures. Physical Fuseki datasets and Chroma
+collections are distinct from the stable logical `datasetId`. The operation
+sequence, verification rules, and metadata-only BoK default are defined in
+`docs/spec/provider-administration-procedures.md`.
+
 ## Legacy SIE Boundary
 
 The CAR does not preserve the standalone SIE query API or `RagResult` JSON

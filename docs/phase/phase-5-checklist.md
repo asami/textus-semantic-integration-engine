@@ -79,7 +79,7 @@ Closure condition:
   explicit administration commands, or documented removals.
 - [x] `P5-41` Representative Fuseki graphs and Chroma collections can be moved
   or rebuilt with stable source/dataset identity and verification evidence.
-- [ ] `P5-42` RDF ingest, Vector ingest, and optional HtmlIndexer procedures use
+- [x] `P5-42` RDF ingest, Vector ingest, and optional HtmlIndexer procedures use
   the new administration boundary and preserve metadata-only defaults.
 - [ ] `P5-43` Configuration, credentials, startup, staged rollout, coexistence,
   rollback, and cleanup are covered by an operator migration guide and dry run.

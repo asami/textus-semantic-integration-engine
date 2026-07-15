@@ -358,12 +358,22 @@ final class SemanticIntegrationRuntime(
   ): Consequence[ProviderMutationResult] =
     _replace_vector_dataset(Some(invocation), dataset)
 
+  private[semanticintegration] def replaceVectorDataset(
+    invocation: ProviderInvocation,
+    dataset: VectorDataset,
+    chunksize: Option[Int],
+    overlap: Option[Int]
+  ): Consequence[ProviderMutationResult] =
+    _replace_vector_dataset(Some(invocation), dataset, chunksize, overlap)
+
   private def _replace_vector_dataset(
     invocation: Option[ProviderInvocation],
-    dataset: VectorDataset
+    dataset: VectorDataset,
+    chunksize: Option[Int] = None,
+    overlap: Option[Int] = None
   ): Consequence[ProviderMutationResult] =
     for {
-      indexing <- _resolve_indexing(invocation, None, None, None)
+      indexing <- _resolve_indexing(invocation, None, chunksize, overlap)
       providercapacity <- _resolve_provider_capacity(invocation)
       result <- _provider_call(invocation)(
         vectordb.replaceDataset(dataset, indexing, providercapacity)

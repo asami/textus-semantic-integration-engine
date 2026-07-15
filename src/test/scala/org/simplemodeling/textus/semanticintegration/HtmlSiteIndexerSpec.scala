@@ -6,6 +6,7 @@ import com.sun.net.httpserver.{HttpExchange, HttpHandler, HttpServer}
 
 import org.scalatest.GivenWhenThen
 import org.scalatest.wordspec.AnyWordSpec
+import org.goldenport.cncf.context.ExecutionContext
 import org.simplemodeling.textus.semanticintegration.runtime.{
   BokKnowledgeSourceReader,
   HtmlSiteIndexConfig,
@@ -19,7 +20,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 class HtmlSiteIndexerSpec extends AnyWordSpec with GivenWhenThen with SieSpecVocabulary {
@@ -61,7 +62,7 @@ class HtmlSiteIndexerSpec extends AnyWordSpec with GivenWhenThen with SieSpecVoc
             datasetId = datasetid,
             pageLimit = 10,
             timeoutSeconds = 2
-          )).TAKE
+          ), ExecutionContext.create()).TAKE
           val query = runtime.query("semantic runtime", Some(datasetid), Some(10)).TAKE
 
           Then("only distinct local HTML documents replace the source-owned Vector dataset")
