@@ -51,7 +51,7 @@ Closure condition:
   components without merging their knowledge ownership.
 - [x] `P5-21` CNCF exposes both components' MCP-ready tools through shared
   `/mcp` with stable identities and deterministic collision handling.
-- [ ] `P5-22` Service/operation policy and CAR/SAR disable controls can narrow
+- [x] `P5-22` Service/operation policy and CAR/SAR disable controls can narrow
   publication but cannot expose denied administration or ingestion operations.
 - [ ] `P5-23` A live design flow grounds terminology in SIE, discovers a
   reference, and obtains component details and usage evidence from CBD Support.

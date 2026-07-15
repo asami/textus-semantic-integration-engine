@@ -2,7 +2,7 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 5.2 Textus product composition, starting with `P5-22`.
+- Current step: Subphase 5.2 Textus product composition, starting with `P5-23`.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -340,3 +340,28 @@ MCP tool identity evidence recorded on 2026-07-15 JST:
   `CBD_SIE_SOURCE_AWARE_OK`.
 - This evidence completes `P5-21`. Publication narrowing and the outstanding
   `global-disabled` profile startup failure remain `P5-22`.
+
+MCP publication-policy evidence recorded on 2026-07-15 JST:
+
+- The representative SAR gate ran the baseline, global-disabled,
+  SIE-service-disabled, and operation-disabled descriptors against an isolated
+  CNCF `0.5.1-SNAPSHOT` development runtime built from revision `0210de7b` with
+  the active `simplemodeling-model 0.1.8-SNAPSHOT` dependency selection.
+- The four profiles exposed exactly `6 + 7`, `0 + 0`, `6 + 0`, and `5 + 6`
+  CBD Support and SIE read tools respectively. Each exposed catalog remained a
+  lexically ordered subset of the component-declared baseline.
+- Every profile rejected all 13 non-public administration, ingestion, rebuild,
+  import, and legacy-facade operation identities with JSON-RPC `-32602`.
+  Profile-specific disabled read operations were rejected by the same
+  fail-closed invocation path.
+- The gate rebuilt both CARs, retained component-local dependency validation,
+  preserved source ownership in the baseline flow, and emitted
+  `CBD_SIE_SAR_POLICY_MATRIX_OK`.
+- The shared CNCF checkout had concurrent unstaged Phase 31 output in its
+  `target` directory and produced launcher class-not-found failures between
+  profile restarts. Repeating the matrix with the isolated, fully tested P5-21
+  runtime removed that environment conflict without changing the policy under
+  test.
+- This evidence completes `P5-22`. The next item is `P5-23`, the live design
+  flow from SIE terminology grounding and component reference discovery to CBD
+  Support component detail and usage evidence.
