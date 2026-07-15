@@ -3,7 +3,8 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Current step: Subphase 5.3 Runtime and provider hardening. `P5-30` retains
-  the CNCF ActionCall/delay binding; `P5-31` is complete and `P5-32` is next.
+  the CNCF ActionCall/delay binding; `P5-31` and `P5-32` are complete, and
+  `P5-33` is next.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -601,3 +602,27 @@ Provider availability evidence recorded on 2026-07-15 JST:
 - This evidence completes `P5-31`. The public source freshness/generation
   validator from `SMOKE-008` remains assigned to operational bounds under
   `P5-35`; it is not implied by provider health transitions.
+
+Provider dataset lifecycle evidence recorded on 2026-07-16 JST:
+
+- `ProviderDatasetLifecycle` is the common RDF/Vector mutation coordinator used
+  by BoK term and component publishers. It rejects empty or mismatched dataset
+  IDs before writing either provider and retains both provider outcomes after a
+  partial failure.
+- Aggregate mutation state is complete only when both provider results have no
+  error and no failed, degraded, or unavailable status. Retry submits the same
+  complete source generation to both providers; provider replacement semantics
+  make the already successful side idempotent rather than append-only.
+- `ProviderDatasetLifecycleCoordinationSpec` proves mismatched source identities
+  create no RDF or Vector dataset and mismatched provider result identities are
+  degraded. HTTP-shaped lifecycle specs prove Fuseki named-graph ownership and
+  Chroma document-set replacement, source-scoped rebuild, and removal ownership.
+- `BokComponentKnowledgeSpec` uses a fail-once Vector provider to prove degraded
+  replacement, complete retry without duplicates, dataset rebuild, degraded
+  removal, complete cleanup retry, and no post-cleanup rebuild resurrection.
+  `BokTermRetrievalSpec` retains the prior typed generation until Vector
+  replacement succeeds.
+- Review-fix focused lifecycle validation passed 18 tests across four suites,
+  and the complete repository validation passed 108 tests across 18 suites. The
+  normative contract is recorded in
+  `docs/spec/provider-dataset-lifecycle.md`. This evidence completes `P5-32`.

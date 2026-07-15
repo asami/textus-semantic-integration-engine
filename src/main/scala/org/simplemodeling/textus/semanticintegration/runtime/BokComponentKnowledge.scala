@@ -567,55 +567,24 @@ object BokComponentProviderPublisher {
     datasetid: String,
     profiles: Vector[BokComponentProfile],
     knowledge: KnowledgeMaterializationResult
-  ): Consequence[BokComponentPublicationResult] = {
-    val rdf = _mutation_result(
+  ): Consequence[BokComponentPublicationResult] =
+    ProviderDatasetLifecycle.replace(
+      runtime,
+      BokComponentProviderProjection.rdfDataset(datasetid, knowledge),
+      BokComponentProviderProjection.vectorDataset(datasetid, profiles)
+    ).map(x => BokComponentPublicationResult(
       datasetid,
-      runtime.replaceRdfDataset(BokComponentProviderProjection.rdfDataset(datasetid, knowledge))
-    )
-    val vector = _mutation_result(
-      datasetid,
-      runtime.replaceVectorDataset(BokComponentProviderProjection.vectorDataset(datasetid, profiles))
-    )
-    Consequence.success(BokComponentPublicationResult(
-      datasetid,
-      rdf,
-      vector,
+      x.rdf,
+      x.vector,
       profiles.size,
-      _publication_state(rdf, vector)
+      x.state
     ))
-  }
 
   def remove(
     runtime: SemanticIntegrationRuntime,
     datasetid: String
-  ): Consequence[BokComponentPublicationResult] = {
-    val rdf = _mutation_result(datasetid, runtime.removeRdfDataset(datasetid))
-    val vector = _mutation_result(datasetid, runtime.removeVectorDataset(datasetid))
-    Consequence.success(BokComponentPublicationResult(
-      datasetid,
-      rdf,
-      vector,
-      0,
-      _publication_state(rdf, vector)
-    ))
-  }
-
-  private def _mutation_result(
-    datasetid: String,
-    result: Consequence[ProviderMutationResult]
-  ): ProviderMutationResult =
-    result match {
-      case Consequence.Success(value) => value
-      case Consequence.Failure(conclusion) =>
-        ProviderMutationResult(datasetid, "failed", 0, Some(conclusion.display))
-    }
-
-  private def _publication_state(
-    rdf: ProviderMutationResult,
-    vector: ProviderMutationResult
-  ): String =
-    if (rdf.error.isEmpty && vector.error.isEmpty)
-      "complete"
-    else
-      "degraded"
+  ): Consequence[BokComponentPublicationResult] =
+    ProviderDatasetLifecycle.remove(runtime, datasetid).map(x =>
+      BokComponentPublicationResult(datasetid, x.rdf, x.vector, 0, x.state)
+    )
 }

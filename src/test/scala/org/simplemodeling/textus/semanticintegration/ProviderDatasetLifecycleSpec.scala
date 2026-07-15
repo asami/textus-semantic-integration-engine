@@ -21,7 +21,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 class ProviderDatasetLifecycleSpec
@@ -95,9 +95,10 @@ class ProviderDatasetLifecycleSpec
   }
 
   "Chroma vector dataset lifecycle" should {
-    "replace and remove one owned document set" in {
+    "replace, rebuild, and remove one owned document set" in {
       Given("HTTP-shaped Chroma dataset mutation endpoints")
       var replacebody = ""
+      var rebuildbody = ""
       var removebody = ""
       val server = _server { exchange =>
         exchange.getRequestURI.getPath match {
@@ -107,6 +108,9 @@ class ProviderDatasetLifecycleSpec
           case "/api/v1/collections/simplemodeling/datasets/remove" =>
             removebody = _request_body(exchange)
             _send(exchange, 200, """{"status":"removed","recordCount":1}""")
+          case "/api/v1/collections/simplemodeling/rebuild" =>
+            rebuildbody = _request_body(exchange)
+            _send(exchange, 200, """{"jobId":"rebuild-source","status":"rebuilt","processedCount":1}""")
           case _ =>
             _send(exchange, 404, "not found")
         }
@@ -127,17 +131,23 @@ class ProviderDatasetLifecycleSpec
           ))
         )
 
-        When("the document set is replaced and removed")
+        When("the document set is replaced, rebuilt by source identity, and removed")
         val replaced = provider.replaceDataset(dataset).TAKE
+        val rebuilt = provider.rebuild(Some(dataset.datasetId), Some(120), Some(0))
         val removed = provider.removeDataset(dataset.datasetId).TAKE
 
-        Then("the provider sends complete source ownership and reports both mutations")
+        Then("every provider operation retains the same source ownership identity")
         replaced.status shouldBe "replaced"
         replaced.recordCount shouldBe 1
+        rebuilt.jobId shouldBe "rebuild-source"
+        rebuilt.status shouldBe "rebuilt"
         removed.status shouldBe "removed"
         removed.recordCount shouldBe 1
         replacebody should include("\"datasetId\":\"urn:textus:sie:bok-components:knowledgehub\"")
         replacebody should include("\"documentId\":\"bok-component-textus-account\"")
+        rebuildbody should include("\"sourceId\":\"urn:textus:sie:bok-components:knowledgehub\"")
+        rebuildbody should include("\"chunkSize\":120")
+        rebuildbody should include("\"overlap\":0")
         removebody should include("\"datasetId\":\"urn:textus:sie:bok-components:knowledgehub\"")
       } finally {
         server.close()

@@ -587,53 +587,24 @@ object BokTermProviderPublisher {
   ): Consequence[BokTermPublicationResult] =
     for {
       _ <- BokGlossaryTerms.validate(read.terms)
-      rdf = _mutation_result(
-        datasetid,
-        runtime.replaceRdfDataset(BokTermProviderProjection.rdfDataset(datasetid, knowledge))
-      )
-      vector = _mutation_result(
-        datasetid,
-        runtime.replaceVectorDataset(BokTermProviderProjection.vectorDataset(datasetid, read))
+      lifecycle <- ProviderDatasetLifecycle.replace(
+        runtime,
+        BokTermProviderProjection.rdfDataset(datasetid, knowledge),
+        BokTermProviderProjection.vectorDataset(datasetid, read)
       )
     } yield BokTermPublicationResult(
       datasetid,
-      rdf,
-      vector,
+      lifecycle.rdf,
+      lifecycle.vector,
       read.terms.size,
-      _publication_state(rdf, vector)
+      lifecycle.state
     )
 
   def remove(
     runtime: SemanticIntegrationRuntime,
     datasetid: String
-  ): Consequence[BokTermPublicationResult] = {
-    val rdf = _mutation_result(datasetid, runtime.removeRdfDataset(datasetid))
-    val vector = _mutation_result(datasetid, runtime.removeVectorDataset(datasetid))
-    Consequence.success(BokTermPublicationResult(
-      datasetid,
-      rdf,
-      vector,
-      0,
-      _publication_state(rdf, vector)
-    ))
-  }
-
-  private def _mutation_result(
-    datasetid: String,
-    result: Consequence[ProviderMutationResult]
-  ): ProviderMutationResult =
-    result match {
-      case Consequence.Success(value) => value
-      case Consequence.Failure(conclusion) =>
-        ProviderMutationResult(datasetid, "failed", 0, Some(conclusion.display))
-    }
-
-  private def _publication_state(
-    rdf: ProviderMutationResult,
-    vector: ProviderMutationResult
-  ): String =
-    if (rdf.error.isEmpty && vector.error.isEmpty)
-      "complete"
-    else
-      "degraded"
+  ): Consequence[BokTermPublicationResult] =
+    ProviderDatasetLifecycle.remove(runtime, datasetid).map(x =>
+      BokTermPublicationResult(datasetid, x.rdf, x.vector, 0, x.state)
+    )
 }

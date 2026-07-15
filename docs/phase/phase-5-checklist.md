@@ -64,7 +64,7 @@ Closure condition:
   configurable, bounded, and covered by deterministic tests.
 - [x] `P5-31` Ready, degraded, unavailable, and recovered transitions preserve
   runtime availability and expose actionable diagnostics.
-- [ ] `P5-32` RDF/Vector dataset replacement remains source-owned and
+- [x] `P5-32` RDF/Vector dataset replacement remains source-owned and
   idempotent across partial failures, retries, rebuilds, and cleanup.
 - [ ] `P5-33` Credential, secret, TLS, and outbound-origin policy is documented
   and validated without leaking sensitive values.

@@ -144,9 +144,9 @@ class BokComponentKnowledgeSpec
       }
 
       "returns degraded provider state and supports idempotent retry after one provider fails" in {
-        Given("a ready RDF provider and a Vector provider that rejects dataset replacement")
+        Given("a ready RDF provider and a Vector provider that fails the first replace and remove")
         val rdf = new InMemoryRdfDbProvider()
-        val vector = new FailingVectorDbProvider(new InMemoryVectorDbProvider())
+        val vector = new FailOnceVectorDbProvider(new InMemoryVectorDbProvider())
         val runtime = new SemanticIntegrationRuntime(rdf, vector)
         val sourceref = KnowledgeSourceRef("bok-site", "knowledgehub", None)
         val datasetid = BokComponentProviderProjection.datasetId(sourceref)
@@ -161,13 +161,29 @@ class BokComponentKnowledgeSpec
         val first = BokComponentProviderPublisher.replace(runtime, datasetid, Vector(profile), knowledge).TAKE
         val retry = BokComponentProviderPublisher.replace(runtime, datasetid, Vector(profile), knowledge).TAKE
 
-        Then("both attempts expose partial state while RDF replacement remains duplicate-free")
+        Then("retry completes one source-owned generation without duplicating RDF or Vector data")
         first.providerPublicationState shouldBe "degraded"
         first.rdf.status shouldBe "replaced"
         first.vector.status shouldBe "failed"
         first.vector.error.get should include("simulated vector replace failure")
-        retry.providerPublicationState shouldBe "degraded"
+        retry.providerPublicationState shouldBe "complete"
         rdf.searchConcepts("signup", 20).TAKE.count(_.label == "signup") shouldBe 1
+        vector.search("signup", Some(datasetid), Some(20)).TAKE.map(_.documentId) shouldBe
+          Vector("bok-component-car-textus-account")
+
+        When("the recovered dataset is rebuilt and cleanup also requires one retry")
+        runtime.rebuild(Some(datasetid), Some(120), Some(0))
+        val firstremove = BokComponentProviderPublisher.remove(runtime, datasetid).TAKE
+        val retryremove = BokComponentProviderPublisher.remove(runtime, datasetid).TAKE
+        runtime.rebuild(None, Some(120), Some(0))
+
+        Then("rebuild preserves one generation and completed cleanup cannot resurrect it")
+        firstremove.providerPublicationState shouldBe "degraded"
+        firstremove.rdf.status shouldBe "removed"
+        firstremove.vector.status shouldBe "failed"
+        retryremove.providerPublicationState shouldBe "complete"
+        rdf.searchConcepts("signup", 20).TAKE shouldBe empty
+        vector.search("signup", Some(datasetid), Some(20)).TAKE shouldBe empty
       }
 
       "keeps a CAR and SAR with the same name distinct" in {
@@ -230,8 +246,11 @@ class BokComponentKnowledgeSpec
     }
   }
 
-  private final class FailingVectorDbProvider(delegate: VectorDbProvider)
+  private final class FailOnceVectorDbProvider(delegate: VectorDbProvider)
       extends VectorDbProvider {
+    private var _replace_failures = 1
+    private var _remove_failures = 1
+
     override def name: String = delegate.name
 
     override def status(detail: Option[String]): ProviderStatus =
@@ -254,11 +273,23 @@ class BokComponentKnowledgeSpec
     ): Consequence[IndexDocumentResult] =
       delegate.indexDocument(sourceid, documentid, title, uri, content, chunksize, overlap, metadata)
 
-    override def replaceDataset(dataset: VectorDataset): Consequence[ProviderMutationResult] =
-      Consequence.failure("simulated vector replace failure")
+    override def replaceDataset(dataset: VectorDataset): Consequence[ProviderMutationResult] = synchronized {
+      if (_replace_failures > 0) {
+        _replace_failures -= 1
+        Consequence.failure("simulated vector replace failure")
+      } else {
+        delegate.replaceDataset(dataset)
+      }
+    }
 
-    override def removeDataset(datasetid: String): Consequence[ProviderMutationResult] =
-      Consequence.failure("simulated vector remove failure")
+    override def removeDataset(datasetid: String): Consequence[ProviderMutationResult] = synchronized {
+      if (_remove_failures > 0) {
+        _remove_failures -= 1
+        Consequence.failure("simulated vector remove failure")
+      } else {
+        delegate.removeDataset(datasetid)
+      }
+    }
 
     override def search(
       text: String,
