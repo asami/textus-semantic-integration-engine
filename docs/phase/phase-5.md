@@ -523,3 +523,31 @@ Provider HTTP execution-boundary evidence recorded on 2026-07-15 JST:
 - `P5-30` remains open. Fuseki and Chroma must instantiate independent HTTP
   executors, SemanticIntegrationRuntime must transport ActionCall execution
   state, and CNCF must supply the internal delay implementation.
+
+External provider adapter resilience evidence recorded on 2026-07-15 JST:
+
+- The internal provider SPI now accepts a `ProviderInvocation` containing the
+  caller-owned `ProviderExecutionControl` and CNCF `ExecutionContext` while
+  preserving every existing public provider signature and the CML surface.
+- Each `FusekiRdfDbProvider` and `ChromaVectorDbProvider` instance owns an
+  independent `ProviderHttpExecutor`. Every execution-aware status, retrieval,
+  mutation, indexing, and rebuild HTTP call uses that executor; the two
+  providers share neither retry state nor circuit state.
+- Chroma rebuild fallback job identifiers no longer read `Instant.now()`.
+  Execution-aware calls delegate to CNCF execution-context ID generation, and
+  source-compatible direct calls use a provider-local monotonic sequence.
+- In-memory Vector rebuild identifiers follow the same rule: controlled
+  CNCF ID generation on the invocation path and a provider-local sequence on
+  the direct path. Repeated rebuilds remain collision-free on both paths.
+- `ProviderAdapterResilienceSpec` proves that an open Fuseki circuit does not
+  affect Chroma, an open call performs no HTTP work, a caller-clock deadline
+  admits a successful Fuseki probe, and a Chroma transient response retries
+  with the same execution context, bounded timeout, and 125 ms controlled
+  delay.
+- Focused `ProviderAdapterResilienceSpec`, `ProviderHttpExecutorSpec`, and
+  `SemanticProviderSpec` execution passed 13 tests across three suites. The
+  complete SIE suite passed 100 tests across 16 suites.
+- `P5-30` remains open. `SemanticIntegrationRuntime` and ActionCall must select
+  the execution-aware SPI path, and `ProviderExecutionControl.awaitDelay` must
+  be implemented by the CNCF internal execution DSL before CAR operations can
+  activate retry behavior.

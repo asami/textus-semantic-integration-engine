@@ -4,9 +4,10 @@
 
 This document defines the Phase 5 provider resilience contract. The bounded
 policy model, deterministic circuit state machine, strict runtime configuration
-loading, provider-descriptor transport, and deterministic classified execution
-contract are implemented. CNCF delay binding, ActionCall context propagation,
-and HTTP adapter wiring remain open under `P5-30`.
+loading, provider-descriptor transport, deterministic classified execution
+contract, and execution-aware Fuseki/Chroma adapter paths are implemented. CNCF
+delay binding and ActionCall/runtime context propagation remain open under
+`P5-30`.
 
 ## Ownership
 
@@ -81,6 +82,22 @@ plus the policy timeout to every `SemanticHttp` attempt. It never constructs a
 replacement execution context for a retry. Fuseki and Chroma must share neither
 an executor nor circuit state.
 
+`ProviderInvocation` is the SIE-internal SPI value that carries one caller-owned
+`ProviderExecutionControl` and CNCF `ExecutionContext`. Existing public provider
+methods remain source-compatible for standalone and in-memory use. The
+execution-aware overloads are the required CAR runtime path: Fuseki and Chroma
+route every GET/POST operation on that path through their own
+`ProviderHttpExecutor`. In-memory providers accept the same internal contract
+through the SPI defaults and do not introduce retry delay. Their rebuild
+fallback identifier uses CNCF execution-context ID generation on the
+execution-aware path and a provider-local monotonic sequence on the
+source-compatible path.
+
+Chroma rebuild fallback identifiers must not read ambient time. An
+execution-aware rebuild delegates its fallback to the caller-owned CNCF ID
+generation context; a legacy direct call uses a provider-local monotonic
+sequence. Both paths remain collision-free without ambient time.
+
 ## Circuit Breaker
 
 - Circuit state is owned by one configured provider instance.
@@ -106,9 +123,7 @@ also requires:
 - passing ActionCall `current_instant` and provider execution context through
   SemanticIntegrationRuntime to Fuseki and Chroma;
 - binding `ProviderExecutionControl.awaitDelay` to the CNCF-owned internal DSL;
-- replacing the direct Fuseki and Chroma `SemanticHttp` calls with their own
-  `ProviderHttpExecutor` instances;
-- applying circuit admission before HTTP work and recording terminal outcomes;
-- deterministic adapter tests proving attempt counts, timeout propagation,
-  retry classification, backoff, open rejection, half-open recovery, and
-  independent RDF/Vector circuit state.
+- making the ActionCall/runtime route select the execution-aware provider
+  overloads rather than the source-compatible direct path;
+- final deterministic ActionCall adapter tests proving that the CNCF delay DSL,
+  execution instant, and execution context reach both provider instances.

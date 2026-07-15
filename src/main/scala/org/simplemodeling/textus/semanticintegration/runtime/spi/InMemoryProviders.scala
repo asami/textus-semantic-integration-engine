@@ -1,7 +1,6 @@
 package org.simplemodeling.textus.semanticintegration.runtime.spi
 
-import java.time.Instant
-
+import java.util.concurrent.atomic.AtomicLong
 import org.goldenport.Consequence
 import org.simplemodeling.textus.semanticintegration.runtime.{
   IndexDocumentResult,
@@ -13,7 +12,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 /*
  * @since   May. 15, 2026
  *  version May. 20, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 final class InMemoryRdfDbProvider(
@@ -147,6 +146,7 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
   private var _chunks: Vector[SemanticChunk] = Vector.empty
   private var _datasets: Map[String, VectorDataset] = Map.empty
   private var _dataset_chunks: Map[String, Vector[SemanticChunk]] = Map.empty
+  private val _rebuild_sequence = new AtomicLong(0L)
 
   override def status(detail: Option[String]): ProviderStatus = synchronized {
     ProviderStatus(
@@ -230,6 +230,27 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
     sourceid: Option[String],
     chunksize: Option[Int],
     overlap: Option[Int]
+  ): JobResult =
+    _rebuild(_next_rebuild_job_id(), sourceid, chunksize, overlap)
+
+  private[semanticintegration] override def rebuild(
+    invocation: ProviderInvocation,
+    sourceid: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int]
+  ): JobResult =
+    _rebuild(
+      s"semantic-index-${invocation.executioncontext.idGeneration.opaqueId("semantic-index-rebuild")}",
+      sourceid,
+      chunksize,
+      overlap
+    )
+
+  private def _rebuild(
+    jobid: String,
+    sourceid: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int]
   ): JobResult = synchronized {
     val targets = sourceid match {
       case Some(id) => _sources.get(id).toVector
@@ -258,8 +279,11 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
         _dataset_chunks ++ datasetchunks
       else
         datasetchunks.toMap
-    JobResult(_job_id(), "rebuilt", rebuilt.size + datasetchunks.map(_._2.size).sum)
+    JobResult(jobid, "rebuilt", rebuilt.size + datasetchunks.map(_._2.size).sum)
   }
+
+  private def _next_rebuild_job_id(): String =
+    s"semantic-index-legacy-${_rebuild_sequence.incrementAndGet()}"
 
   private def _all_chunks: Vector[SemanticChunk] =
     _chunks ++ _dataset_chunks.valuesIterator.flatten.toVector
@@ -334,6 +358,4 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       .filter(_.nonEmpty)
       .distinct
 
-  private def _job_id(): String =
-    s"semantic-index-${Instant.now().toEpochMilli}"
 }

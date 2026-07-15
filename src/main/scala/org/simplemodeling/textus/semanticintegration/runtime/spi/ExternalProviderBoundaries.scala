@@ -1,8 +1,8 @@
 package org.simplemodeling.textus.semanticintegration.runtime.spi
 
-import java.time.Instant
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicLong
 
 import org.goldenport.Consequence
 import io.circe.{Json, JsonObject}
@@ -31,11 +31,32 @@ final case class FusekiRdfDbConfig(
     resiliencePolicy.withTimeoutSeconds(timeoutSeconds).TAKE
 }
 
-final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider {
+final class FusekiRdfDbProvider private[semanticintegration] (
+  config: FusekiRdfDbConfig,
+  transport: ProviderHttpTransport
+) extends RdfDbProvider {
+  def this(config: FusekiRdfDbConfig) =
+    this(config, ProviderHttpTransport.default)
+
+  private val _http_executor =
+    new ProviderHttpExecutor(config.effectiveResiliencePolicy, transport)
+
   override val name: String = "fuseki"
 
   override def status(detail: Option[String]): ProviderStatus =
-    _http_get(_dataset_url) match {
+    _status(None, detail)
+
+  private[semanticintegration] override def status(
+    invocation: ProviderInvocation,
+    detail: Option[String]
+  ): ProviderStatus =
+    _status(Some(invocation), detail)
+
+  private def _status(
+    invocation: Option[ProviderInvocation],
+    detail: Option[String]
+  ): ProviderStatus =
+    _http_get(invocation, _dataset_url) match {
       case Consequence.Success(_) =>
         ProviderStatus(
           name = name,
@@ -56,6 +77,20 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
   override def searchConcepts(
     text: String,
     limit: Int
+  ): Consequence[Vector[RdfConcept]] =
+    _search_concepts(None, text, limit)
+
+  private[semanticintegration] override def searchConcepts(
+    invocation: ProviderInvocation,
+    text: String,
+    limit: Int
+  ): Consequence[Vector[RdfConcept]] =
+    _search_concepts(Some(invocation), text, limit)
+
+  private def _search_concepts(
+    invocation: Option[ProviderInvocation],
+    text: String,
+    limit: Int
   ): Consequence[Vector[RdfConcept]] = {
     val sparql =
       s"""SELECT ?s ?label ?description ?type WHERE {
@@ -74,7 +109,7 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
          |  }
          |  FILTER(CONTAINS(LCASE(CONCAT(STR(?s), " ", STR(?label), " ", STR(?description))), LCASE("${_sparql_string(text)}")))
          |} LIMIT ${limit.max(0)}""".stripMargin
-    _sparql(sparql).map { json =>
+    _sparql(invocation, sparql).map { json =>
       _bindings(json).zipWithIndex.map { case (binding, index) =>
         RdfConcept(
           id = _binding_value(binding, "s").getOrElse(s"concept-$index"),
@@ -87,9 +122,22 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
     }
   }
 
-  override def publishConcept(concept: RdfConcept): Consequence[String] = {
+  override def publishConcept(concept: RdfConcept): Consequence[String] =
+    _publish_concept(None, concept)
+
+  private[semanticintegration] override def publishConcept(
+    invocation: ProviderInvocation,
+    concept: RdfConcept
+  ): Consequence[String] =
+    _publish_concept(Some(invocation), concept)
+
+  private def _publish_concept(
+    invocation: Option[ProviderInvocation],
+    concept: RdfConcept
+  ): Consequence[String] = {
     val triples = _concept_triples(concept)
     _http_post(
+      invocation,
       _update_url,
       "update=" + URLEncoder.encode(s"INSERT DATA { $triples }", StandardCharsets.UTF_8),
       "application/x-www-form-urlencoded",
@@ -97,7 +145,19 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
     ).map(_ => "published")
   }
 
-  override def replaceDataset(dataset: RdfDataset): Consequence[ProviderMutationResult] = {
+  override def replaceDataset(dataset: RdfDataset): Consequence[ProviderMutationResult] =
+    _replace_dataset(None, dataset)
+
+  private[semanticintegration] override def replaceDataset(
+    invocation: ProviderInvocation,
+    dataset: RdfDataset
+  ): Consequence[ProviderMutationResult] =
+    _replace_dataset(Some(invocation), dataset)
+
+  private def _replace_dataset(
+    invocation: Option[ProviderInvocation],
+    dataset: RdfDataset
+  ): Consequence[ProviderMutationResult] = {
     val graph = _dataset_iri(dataset.datasetId)
     val triples = (
       dataset.concepts.flatMap(_concept_triples_vector) ++
@@ -109,7 +169,7 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
         delete
       else
         s"$delete; INSERT DATA { GRAPH <$graph> { $triples } }"
-    _update(update).map(_ => ProviderMutationResult(
+    _update(invocation, update).map(_ => ProviderMutationResult(
       dataset.datasetId,
       "replaced",
       dataset.concepts.size + dataset.relations.size
@@ -117,10 +177,38 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
   }
 
   override def removeDataset(datasetid: String): Consequence[ProviderMutationResult] =
-    _update(s"DELETE WHERE { GRAPH <${_dataset_iri(datasetid)}> { ?s ?p ?o . } }")
+    _remove_dataset(None, datasetid)
+
+  private[semanticintegration] override def removeDataset(
+    invocation: ProviderInvocation,
+    datasetid: String
+  ): Consequence[ProviderMutationResult] =
+    _remove_dataset(Some(invocation), datasetid)
+
+  private def _remove_dataset(
+    invocation: Option[ProviderInvocation],
+    datasetid: String
+  ): Consequence[ProviderMutationResult] =
+    _update(invocation, s"DELETE WHERE { GRAPH <${_dataset_iri(datasetid)}> { ?s ?p ?o . } }")
       .map(_ => ProviderMutationResult(datasetid, "removed", 0))
 
   override def explainEntity(
+    entitytype: String,
+    id: String,
+    limit: Int
+  ): Consequence[Vector[SemanticChunk]] =
+    _explain_entity(None, entitytype, id, limit)
+
+  private[semanticintegration] override def explainEntity(
+    invocation: ProviderInvocation,
+    entitytype: String,
+    id: String,
+    limit: Int
+  ): Consequence[Vector[SemanticChunk]] =
+    _explain_entity(Some(invocation), entitytype, id, limit)
+
+  private def _explain_entity(
+    invocation: Option[ProviderInvocation],
     entitytype: String,
     id: String,
     limit: Int
@@ -131,7 +219,7 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
          |  UNION
          |  { GRAPH ?graph { <${_iri(id)}> ?p ?o . } }
          |} LIMIT ${limit.max(0)}""".stripMargin
-    _sparql(sparql).map { json =>
+    _sparql(invocation, sparql).map { json =>
       _bindings(json).zipWithIndex.map { case (binding, index) =>
         val predicate = _binding_value(binding, "p").getOrElse("predicate")
         val obj = _binding_value(binding, "o").getOrElse("")
@@ -156,9 +244,13 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
   private def _update_url: String =
     s"${_dataset_url}/update"
 
-  private def _sparql(query: String): Consequence[Json] = {
+  private def _sparql(
+    invocation: Option[ProviderInvocation],
+    query: String
+  ): Consequence[Json] = {
     val body = "query=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
     _http_post(
+      invocation,
       _query_url,
       body,
       "application/x-www-form-urlencoded",
@@ -171,8 +263,12 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
     }
   }
 
-  private def _update(update: String): Consequence[String] =
+  private def _update(
+    invocation: Option[ProviderInvocation],
+    update: String
+  ): Consequence[String] =
     _http_post(
+      invocation,
       _update_url,
       "update=" + URLEncoder.encode(update, StandardCharsets.UTF_8),
       "application/x-www-form-urlencoded",
@@ -238,22 +334,34 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
   private def _chunk_id(value: String): String =
     value.toLowerCase.replaceAll("[^a-z0-9]+", "-").stripPrefix("-").stripSuffix("-")
 
-  private def _http_get(url: String): Consequence[String] =
-    SemanticHttp.get(url, timeoutseconds = config.timeoutSeconds)
-      .flatMap(_.requireSuccess(url))
+  private def _http_get(
+    invocation: Option[ProviderInvocation],
+    url: String
+  ): Consequence[String] =
+    invocation match {
+      case Some(x) =>
+        _http_executor.get(x.control, x.executioncontext, url)
+      case None =>
+        SemanticHttp.get(url, timeoutseconds = config.timeoutSeconds)
+          .flatMap(_.requireSuccess(url))
+    }
 
   private def _http_post(
+    invocation: Option[ProviderInvocation],
     url: String,
     body: String,
     contenttype: String,
     accept: String
-  ): Consequence[String] =
-    SemanticHttp.post(
-      url,
-      body,
-      Map("Content-Type" -> contenttype, "Accept" -> accept),
-      config.timeoutSeconds
-    ).flatMap(_.requireSuccess(url))
+  ): Consequence[String] = {
+    val headers = Map("Content-Type" -> contenttype, "Accept" -> accept)
+    invocation match {
+      case Some(x) =>
+        _http_executor.post(x.control, x.executioncontext, url, body, headers)
+      case None =>
+        SemanticHttp.post(url, body, headers, config.timeoutSeconds)
+          .flatMap(_.requireSuccess(url))
+    }
+  }
 }
 
 final case class ChromaVectorDbConfig(
@@ -266,11 +374,33 @@ final case class ChromaVectorDbConfig(
     resiliencePolicy.withTimeoutSeconds(timeoutSeconds).TAKE
 }
 
-final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorDbProvider {
+final class ChromaVectorDbProvider private[semanticintegration] (
+  config: ChromaVectorDbConfig,
+  transport: ProviderHttpTransport
+) extends VectorDbProvider {
+  def this(config: ChromaVectorDbConfig) =
+    this(config, ProviderHttpTransport.default)
+
+  private val _http_executor =
+    new ProviderHttpExecutor(config.effectiveResiliencePolicy, transport)
+  private val _rebuild_sequence = new AtomicLong(0L)
+
   override val name: String = "chroma"
 
   override def status(detail: Option[String]): ProviderStatus =
-    _http_get(s"${config.endpoint.stripSuffix("/")}/api/v1/heartbeat") match {
+    _status(None, detail)
+
+  private[semanticintegration] override def status(
+    invocation: ProviderInvocation,
+    detail: Option[String]
+  ): ProviderStatus =
+    _status(Some(invocation), detail)
+
+  private def _status(
+    invocation: Option[ProviderInvocation],
+    detail: Option[String]
+  ): ProviderStatus =
+    _http_get(invocation, s"${config.endpoint.stripSuffix("/")}/api/v1/heartbeat") match {
       case Consequence.Success(_) =>
         ProviderStatus(
           name = name,
@@ -289,7 +419,20 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
     }
 
   override def registerSource(source: SemanticSource): Consequence[String] =
+    _register_source(None, source)
+
+  private[semanticintegration] override def registerSource(
+    invocation: ProviderInvocation,
+    source: SemanticSource
+  ): Consequence[String] =
+    _register_source(Some(invocation), source)
+
+  private def _register_source(
+    invocation: Option[ProviderInvocation],
+    source: SemanticSource
+  ): Consequence[String] =
     _post_json(
+      invocation,
       "sources",
       Json.obj(
         "sourceId" -> Json.fromString(source.sourceId),
@@ -311,7 +454,54 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
     overlap: Option[Int],
     metadata: Option[String]
   ): Consequence[IndexDocumentResult] =
+    _index_document(
+      None,
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      chunksize,
+      overlap,
+      metadata
+    )
+
+  private[semanticintegration] override def indexDocument(
+    invocation: ProviderInvocation,
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int],
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] =
+    _index_document(
+      Some(invocation),
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      chunksize,
+      overlap,
+      metadata
+    )
+
+  private def _index_document(
+    invocation: Option[ProviderInvocation],
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int],
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] =
     _post_json(
+      invocation,
       "documents",
       Json.obj(
         "sourceId" -> Json.fromString(sourceid),
@@ -333,7 +523,20 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
     }
 
   override def replaceDataset(dataset: VectorDataset): Consequence[ProviderMutationResult] =
+    _replace_dataset(None, dataset)
+
+  private[semanticintegration] override def replaceDataset(
+    invocation: ProviderInvocation,
+    dataset: VectorDataset
+  ): Consequence[ProviderMutationResult] =
+    _replace_dataset(Some(invocation), dataset)
+
+  private def _replace_dataset(
+    invocation: Option[ProviderInvocation],
+    dataset: VectorDataset
+  ): Consequence[ProviderMutationResult] =
     _post_json(
+      invocation,
       "datasets/replace",
       Json.obj(
         "datasetId" -> Json.fromString(dataset.datasetId),
@@ -356,7 +559,20 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
     }
 
   override def removeDataset(datasetid: String): Consequence[ProviderMutationResult] =
+    _remove_dataset(None, datasetid)
+
+  private[semanticintegration] override def removeDataset(
+    invocation: ProviderInvocation,
+    datasetid: String
+  ): Consequence[ProviderMutationResult] =
+    _remove_dataset(Some(invocation), datasetid)
+
+  private def _remove_dataset(
+    invocation: Option[ProviderInvocation],
+    datasetid: String
+  ): Consequence[ProviderMutationResult] =
     _post_json(
+      invocation,
       "datasets/remove",
       Json.obj("datasetId" -> Json.fromString(datasetid))
     ).map { json =>
@@ -372,7 +588,24 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
     sourceid: Option[String],
     limit: Option[Int]
   ): Consequence[Vector[SemanticChunk]] =
+    _search(None, text, sourceid, limit)
+
+  private[semanticintegration] override def search(
+    invocation: ProviderInvocation,
+    text: String,
+    sourceid: Option[String],
+    limit: Option[Int]
+  ): Consequence[Vector[SemanticChunk]] =
+    _search(Some(invocation), text, sourceid, limit)
+
+  private def _search(
+    invocation: Option[ProviderInvocation],
+    text: String,
+    sourceid: Option[String],
+    limit: Option[Int]
+  ): Consequence[Vector[SemanticChunk]] =
     _post_json(
+      invocation,
       "query",
       Json.obj(
         "text" -> Json.fromString(text),
@@ -386,7 +619,24 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
     chunksize: Option[Int],
     overlap: Option[Int]
   ): JobResult =
+    _rebuild(None, sourceid, chunksize, overlap)
+
+  private[semanticintegration] override def rebuild(
+    invocation: ProviderInvocation,
+    sourceid: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int]
+  ): JobResult =
+    _rebuild(Some(invocation), sourceid, chunksize, overlap)
+
+  private def _rebuild(
+    invocation: Option[ProviderInvocation],
+    sourceid: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int]
+  ): JobResult =
     _post_json(
+      invocation,
       "rebuild",
       Json.obj(
         "sourceId" -> sourceid.map(Json.fromString).getOrElse(Json.Null),
@@ -397,19 +647,21 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
       case Consequence.Success(json) =>
         val cursor = json.hcursor
         JobResult(
-          cursor.downField("jobId").as[String].getOrElse(s"chroma-${Instant.now().toEpochMilli}"),
+          cursor.downField("jobId").as[String].getOrElse(_rebuild_job_id(invocation)),
           cursor.downField("status").as[String].getOrElse("accepted"),
           cursor.downField("processedCount").as[Int].getOrElse(0)
         )
       case _ =>
-        JobResult(s"chroma-${Instant.now().toEpochMilli}", "unavailable", 0)
+        JobResult(_rebuild_job_id(invocation), "unavailable", 0)
     }
 
   private def _post_json(
+    invocation: Option[ProviderInvocation],
     path: String,
     json: Json
   ): Consequence[Json] =
     _http_post(
+      invocation,
       s"${config.endpoint.stripSuffix("/")}/api/v1/collections/${config.collection}/$path",
       json.noSpaces,
       "application/json",
@@ -439,22 +691,39 @@ final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorD
         )
       }
 
-  private def _http_get(url: String): Consequence[String] =
-    SemanticHttp.get(url, timeoutseconds = config.timeoutSeconds)
-      .flatMap(_.requireSuccess(url))
+  private def _rebuild_job_id(invocation: Option[ProviderInvocation]): String =
+    invocation
+      .map(x => s"chroma-${x.executioncontext.idGeneration.opaqueId("chroma-rebuild")}")
+      .getOrElse(s"chroma-legacy-${_rebuild_sequence.incrementAndGet()}")
+
+  private def _http_get(
+    invocation: Option[ProviderInvocation],
+    url: String
+  ): Consequence[String] =
+    invocation match {
+      case Some(x) =>
+        _http_executor.get(x.control, x.executioncontext, url)
+      case None =>
+        SemanticHttp.get(url, timeoutseconds = config.timeoutSeconds)
+          .flatMap(_.requireSuccess(url))
+    }
 
   private def _http_post(
+    invocation: Option[ProviderInvocation],
     url: String,
     body: String,
     contenttype: String,
     accept: String
-  ): Consequence[String] =
-    SemanticHttp.post(
-      url,
-      body,
-      Map("Content-Type" -> contenttype, "Accept" -> accept),
-      config.timeoutSeconds
-    ).flatMap(_.requireSuccess(url))
+  ): Consequence[String] = {
+    val headers = Map("Content-Type" -> contenttype, "Accept" -> accept)
+    invocation match {
+      case Some(x) =>
+        _http_executor.post(x.control, x.executioncontext, url, body, headers)
+      case None =>
+        SemanticHttp.post(url, body, headers, config.timeoutSeconds)
+          .flatMap(_.requireSuccess(url))
+    }
+  }
 }
 
 final case class SemanticProviderDescriptor(

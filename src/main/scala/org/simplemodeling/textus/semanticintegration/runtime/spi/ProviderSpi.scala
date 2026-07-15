@@ -1,6 +1,7 @@
 package org.simplemodeling.textus.semanticintegration.runtime.spi
 
 import org.goldenport.Consequence
+import org.goldenport.cncf.context.ExecutionContext
 import org.simplemodeling.textus.semanticintegration.runtime.{
   IndexDocumentResult,
   JobResult,
@@ -11,7 +12,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 /*
  * @since   May. 15, 2026
  *  version May. 20, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class ProviderStatus(
@@ -78,6 +79,11 @@ final case class ProviderMutationResult(
   error: Option[String] = None
 )
 
+private[semanticintegration] final case class ProviderInvocation(
+  control: ProviderExecutionControl,
+  executioncontext: ExecutionContext
+)
+
 trait RdfDbProvider {
   def name: String
 
@@ -99,6 +105,45 @@ trait RdfDbProvider {
     id: String,
     limit: Int
   ): Consequence[Vector[SemanticChunk]]
+
+  private[semanticintegration] def status(
+    invocation: ProviderInvocation,
+    detail: Option[String]
+  ): ProviderStatus =
+    status(detail)
+
+  private[semanticintegration] def publishConcept(
+    invocation: ProviderInvocation,
+    concept: RdfConcept
+  ): Consequence[String] =
+    publishConcept(concept)
+
+  private[semanticintegration] def replaceDataset(
+    invocation: ProviderInvocation,
+    dataset: RdfDataset
+  ): Consequence[ProviderMutationResult] =
+    replaceDataset(dataset)
+
+  private[semanticintegration] def removeDataset(
+    invocation: ProviderInvocation,
+    datasetid: String
+  ): Consequence[ProviderMutationResult] =
+    removeDataset(datasetid)
+
+  private[semanticintegration] def searchConcepts(
+    invocation: ProviderInvocation,
+    text: String,
+    limit: Int
+  ): Consequence[Vector[RdfConcept]] =
+    searchConcepts(text, limit)
+
+  private[semanticintegration] def explainEntity(
+    invocation: ProviderInvocation,
+    entitytype: String,
+    id: String,
+    limit: Int
+  ): Consequence[Vector[SemanticChunk]] =
+    explainEntity(entitytype, id, limit)
 }
 
 trait VectorDbProvider {
@@ -134,4 +179,66 @@ trait VectorDbProvider {
     chunksize: Option[Int],
     overlap: Option[Int]
   ): JobResult
+
+  private[semanticintegration] def status(
+    invocation: ProviderInvocation,
+    detail: Option[String]
+  ): ProviderStatus =
+    status(detail)
+
+  private[semanticintegration] def registerSource(
+    invocation: ProviderInvocation,
+    source: SemanticSource
+  ): Consequence[String] =
+    registerSource(source)
+
+  private[semanticintegration] def indexDocument(
+    invocation: ProviderInvocation,
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int],
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] =
+    indexDocument(
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      chunksize,
+      overlap,
+      metadata
+    )
+
+  private[semanticintegration] def replaceDataset(
+    invocation: ProviderInvocation,
+    dataset: VectorDataset
+  ): Consequence[ProviderMutationResult] =
+    replaceDataset(dataset)
+
+  private[semanticintegration] def removeDataset(
+    invocation: ProviderInvocation,
+    datasetid: String
+  ): Consequence[ProviderMutationResult] =
+    removeDataset(datasetid)
+
+  private[semanticintegration] def search(
+    invocation: ProviderInvocation,
+    text: String,
+    sourceid: Option[String],
+    limit: Option[Int]
+  ): Consequence[Vector[SemanticChunk]] =
+    search(text, sourceid, limit)
+
+  private[semanticintegration] def rebuild(
+    invocation: ProviderInvocation,
+    sourceid: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int]
+  ): JobResult =
+    rebuild(sourceid, chunksize, overlap)
 }
