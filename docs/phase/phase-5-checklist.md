@@ -34,14 +34,14 @@ Closure condition:
 
 - [x] `P5-10` Cozy generates the current ABI from canonical CML/model metadata
   rather than from handwritten SIE JSON or generated Scala parsing.
-- [ ] `P5-11` The ABI contains complete component, service/operation signature,
+- [x] `P5-11` The ABI contains complete component, service/operation signature,
   request/response type, entity-field, and dependency-range surfaces.
 - [x] `P5-12` sbt-cozy writes `target/cozy/abi-manifest.json`, passes it to
   packaging, and the CAR embeds byte-equivalent content.
 - [ ] `P5-13` Released ABI manifests can be retained under
   `src/main/car/<version>/abi-manifest.json` and compared with qualifier-aware
   SemVer rules.
-- [ ] `P5-14` Project-root and CAR lint report neither missing-current nor
+- [x] `P5-14` Project-root and CAR lint report neither missing-current nor
   skeletal-surface ABI warnings; only a documented first-release
   missing-baseline allowance may remain before the first published baseline.
 

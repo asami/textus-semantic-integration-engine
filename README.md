@@ -129,6 +129,12 @@ source generation, generated CML model-metadata transport, and CAR packaging,
 including the canonical `cozyBuildCar`, `cozyPublishCar`, and
 `cozyPublishLocalCar` tasks.
 
+The generated CAR ABI is derived from canonical CML metadata and includes
+service-qualified operations plus request, response, value, and entity field
+contracts. Component ABI dependency ranges are declared separately under
+`packaging.car.abi.dependencies` in `project.yaml`; build and CAR-local JVM
+libraries are not treated as component ABI dependencies.
+
 The minimal project build shape is:
 
 - CAR identity, Scala and Cozy development versions, direct dependencies,

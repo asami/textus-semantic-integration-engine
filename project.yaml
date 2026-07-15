@@ -36,6 +36,8 @@ publication:
 packaging:
   kind: car
   car:
+    abi:
+      dependencies: []
     manifest_metadata:
       boundedContext: "knowledge"
       domain: "semantic-integration"

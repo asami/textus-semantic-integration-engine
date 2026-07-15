@@ -231,6 +231,33 @@ SIE bridge evidence recorded on 2026-07-15 JST:
   matches `project.yaml`.
 - The 3,542-byte ABI sidecar has SHA-256
   `67c7d2a3f82a57ec23966d54ec53c95bfecdba0fa0d566182f108cac117155f4`.
-- This evidence completes `P5-12`. `P5-11` remains open because the current
-  canonical metadata and ABI do not yet carry service ownership, entity and
-  request/response fields, or dependency ranges.
+- At this checkpoint, the evidence completed `P5-12`; `P5-11` remained open
+  because the canonical metadata and ABI did not yet carry service ownership,
+  entity and request/response fields, or dependency ranges.
+
+Full-surface ABI evidence recorded on 2026-07-15 JST:
+
+- Cozy's canonical `cozy.cml.model-metadata.v1` producer now preserves
+  datatype, entity, command, query, and value field name/type/multiplicity/
+  required contracts. CAR ABI generation projects named services,
+  service-qualified operations, all request/response/value types, entity
+  fields, and component ABI dependency ranges without parsing generated Scala.
+- `packaging.car.abi.dependencies` in `project.yaml` is the canonical component
+  dependency-range source. SIE declares an explicit empty dependency set;
+  Maven/JVM dependencies such as jsoup remain separate from the CAR ABI.
+- Cozy scaffold output now includes the explicit empty ABI dependency
+  declaration. Focused Cozy executable specifications for model metadata, CAR
+  packaging, and scaffold generation passed 47 tests.
+- A source-delegated clean `cozyGenerate cozyBuildCar` produced 27 generated
+  Scala sources and a byte-equivalent 43,708-byte ABI sidecar. Direct verifier
+  execution proved 4 services, 19 service-qualified operations, 73 model
+  types, 235 fields, 1,022 main-JAR entries, and exact CNCF/Scala classpath
+  agreement. The ABI SHA-256 is
+  `856bd5dab09676016dab47eff63469dc0d91961d30a350f1402db6b873fc68d1`.
+- The verifier executable specification passed 10 tests. Normal CAR lint
+  reported neither `abi.manifest.missing` nor skeletal-surface warnings. The
+  remaining `abi.baseline.missing` warning is the documented first-release
+  allowance owned by `P5-13`; the development-only sbt-cozy SNAPSHOT warning is
+  owned by release readiness.
+- This evidence completes `P5-11` and `P5-14`. It does not complete `P5-13`,
+  publish Cozy/sbt-cozy/CAR artifacts, or claim release readiness.

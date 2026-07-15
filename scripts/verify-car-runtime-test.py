@@ -64,6 +64,7 @@ class AbiOperationSignatureTest(unittest.TestCase):
                 "exports": {
                     "operations": [
                         {
+                            "service": "Knowledge",
                             "name": "search",
                             "kind": "QUERY",
                             "input": "SearchRequest",
@@ -85,6 +86,7 @@ class AbiOperationSignatureTest(unittest.TestCase):
                 "exports": {
                     "operations": [
                         {
+                            "service": "Knowledge",
                             "name": "search",
                             "kind": "QUERY",
                             "input": "SearchRequest",
@@ -97,6 +99,43 @@ class AbiOperationSignatureTest(unittest.TestCase):
 
         with self.assertRaisesRegex(AssertionError, "Incomplete CAR ABI operation signature"):
             VERIFIER._abi_operation_signatures(abi)
+
+    def test_model_and_abi_type_fields_use_the_same_contract_shape(self) -> None:
+        fields = [
+            {
+                "name": "query",
+                "type": "string",
+                "multiplicity": "1",
+                "required": True,
+            }
+        ]
+        metadata = {
+            "modelElements": [
+                {"kind": "query", "name": "SearchRequest", "fields": fields},
+                {"kind": "entity", "name": "Document", "fields": fields},
+            ]
+        }
+        abi = {
+            "abi": {
+                "exports": {
+                    "types": [{"kind": "query", "name": "SearchRequest", "fields": fields}],
+                    "entities": [{"name": "Document", "fields": fields}],
+                }
+            }
+        }
+
+        self.assertEqual(
+            VERIFIER._model_type_contracts(metadata),
+            VERIFIER._abi_type_contracts(abi),
+        )
+
+    def test_dependency_contracts_preserve_name_and_abi_range(self) -> None:
+        dependencies = [{"name": "textus-foundation", "abiRange": "[1.2.0,2.0.0)"}]
+
+        self.assertEqual(
+            VERIFIER._dependency_contracts(dependencies, "project.yaml ABI"),
+            {("textus-foundation", "[1.2.0,2.0.0)")},
+        )
 
 
 if __name__ == "__main__":

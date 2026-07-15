@@ -138,16 +138,18 @@ def _verify_runtime(projectdata: dict, classpathfile: Path) -> tuple[str, str, s
     return cncfbuild, minimum, scalaversion
 
 
-def _model_operation_signatures(metadata: dict) -> set[tuple[str, str, str, str]]:
+def _model_operation_signatures(metadata: dict) -> set[tuple[str, str, str, str, str]]:
     services = metadata.get("surface", {}).get("component", {}).get("services", [])
     _require(isinstance(services, list), "CML model metadata services must be a list")
     signatures = []
     for service in services:
+        servicename = service.get("name")
         operations = service.get("operations", [])
         _require(isinstance(operations, list), f"CML model metadata operations must be a list: {service}")
         for operation in operations:
             signatures.append(
                 (
+                    servicename,
                     operation.get("name"),
                     operation.get("operationType"),
                     operation.get("inputType"),
@@ -160,11 +162,12 @@ def _model_operation_signatures(metadata: dict) -> set[tuple[str, str, str, str]
     return set(signatures)
 
 
-def _abi_operation_signatures(abi: dict) -> set[tuple[str, str, str, str]]:
+def _abi_operation_signatures(abi: dict) -> set[tuple[str, str, str, str, str]]:
     operations = abi.get("abi", {}).get("exports", {}).get("operations", [])
     _require(isinstance(operations, list) and operations, "CAR ABI contains no operation signatures")
     signatures = [
         (
+            operation.get("service"),
             operation.get("name"),
             operation.get("kind"),
             operation.get("input"),
@@ -177,7 +180,80 @@ def _abi_operation_signatures(abi: dict) -> set[tuple[str, str, str, str]]:
     return set(signatures)
 
 
-def _verify_car(projectdata: dict, projectroot: Path) -> tuple[Path, int, int]:
+def _field_contracts(fields: object, owner: str) -> tuple[tuple[str, str, str, bool], ...]:
+    _require(isinstance(fields, list) and fields, f"{owner} contains no field contracts")
+    contracts = []
+    for field in fields:
+        _require(isinstance(field, dict), f"{owner} field must be an object: {field}")
+        required = field.get("required")
+        _require(isinstance(required, bool), f"{owner} field required flag must be boolean: {field}")
+        contract = (
+            field.get("name"),
+            field.get("type"),
+            field.get("multiplicity"),
+            required,
+        )
+        _require(all(contract[:3]), f"Incomplete {owner} field contract: {field}")
+        contracts.append(contract)
+    _require(len(contracts) == len(set(contracts)), f"Duplicate {owner} field contracts: {contracts}")
+    return tuple(contracts)
+
+
+def _model_type_contracts(metadata: dict) -> dict[str, tuple[str, tuple[tuple[str, str, str, bool], ...]]]:
+    elements = metadata.get("modelElements", [])
+    _require(isinstance(elements, list) and elements, "CML model metadata contains no model type contracts")
+    contracts = {}
+    for element in elements:
+        _require(isinstance(element, dict), f"CML model element must be an object: {element}")
+        name = element.get("name")
+        kind = element.get("kind")
+        _require(name and kind, f"Incomplete CML model type identity: {element}")
+        _require(name not in contracts, f"Duplicate CML model type: {name}")
+        contracts[name] = (kind, _field_contracts(element.get("fields"), f"CML type '{name}'"))
+    return contracts
+
+
+def _abi_type_contracts(abi: dict) -> dict[str, tuple[str, tuple[tuple[str, str, str, bool], ...]]]:
+    exports = abi.get("abi", {}).get("exports", {})
+    types = exports.get("types", [])
+    entities = exports.get("entities", [])
+    _require(isinstance(types, list), "CAR ABI types must be a list")
+    _require(isinstance(entities, list), "CAR ABI entities must be a list")
+    contracts = {}
+    for item, defaultkind in [(item, None) for item in types] + [(item, "entity") for item in entities]:
+        _require(isinstance(item, dict), f"CAR ABI type must be an object: {item}")
+        name = item.get("name")
+        kind = item.get("kind") or defaultkind
+        _require(name and kind, f"Incomplete CAR ABI type identity: {item}")
+        _require(name not in contracts, f"Duplicate CAR ABI type: {name}")
+        contracts[name] = (kind, _field_contracts(item.get("fields"), f"CAR ABI type '{name}'"))
+    _require(contracts, "CAR ABI contains no model type contracts")
+    return contracts
+
+
+def _dependency_contracts(values: object, owner: str) -> set[tuple[str, str]]:
+    _require(isinstance(values, list), f"{owner} dependencies must be a list")
+    contracts = []
+    for dependency in values:
+        _require(isinstance(dependency, dict), f"{owner} dependency must be an object: {dependency}")
+        contract = (dependency.get("name"), dependency.get("abiRange"))
+        _require(all(contract), f"Incomplete {owner} dependency contract: {dependency}")
+        contracts.append(contract)
+    _require(len(contracts) == len(set(contracts)), f"Duplicate {owner} dependency contracts: {contracts}")
+    return set(contracts)
+
+
+def _service_names(values: object, owner: str) -> set[str]:
+    _require(isinstance(values, list) and values, f"{owner} contains no services")
+    names = []
+    for service in values:
+        _require(isinstance(service, dict) and service.get("name"), f"Incomplete {owner} service: {service}")
+        names.append(service["name"])
+    _require(len(names) == len(set(names)), f"Duplicate {owner} services: {names}")
+    return set(names)
+
+
+def _verify_car(projectdata: dict, projectroot: Path) -> tuple[Path, int, int, int, int, int]:
     project = _required(projectdata, "project")
     name = _required(project, "name")
     component = _required(project, "component")
@@ -224,9 +300,26 @@ def _verify_car(projectdata: dict, projectroot: Path) -> tuple[Path, int, int]:
     _require(abi.get("car") == {"name": name, "version": version}, f"ABI CAR identity mismatch: {abi}")
     exportedcomponents = abi.get("abi", {}).get("exports", {}).get("components", [])
     _require({"name": componentname} in exportedcomponents, f"ABI component export is missing: {exportedcomponents}")
+    modelservices = _service_names(
+        modelmetadata.get("surface", {}).get("component", {}).get("services", []),
+        "CML model metadata",
+    )
+    abiservices = _service_names(abi.get("abi", {}).get("exports", {}).get("services", []), "CAR ABI")
+    _require(abiservices == modelservices, f"ABI services differ from CML metadata: {abiservices ^ modelservices}")
     modeloperations = _model_operation_signatures(modelmetadata)
     abioperations = _abi_operation_signatures(abi)
     _require(abioperations == modeloperations, f"ABI operation signatures differ from CML metadata: {abioperations ^ modeloperations}")
+    modeltypes = _model_type_contracts(modelmetadata)
+    abitypes = _abi_type_contracts(abi)
+    _require(abitypes == modeltypes, f"ABI type contracts differ from CML metadata: {set(abitypes) ^ set(modeltypes)}")
+    referencedtypes = {signature[3] for signature in abioperations} | {signature[4] for signature in abioperations}
+    _require(referencedtypes <= set(abitypes), f"ABI operations reference undeclared types: {referencedtypes - set(abitypes)}")
+    projectdependencies = _dependency_contracts(
+        _required(projectdata, "packaging", "car", "abi", "dependencies"),
+        "project.yaml ABI",
+    )
+    abidependencies = _dependency_contracts(abi.get("abi", {}).get("dependencies", []), "CAR ABI")
+    _require(abidependencies == projectdependencies, f"CAR ABI dependencies differ from project.yaml: {abidependencies ^ projectdependencies}")
 
     _require(len(mainjarbytes) > 0, "component/main.jar is empty")
     with zipfile.ZipFile(io.BytesIO(mainjarbytes)) as mainjar:
@@ -236,18 +329,20 @@ def _verify_car(projectdata: dict, projectroot: Path) -> tuple[Path, int, int]:
     handwrittenfactory = f"{packagepath}/impl/ComponentFactory.class"
     _require(generatedcomponent in mainentries, f"Generated component class is missing: {generatedcomponent}")
     _require(handwrittenfactory in mainentries, f"Handwritten factory class is missing: {handwrittenfactory}")
-    return carpath, len(mainentries), len(abioperations)
+    fieldcount = sum(len(contract[1]) for contract in abitypes.values())
+    return carpath, len(mainentries), len(abiservices), len(abioperations), len(abitypes), fieldcount
 
 
 def _run(projectroot: Path, projectjson: Path, classpathfile: Path) -> None:
     projectdata = json.loads(projectjson.read_text())
-    carpath, mainentries, abioperations = _verify_car(projectdata, projectroot)
+    carpath, mainentries, abiservices, abioperations, abitypes, abifields = _verify_car(projectdata, projectroot)
     cncfbuild, minimum, scalaversion = _verify_runtime(projectdata, classpathfile)
     tested = _required(projectdata, "packaging", "car", "runtime", "cncf", "tested")
 
     print(
         f"car={carpath} descriptor=ok abi=byte-equivalent "
-        f"abi_operations={abioperations} main_jar_entries={mainentries}"
+        f"abi_services={abiservices} abi_operations={abioperations} "
+        f"abi_types={abitypes} abi_fields={abifields} main_jar_entries={mainentries}"
     )
     print(
         f"runtime=cncf:{cncfbuild} minimum:{minimum} "
