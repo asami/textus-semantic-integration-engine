@@ -2,8 +2,9 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Begin sustained component-design sessions and accumulate the
-  duration and scenario coverage required by `P45-20` through `P45-26`.
+- Current step: Continue sustained component-design sessions, add legitimate
+  ambiguity observations, and complete the remaining duration, diagnostic, and
+  usability evidence.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active smoke step changes, when an
   item in `phase-4.5-checklist.md` changes, or when smoke evidence is added.
@@ -245,3 +246,21 @@ Evidence recorded on 2026-07-15 JST:
   calendar day. Terminology grounding is at four observations, CAR and SAR are
   each at two, no-match is at two, BoK refresh/replacement is complete, and
   `P45-25` is checked; the remaining thresholds stay open.
+- `P45-20260715-005` exercised the metadata-versus-rendered-HTML ingestion
+  boundary. Metadata-only private ingestion fetched the manifest and term
+  metadata but fetched zero rendered HTML pages.
+- A separate explicit private HtmlIndexer call processed exactly one supplied
+  page, made its marker queryable, and removed its RDF and Vector probe datasets
+  afterward. Final actual-BoK and CBD handoff checks still passed.
+- Codex observed healthy provider status, exact RDF evidence, one exact CAR and
+  one exact SAR, and an exact no-match for the uncurated phrase Rendered Page
+  Corpus. It kept the supervised private-route observation separate from MCP
+  evidence and confirmed that the public seven-operation MCP surface exposes
+  neither administration nor HtmlIndexer.
+- The complete session took approximately 80 seconds across ten MCP calls, one
+  direct boundary probe, two final trial checks, and two low-reasoning Codex
+  runs. Owned processes were cleaned up successfully.
+- The aggregate ledger now contains five accepted-with-debt sessions on one
+  calendar day. CAR, SAR, and no-match each reached three accepted
+  observations, and `P45-26` is checked. `P45-22` remains open because no
+  legitimate ambiguity observation has yet occurred.

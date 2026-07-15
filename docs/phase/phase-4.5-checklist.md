@@ -54,7 +54,7 @@ Closure condition:
   availability and restores ready status.
 - [x] `P45-25` One actual BoK refresh replaces source-owned knowledge without
   stale or duplicate results.
-- [ ] `P45-26` Optional HtmlIndexer use remains explicit and default BoK
+- [x] `P45-26` Optional HtmlIndexer use remains explicit and default BoK
   ingestion performs no rendered-HTML fetch.
 
 ## Usability and Finding Disposition
