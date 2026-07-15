@@ -504,3 +504,22 @@ Provider HTTP classification evidence recorded on 2026-07-15 JST:
 - `P5-30` remains open. The remaining implementation boundary is CNCF internal
   delay binding plus ActionCall execution-context propagation into the actual
   Fuseki and Chroma adapter calls.
+
+Provider HTTP execution-boundary evidence recorded on 2026-07-15 JST:
+
+- `ProviderHttpExecutor` now combines one provider-owned circuit, classified
+  retry, policy-derived backoff, per-attempt timeout, and `SemanticHttp`
+  transport behind a single execution boundary.
+- Every attempt receives the same caller-supplied CNCF `ExecutionContext`; the
+  retry path does not construct a standalone context or read ambient time.
+- `ProviderHttpExecutorSpec` proves context identity and timeout preservation
+  across retry, permanent POST rejection without retry, open-circuit rejection
+  without transport work, and virtual-deadline recovery.
+- Focused `ProviderHttpExecutorSpec`, `SemanticHttpResilienceSpec`, and
+  `ProviderResilienceExecutionSpec` execution passed nine tests across three
+  suites.
+- The complete SIE suite passed 96 tests across 15 suites after introducing the
+  provider-owned HTTP execution boundary.
+- `P5-30` remains open. Fuseki and Chroma must instantiate independent HTTP
+  executors, SemanticIntegrationRuntime must transport ActionCall execution
+  state, and CNCF must supply the internal delay implementation.

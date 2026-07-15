@@ -75,6 +75,12 @@ attempt, schedules only policy-derived backoff values, and never reads ambient
 time or sleeps directly. A failed delay stops the retry sequence and records one
 terminal availability failure.
 
+`ProviderHttpExecutor` is owned by one configured provider instance. It retains
+that provider's circuit state and passes the caller's CNCF `ExecutionContext`
+plus the policy timeout to every `SemanticHttp` attempt. It never constructs a
+replacement execution context for a retry. Fuseki and Chroma must share neither
+an executor nor circuit state.
+
 ## Circuit Breaker
 
 - Circuit state is owned by one configured provider instance.
@@ -100,8 +106,8 @@ also requires:
 - passing ActionCall `current_instant` and provider execution context through
   SemanticIntegrationRuntime to Fuseki and Chroma;
 - binding `ProviderExecutionControl.awaitDelay` to the CNCF-owned internal DSL;
-- passing structured transient transport and provider HTTP outcomes into the
-  executor from the Fuseki and Chroma adapters;
+- replacing the direct Fuseki and Chroma `SemanticHttp` calls with their own
+  `ProviderHttpExecutor` instances;
 - applying circuit admission before HTTP work and recording terminal outcomes;
 - deterministic adapter tests proving attempt counts, timeout propagation,
   retry classification, backoff, open rejection, half-open recovery, and
