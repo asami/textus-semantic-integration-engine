@@ -243,6 +243,20 @@ provider datasets. It leaves the reusable Fuseki and embedding-store containers
 running. Override the warehouse with `TEXTUS_SIE_WAREHOUSE` and the default
 packaged server port `19536` with `TEXTUS_SIE_CNCF_PORT`.
 
+### 4. Representative Multi-Component SAR
+
+```sh
+scripts/phase5/check-cbd-sie-composition.sh
+```
+
+Use this focused Phase 5 gate to build the current SIE and
+`textus-cbd-support` CARs, load both as distinct main components in one SAR,
+and verify their shared `/mcp` route. The check expects six CBD Support tools
+and seven SIE tools, rejects administration tools, and proves that catalog and
+development-directory evidence remains CBD-owned while semantic evidence
+remains SIE-owned. The complete publication-policy profile matrix remains
+owned by the representative SAR check in the `textus-cbd-support` repository.
+
 Detailed KS-14 prerequisites, provider endpoints, diagnostics, and maintenance
 commands are documented in `docker/ks-14/README.md`.
 

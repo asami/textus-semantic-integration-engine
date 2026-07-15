@@ -250,8 +250,10 @@ active development focus, and Subphase 5.1 is complete. Canonical Cozy
 model-to-ABI generation, full service/type/field/dependency surfaces,
 byte-equivalent sbt-cozy/CAR transport, non-skeletal current ABI lint, and
 qualifier-aware released-baseline comparison all have executable evidence. The
-next boundary is Subphase 5.2 `P5-20`: load SIE and `textus-cbd-support` as
-distinct main components in one SAR without merging their knowledge ownership.
+representative SAR now loads SIE and `textus-cbd-support` as distinct main
+components while preserving their knowledge ownership, completing `P5-20`.
+The next boundary is Subphase 5.2 `P5-21`: make shared `/mcp` tool identities
+stable and define deterministic collision handling.
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:

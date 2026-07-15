@@ -2,7 +2,7 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 5.2 Textus product composition, starting with `P5-20`.
+- Current step: Subphase 5.2 Textus product composition, starting with `P5-21`.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -294,3 +294,27 @@ Released-baseline compatibility evidence recorded on 2026-07-15 JST:
   `abi.baseline.missing` remains the documented first-release allowance.
 - This evidence completes `P5-13` and Subphase 5.1. It does not publish Cozy or
   the SIE CAR. The next implementation boundary is Subphase 5.2 `P5-20`.
+
+Textus product composition evidence recorded on 2026-07-15 JST:
+
+- The canonical representative SAR descriptor at
+  `../textus-cbd-support/examples/cbd-sie-sar/subsystem-descriptor.yaml` loads
+  `org.textus.car:textus-cbd-support:0.1.0-SNAPSHOT` and
+  `org.textus.car:textus-semantic-integration-engine:0.2.0-SNAPSHOT` as two
+  distinct main components.
+- `scripts/phase5/check-cbd-sie-composition.sh` delegates to the CBD Support
+  representative SAR check's focused `baseline` profile. It rebuilt both
+  current CARs, assembled the SAR, and started owned loopback fixture and CNCF
+  servers against CNCF `0.5.1-SNAPSHOT`.
+- The shared JSON-RPC `/mcp` route exposed six CBD Support read tools and seven
+  SIE read tools, with zero administration or unexpected tools. The executable
+  gate emitted `CBD_SIE_SAR_MCP_OK` and
+  `CBD_SIE_SAR_PROFILE_OK profile=baseline`.
+- The source-aware probe kept catalog `1.0.0` and working-directory
+  `1.1.0-SNAPSHOT` observations under CBD Support while semantic architecture
+  evidence remained under SIE. It retained bounded conflict provenance and
+  emitted `CBD_SIE_SOURCE_AWARE_OK`.
+- This evidence completes `P5-20` only. Stable identity and deterministic
+  collision handling remain `P5-21`. The complete policy matrix, including the
+  currently failing `global-disabled` runtime profile, remains `P5-22` and is
+  not hidden by the focused composition gate.

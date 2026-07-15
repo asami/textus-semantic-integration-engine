@@ -47,7 +47,7 @@ Closure condition:
 
 ## Textus Product Composition
 
-- [ ] `P5-20` One SAR loads SIE and `textus-cbd-support` as distinct main
+- [x] `P5-20` One SAR loads SIE and `textus-cbd-support` as distinct main
   components without merging their knowledge ownership.
 - [ ] `P5-21` CNCF exposes both components' MCP-ready tools through shared
   `/mcp` with stable identities and deterministic collision handling.
