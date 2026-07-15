@@ -39,6 +39,9 @@ packaging:
     manifest_metadata:
       boundedContext: "knowledge"
       domain: "semantic-integration"
+    dependencies:
+      local:
+        - "org.jsoup:jsoup:1.18.1"
     runtime:
       cncf:
         minimum: "0.5.1-SNAPSHOT"
