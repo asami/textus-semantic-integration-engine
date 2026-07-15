@@ -18,7 +18,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 /*
  * @since   May. 15, 2026
  *  version May. 20, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class FusekiRdfDbConfig(
@@ -192,7 +192,14 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
       .filter(_.nonEmpty)
 
   private def _sparql_string(value: String): String =
-    value.replace("\\", "\\\\").replace("\"", "\\\"")
+    value
+      .replace("\\", "\\\\")
+      .replace("\"", "\\\"")
+      .replace("\n", "\\n")
+      .replace("\r", "\\r")
+      .replace("\t", "\\t")
+      .replace("\b", "\\b")
+      .replace("\f", "\\f")
 
   private def _concept_triples(concept: RdfConcept): String =
     _concept_triples_vector(concept).mkString(" ")

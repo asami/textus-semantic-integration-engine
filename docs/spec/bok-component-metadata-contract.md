@@ -24,6 +24,15 @@ component profile. Repository artifact and release history resources are
 optional; their absence produces profile warnings rather than discarding a
 valid component identity.
 
+Cozy may additionally advertise generated repository indexes with resource kind
+`component-reference-index`. The referenced document uses
+`schemaVersion = cncf.component-reference-index.v1`, declares `kind = car` or
+`kind = sar`, and contains only repository-backed existence references. SIE
+normalizes those entries to component identity, kind, available versions, and
+evidence. It does not treat them as evidence for capabilities, dependencies, or
+usage. A complete four-resource profile for the same component and kind takes
+precedence over its existence-only repository entry.
+
 The component name encoded by the canonical resource path must equal the name
 inside the document. Catalog and canonical project kinds must also agree and
 must be `car` or `sar`. Schema, type, identity, and kind violations fail the

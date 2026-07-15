@@ -35,7 +35,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 class BokComponentKnowledgeSpec
@@ -114,7 +114,7 @@ class BokComponentKnowledgeSpec
         second.vector.status shouldBe "replaced"
         first.providerPublicationState shouldBe "complete"
         rdf.searchConcepts("signup", 20).TAKE.count(_.label == "signup") shouldBe 1
-        vector.search("signup", Some(datasetid), Some(20)).TAKE.map(_.documentId) shouldBe Vector("bok-component-textus-account")
+        vector.search("signup", Some(datasetid), Some(20)).TAKE.map(_.documentId) shouldBe Vector("bok-component-car-textus-account")
         rdf.status(Some("counts")).detail.get should include("datasets=1")
         vector.status(Some("counts")).detail.get should include("datasets=1")
 
@@ -131,7 +131,7 @@ class BokComponentKnowledgeSpec
         rdf.searchConcepts("signup", 20).TAKE shouldBe empty
         vector.search("signup", Some(datasetid), Some(20)).TAKE shouldBe empty
         rdf.searchConcepts("execute", 20).TAKE.map(_.label) should contain("execute")
-        vector.search("execute", Some(datasetid), Some(20)).TAKE.map(_.documentId) shouldBe Vector("bok-component-textus-runtime")
+        vector.search("execute", Some(datasetid), Some(20)).TAKE.map(_.documentId) shouldBe Vector("bok-component-car-textus-runtime")
 
         When("the owned dataset is removed")
         val removed = BokComponentProviderPublisher.remove(runtime, datasetid).TAKE
@@ -168,6 +168,64 @@ class BokComponentKnowledgeSpec
         first.vector.error.get should include("simulated vector replace failure")
         retry.providerPublicationState shouldBe "degraded"
         rdf.searchConcepts("signup", 20).TAKE.count(_.label == "signup") shouldBe 1
+      }
+
+      "keeps a CAR and SAR with the same name distinct" in {
+        Given("existence-only CAR and SAR profiles with one shared catalog identity")
+        val car = _profile("nict-knowledgehub", "NICT KnowledgeHub CAR", "knowledge")
+        val sar = car.copy(kind = "sar", title = "NICT KnowledgeHub SAR")
+        val sourceref = KnowledgeSourceRef("bok-site", "knowledgehub", None)
+        val datasetid = BokComponentProviderProjection.datasetId(sourceref)
+
+        When("both profiles are projected for RDF and Vector providers")
+        val knowledge = BokComponentKnowledgeProjection.materialize(
+          Vector(car, sar),
+          sourceref,
+          URI.create("https://example.com/knowledgehub/")
+        )
+        val documents = BokComponentProviderProjection.vectorDataset(datasetid, Vector(car, sar)).documents
+
+        Then("kind participates in every provider-facing component identity")
+        knowledge.snapshot.nodes.filter(_.category.print == "component").map(_.id.print) should contain allOf (
+          "bok-component-car-nict-knowledgehub",
+          "bok-component-sar-nict-knowledgehub"
+        )
+        documents.map(_.documentId) shouldBe Vector(
+          "bok-component-car-nict-knowledgehub",
+          "bok-component-sar-nict-knowledgehub"
+        )
+        documents.map(_.documentId).distinct should have size 2
+      }
+
+      "resolve dependency identities without collapsing same-name component kinds" in {
+        Given("same-name CAR and SAR profiles plus explicit and ambiguous dependencies")
+        val car = _profile("shared-component", "Shared CAR", "car-operation")
+        val sar = car.copy(kind = "sar", title = "Shared SAR")
+        val consumer = _profile("consumer", "Consumer CAR", "consume").copy(
+          dependencies = Vector(
+            BokComponentDependency("shared-component", None, Some("car")),
+            BokComponentDependency("shared-component", None, None),
+            BokComponentDependency("missing-component", None, Some("sar"))
+          )
+        )
+        val sourceref = KnowledgeSourceRef("bok-site", "knowledgehub", None)
+
+        When("the dependency graph is materialized")
+        val knowledge = BokComponentKnowledgeProjection.materialize(
+          Vector(car, sar, consumer),
+          sourceref,
+          URI.create("https://example.com/knowledgehub/")
+        )
+        val nodeids = knowledge.snapshot.nodes.map(_.id).toSet
+        val dependencies = knowledge.snapshot.relationships.filter(_.kind.print == "depends-on")
+
+        Then("explicit kinds remain exact, ambiguous kinds remain generic, and every target has a node")
+        dependencies.map(_.targetNodeId.print).toSet should contain allOf (
+          "bok-component-car-shared-component",
+          "bok-component-component-shared-component",
+          "bok-component-sar-missing-component"
+        )
+        dependencies.map(_.targetNodeId).forall(nodeids.contains) shouldBe true
       }
     }
   }

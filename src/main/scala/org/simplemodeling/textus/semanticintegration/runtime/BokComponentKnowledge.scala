@@ -16,7 +16,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class BokComponentPublicationResult(
@@ -51,14 +51,14 @@ object BokComponentKnowledgeProjection {
         "component_count" -> profiles.size.toString
       )
     )
-    val componentprovenance = profiles.map(x => x.name -> _component_provenance(x, operation)).toMap
-    val profilemap = profiles.map(x => x.name -> x).toMap
-    val nodes = _unique_nodes(profiles.flatMap(x => _nodes(x, profilemap, componentprovenance(x.name).id)))
-    val evidence = _unique_evidence(profiles.flatMap(x => _evidence(x, componentprovenance(x.name).id)))
-    val relationships = _unique_relationships(profiles.flatMap(x => _relationships(x, componentprovenance(x.name).id)))
-    val facts = _unique_facts(profiles.flatMap(x => _facts(x, componentprovenance(x.name).id)))
+    val componentprovenance = profiles.map(x => _profile_key(x) -> _component_provenance(x, operation)).toMap
+    val profilemap = profiles.map(x => _profile_key(x) -> x).toMap
+    val nodes = _unique_nodes(profiles.flatMap(x => _nodes(x, profilemap, componentprovenance(_profile_key(x)).id)))
+    val evidence = _unique_evidence(profiles.flatMap(x => _evidence(x, componentprovenance(_profile_key(x)).id)))
+    val relationships = _unique_relationships(profiles.flatMap(x => _relationships(x, profilemap, componentprovenance(_profile_key(x)).id)))
+    val facts = _unique_facts(profiles.flatMap(x => _facts(x, componentprovenance(_profile_key(x)).id)))
     val provenance = Vector(datasetprovenance) ++ componentprovenance.values.toVector.sortBy(_.id.print)
-    val componentids = profiles.map(x => _component_node_id(x.name))
+    val componentids = profiles.map(_component_node_id)
     val frame = KnowledgeFrame(
       id = KnowledgeFrameId(_safe_id("frame", operation, sourceref.value)),
       kind = KnowledgeFrameKind.SourceContext,
@@ -99,15 +99,18 @@ object BokComponentKnowledgeProjection {
 
   private def _nodes(
     profile: BokComponentProfile,
-    profilemap: Map[String, BokComponentProfile],
+    profilemap: Map[(String, String), BokComponentProfile],
     provenanceid: KnowledgeProvenanceId
   ): Vector[KnowledgeNode] = {
     val component = _component_node(profile, provenanceid)
     val versions = profile.versions.map(_version_node(profile, _, provenanceid))
     val capabilities = profile.capabilities.map(_capability_node(profile, _, provenanceid))
-    val dependencies = profile.dependencies
-      .filterNot(x => profilemap.contains(x.name))
-      .map(_dependency_node(_, provenanceid))
+    val dependencies = profile.dependencies.flatMap { dependency =>
+      val dependencykind = _dependency_kind(dependency, profilemap)
+      Option.unless(profilemap.contains(dependencykind -> dependency.name))(
+        _dependency_node(dependency, dependencykind, provenanceid)
+      )
+    }
     val artifacts = profile.references.artifacts.map(_artifact_node(profile, _, provenanceid))
     Vector(component) ++ versions ++ capabilities ++ dependencies ++ artifacts
   }
@@ -117,7 +120,7 @@ object BokComponentKnowledgeProjection {
     operation: String
   ): KnowledgeProvenance =
     KnowledgeProvenance(
-      KnowledgeProvenanceId(_safe_id("prov", operation, profile.name)),
+      KnowledgeProvenanceId(_safe_id("prov", operation, profile.kind, profile.name)),
       origin = "cozy-bok-component-metadata",
       generatedBy = Some(operation),
       owner = profile.organization,
@@ -139,7 +142,7 @@ object BokComponentKnowledgeProjection {
     provenanceid: KnowledgeProvenanceId
   ): KnowledgeNode =
     KnowledgeNode(
-      id = _component_node_id(profile.name),
+      id = _component_node_id(profile),
       category = KnowledgeNodeCategory("component"),
       identity = KnowledgeNodeIdentity(
         externalIdentifiers = Vector(
@@ -171,7 +174,7 @@ object BokComponentKnowledgeProjection {
     provenanceid: KnowledgeProvenanceId
   ): KnowledgeNode =
     KnowledgeNode(
-      id = _version_node_id(profile.name, version),
+      id = _version_node_id(profile, version),
       category = KnowledgeNodeCategory("component-version"),
       identity = KnowledgeNodeIdentity(
         externalIdentifiers = Vector(
@@ -196,7 +199,7 @@ object BokComponentKnowledgeProjection {
     provenanceid: KnowledgeProvenanceId
   ): KnowledgeNode =
     KnowledgeNode(
-      id = _capability_node_id(profile.name, capability),
+      id = _capability_node_id(profile, capability),
       category = KnowledgeNodeCategory("component-capability"),
       identity = KnowledgeNodeIdentity(
         externalIdentifiers = Vector(
@@ -224,26 +227,27 @@ object BokComponentKnowledgeProjection {
 
   private def _dependency_node(
     dependency: BokComponentDependency,
+    dependencykind: String,
     provenanceid: KnowledgeProvenanceId
   ): KnowledgeNode =
     KnowledgeNode(
-      id = _component_node_id(dependency.name),
+      id = _component_node_id(dependencykind, dependency.name),
       category = KnowledgeNodeCategory("component"),
       identity = KnowledgeNodeIdentity(
         externalIdentifiers = Vector(
-          ExternalKnowledgeIdentifier("cozy-bok-component", dependency.name, dependency.kind)
+          ExternalKnowledgeIdentifier("cozy-bok-component", dependency.name, Some(dependencykind))
         )
       ),
       presentation = KnowledgeNodePresentation.label(dependency.name),
       semantics = KnowledgeNodeSemantics(
-        semanticTypes = Vector(KnowledgeSemanticType("cozy-bok", dependency.kind.getOrElse("component-reference"))),
+        semanticTypes = Vector(KnowledgeSemanticType("cozy-bok", dependencykind)),
         roles = Set("component-dependency-reference")
       ),
       sources = KnowledgeNodeSources(provenanceIds = Vector(provenanceid)),
       attributes = KnowledgeAttributes(
         "name" -> dependency.name,
         "version" -> dependency.version.getOrElse(""),
-        "kind" -> dependency.kind.getOrElse("")
+        "kind" -> dependencykind
       )
     )
 
@@ -253,7 +257,7 @@ object BokComponentKnowledgeProjection {
     provenanceid: KnowledgeProvenanceId
   ): KnowledgeNode =
     KnowledgeNode(
-      id = _artifact_node_id(profile.name, artifact),
+      id = _artifact_node_id(profile, artifact),
       category = KnowledgeNodeCategory("component-artifact"),
       identity = KnowledgeNodeIdentity(
         externalIdentifiers = Vector(
@@ -277,30 +281,32 @@ object BokComponentKnowledgeProjection {
         primarySource = Some(_profile_source_ref(profile)),
         sourceDocuments = profile.evidence.map(x => KnowledgeSourceRef(x.kind, profile.name, Some(x.uri.toString)))
       ),
-      evidenceIds = Vector(_profile_evidence_id(profile.name)),
+      evidenceIds = Vector(_profile_evidence_id(profile)),
       provenanceIds = Vector(provenanceid)
     )
 
   private def _relationships(
     profile: BokComponentProfile,
+    profilemap: Map[(String, String), BokComponentProfile],
     provenanceid: KnowledgeProvenanceId
   ): Vector[KnowledgeRelationship] = {
-    val componentid = _component_node_id(profile.name)
+    val componentid = _component_node_id(profile)
     val versions = profile.versions.map { version =>
-      _relationship(profile, "has-version", componentid, _version_node_id(profile.name, version), provenanceid)
+      _relationship(profile, "has-version", componentid, _version_node_id(profile, version), provenanceid)
     }
     val capabilities = profile.capabilities.map { capability =>
-      _relationship(profile, "provides-capability", componentid, _capability_node_id(profile.name, capability), provenanceid)
+      _relationship(profile, "provides-capability", componentid, _capability_node_id(profile, capability), provenanceid)
     }
     val dependencies = profile.dependencies.map { dependency =>
-      _relationship(profile, "depends-on", componentid, _component_node_id(dependency.name), provenanceid)
+      val dependencykind = _dependency_kind(dependency, profilemap)
+      _relationship(profile, "depends-on", componentid, _component_node_id(dependencykind, dependency.name), provenanceid)
         .copy(attributes = KnowledgeAttributes(
           "version" -> dependency.version.getOrElse(""),
-          "kind" -> dependency.kind.getOrElse("")
+          "kind" -> dependencykind
         ))
     }
     val artifacts = profile.references.artifacts.map { artifact =>
-      _relationship(profile, "has-artifact", componentid, _artifact_node_id(profile.name, artifact), provenanceid)
+      _relationship(profile, "has-artifact", componentid, _artifact_node_id(profile, artifact), provenanceid)
     }
     versions ++ capabilities ++ dependencies ++ artifacts
   }
@@ -319,7 +325,7 @@ object BokComponentKnowledgeProjection {
       targetNodeId = targetid,
       rdfPredicate = Some(RdfPredicateName(s"urn:textus:sie:relationship:$kind")),
       semanticTypes = Vector(KnowledgeRelationshipSemanticType("cozy-bok", kind)),
-      evidenceIds = Vector(_profile_evidence_id(profile.name)),
+      evidenceIds = Vector(_profile_evidence_id(profile)),
       provenanceId = Some(provenanceid)
     )
 
@@ -328,7 +334,7 @@ object BokComponentKnowledgeProjection {
     provenanceid: KnowledgeProvenanceId
   ): Vector[KnowledgeEvidence] = {
     val primary = KnowledgeEvidence(
-      id = _profile_evidence_id(profile.name),
+      id = _profile_evidence_id(profile),
       kind = "bok-component-profile",
       source = _profile_source_ref(profile),
       summary = profile.summary.orElse(profile.description).orElse(Some(profile.title)),
@@ -341,7 +347,7 @@ object BokComponentKnowledgeProjection {
     )
     val sources = profile.evidence.zipWithIndex.map { case (evidence, index) =>
       KnowledgeEvidence(
-        id = KnowledgeEvidenceId(_safe_id("ev", "bok-component-source", profile.name, index.toString, evidence.kind)),
+        id = KnowledgeEvidenceId(_safe_id("ev", "bok-component-source", profile.kind, profile.name, index.toString, evidence.kind)),
         kind = evidence.kind,
         source = KnowledgeSourceRef(evidence.kind, profile.name, Some(evidence.uri.toString)),
         summary = Some(s"${profile.name} ${evidence.kind}"),
@@ -350,7 +356,7 @@ object BokComponentKnowledgeProjection {
     }
     val warnings = profile.warnings.zipWithIndex.map { case (warning, index) =>
       KnowledgeEvidence(
-        id = KnowledgeEvidenceId(_safe_id("ev", "bok-component-warning", profile.name, index.toString)),
+        id = KnowledgeEvidenceId(_safe_id("ev", "bok-component-warning", profile.kind, profile.name, index.toString)),
         kind = "bok-component-warning",
         source = _profile_source_ref(profile),
         summary = Some(warning),
@@ -391,41 +397,59 @@ object BokComponentKnowledgeProjection {
     provenanceid: KnowledgeProvenanceId
   ): KnowledgeFact =
     KnowledgeFact(
-      id = KnowledgeFactId(_safe_id("fact", "bok-component", profile.name, predicate, value)),
+      id = KnowledgeFactId(_safe_id("fact", "bok-component", profile.kind, profile.name, predicate, value)),
       kind = KnowledgeFactKind.Generated,
-      subjectNodeId = Some(_component_node_id(profile.name)),
+      subjectNodeId = Some(_component_node_id(profile)),
       predicate = Some(predicate),
       value = Some(value),
-      evidenceIds = Vector(_profile_evidence_id(profile.name)),
+      evidenceIds = Vector(_profile_evidence_id(profile)),
       provenanceId = Some(provenanceid)
     )
 
   private def _profile_source_ref(profile: BokComponentProfile): KnowledgeSourceRef =
-    KnowledgeSourceRef("bok-component-profile", profile.name, Some(profile.references.project.toString))
+    KnowledgeSourceRef("bok-component-profile", s"${profile.kind}:${profile.name}", Some(profile.references.project.toString))
 
-  private def _profile_evidence_id(name: String): KnowledgeEvidenceId =
-    KnowledgeEvidenceId(_safe_id("ev", "bok-component", name))
+  private def _profile_evidence_id(profile: BokComponentProfile): KnowledgeEvidenceId =
+    KnowledgeEvidenceId(_safe_id("ev", "bok-component", profile.kind, profile.name))
 
-  private def _component_node_id(name: String): KnowledgeNodeId =
-    KnowledgeNodeId(_safe_id("bok-component", name))
+  private def _component_node_id(profile: BokComponentProfile): KnowledgeNodeId =
+    _component_node_id(profile.kind, profile.name)
 
-  private def _version_node_id(name: String, version: String): KnowledgeNodeId =
-    KnowledgeNodeId(_safe_id("bok-component-version", name, version))
+  private def _component_node_id(kind: String, name: String): KnowledgeNodeId =
+    KnowledgeNodeId(_safe_id("bok-component", kind, name))
+
+  private def _version_node_id(profile: BokComponentProfile, version: String): KnowledgeNodeId =
+    KnowledgeNodeId(_safe_id("bok-component-version", profile.kind, profile.name, version))
 
   private def _capability_node_id(
-    name: String,
+    profile: BokComponentProfile,
     capability: BokComponentCapability
   ): KnowledgeNodeId =
     KnowledgeNodeId(_safe_id(
       "bok-component-capability",
-      name,
+      profile.kind,
+      profile.name,
       capability.service.getOrElse(""),
       capability.operation.getOrElse(""),
       capability.name
     ))
 
-  private def _artifact_node_id(name: String, artifact: URI): KnowledgeNodeId =
-    KnowledgeNodeId(_safe_id("bok-component-artifact", name, artifact.toString))
+  private def _artifact_node_id(profile: BokComponentProfile, artifact: URI): KnowledgeNodeId =
+    KnowledgeNodeId(_safe_id("bok-component-artifact", profile.kind, profile.name, artifact.toString))
+
+  private def _profile_key(profile: BokComponentProfile): (String, String) =
+    profile.kind -> profile.name
+
+  private def _dependency_kind(
+    dependency: BokComponentDependency,
+    profilemap: Map[(String, String), BokComponentProfile]
+  ): String =
+    dependency.kind.getOrElse {
+      val kinds = profilemap.keysIterator.collect {
+        case (kind, name) if name == dependency.name => kind
+      }.toSet
+      if (kinds.size == 1) kinds.head else "component"
+    }
 
   private def _safe_id(parts: String*): String =
     parts
@@ -503,7 +527,7 @@ object BokComponentProviderProjection {
     )
 
   def documentId(profile: BokComponentProfile): String =
-    s"bok-component-${_safe_id(profile.name)}"
+    s"bok-component-${_safe_id(profile.kind, profile.name)}"
 
   private def _component_text(profile: BokComponentProfile): String =
     Vector(

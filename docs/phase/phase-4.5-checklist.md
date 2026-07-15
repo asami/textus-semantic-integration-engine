@@ -33,13 +33,13 @@ Closure condition:
 
 ## Trial Setup
 
-- [ ] `P45-10` An actual BoK machine-readable source is configured and ingested
+- [x] `P45-10` An actual BoK machine-readable source is configured and ingested
   through the private administration route with metadata-only default behavior.
-- [ ] `P45-11` Codex can list and call the exact seven SIE read-only MCP tools
+- [x] `P45-11` Codex can list and call the exact seven SIE read-only MCP tools
   through the selected trial endpoint.
-- [ ] `P45-12` Codex can use `textus-cbd-support` as a separate MCP endpoint and
+- [x] `P45-12` Codex can use `textus-cbd-support` as a separate MCP endpoint and
   complete a reference-to-detail handoff without reading SIE internal storage.
-- [ ] `P45-13` Trial configuration, credentials, source locations, ports, and
+- [x] `P45-13` Trial configuration, credentials, source locations, ports, and
   cleanup ownership are documented without committing secrets.
 
 ## Sustained Use

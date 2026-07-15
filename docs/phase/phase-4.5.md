@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Configure the actual BoK source and connect the SIE and CBD
-  Support MCP endpoints to Codex (`P45-10` through `P45-13`).
+- Current step: Begin sustained component-design sessions and accumulate the
+  duration and scenario coverage required by `P45-20` through `P45-26`.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active smoke step changes, when an
   item in `phase-4.5-checklist.md` changes, or when smoke evidence is added.
@@ -153,3 +153,36 @@ Planning evidence recorded on 2026-07-14 JST:
 - Session and aggregate report ledgers are available under `docs/smoke/`.
 - Actual BoK setup, Codex MCP connection, and usage sessions remain open in
   `phase-4.5-checklist.md`.
+
+## Trial Setup Evidence
+
+Setup evidence recorded on 2026-07-15 JST:
+
+- Cozy generated an actual KnowledgeHub source with two glossary terms, one
+  CAR reference, and one SAR reference. The local trial coordinate is
+  `nict-knowledgehub@0.1.0-smoke`; it is not a public release.
+- Metadata-only private ingestion reported two terms, two component references,
+  and `overall_provider_publication_state=complete` against Fuseki and the
+  Chroma-compatible Vector provider.
+- Initial ingestion exposed two blockers. Fuseki rejected unescaped line
+  breaks in SPARQL string literals, and CAR/SAR profiles with the same name
+  produced duplicate Vector document IDs. Both were fixed in SIE with focused
+  provider and projection coverage.
+- `scripts/smoke/start-trial.sh` and `scripts/smoke/check-trial.sh` verified the
+  actual source, exact seven-tool SIE surface, exact six-tool CBD Support
+  surface, provider publication, and the reference-to-usage handoff.
+- Codex CLI `0.144.2` called all seven SIE read-only tools successfully. A
+  separate Codex run obtained the RDF term, resolved
+  `nict-knowledgehub:car@0.1.0-smoke`, and received matched CBD usage with four
+  evidence references.
+- CNCF currently omits MCP `annotations.readOnlyHint`; non-interactive Codex
+  verification therefore set `default_tools_approval_mode=approve` only for
+  the two exact smoke servers. This interoperability debt is recorded in the
+  smoke report and assigned to the CNCF-owned Phase 5 composition/policy work.
+- `sbt --batch test cozyBuildCAR` passed 79 SIE tests and built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`. Cozy's
+  `CozyBokProjectSpec` passed all 37 tests, including generated CAR/SAR
+  existence-index coverage.
+- These commands are setup verification, not accepted component-design
+  sessions. The duration and session counters remain at zero until a real
+  design task is recorded with the session protocol.

@@ -11,7 +11,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.BokComponentMetadat
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 class BokComponentMetadataSpec
@@ -103,6 +103,38 @@ class BokComponentMetadataSpec
         profile.warnings.mkString(" ") should include("no release history metadata")
         profile.warnings.mkString(" ") should include("no runtime compatibility metadata")
         profile.warnings.mkString(" ") should include("no published capabilities")
+      }
+
+      "retain repository CAR and SAR existence references without claiming CBD detail" in {
+        Given("a KnowledgeSource manifest with generated repository component-reference indexes")
+        val root = _temp_root()
+        _write_reference_index(root, "car", "textus-account", "0.2.0")
+        _write_reference_index(root, "sar", "nict-knowledgehub", "0.1.0-SNAPSHOT")
+        _write_manifest(
+          root,
+          Vector(
+            "component-reference-index" -> "metadata/repository/car/index.json",
+            "component-reference-index" -> "metadata/repository/sar/index.json"
+          )
+        )
+
+        When("SIE reads existence-only component references")
+        val profiles = BokComponentMetadataReader.read(root.toUri.toString).TAKE
+        val car = profiles.find(x => x.kind == "car" && x.name == "textus-account").get
+        val sar = profiles.find(x => x.kind == "sar" && x.name == "nict-knowledgehub").get
+
+        Then("identity, kind, version, evidence, and ownership boundaries remain explicit")
+        profiles.map(x => x.kind -> x.name).toSet shouldBe Set(
+          "car" -> "textus-account",
+          "sar" -> "nict-knowledgehub"
+        )
+        car.latestRelease shouldBe Some("0.2.0")
+        sar.versions should contain("0.1.0-SNAPSHOT")
+        sar.capabilities shouldBe empty
+        sar.dependencies shouldBe empty
+        sar.evidence.map(_.kind) shouldBe Vector("component-reference-index")
+        sar.warnings.mkString(" ") should include("existence-only repository reference")
+        sar.warnings.mkString(" ") should include("remain owned by CBD Support")
       }
     }
 
@@ -374,6 +406,39 @@ class BokComponentMetadataSpec
       "component-project-metadata" -> s"metadata/projects/$name/metadata.json",
       "component-repository-artifact" -> s"metadata/artifacts/repository/$name.json",
       "component-release-history" -> s"metadata/releases/$name.json"
+    )
+
+  private def _write_reference_index(
+    root: Path,
+    kind: String,
+    name: String,
+    version: String
+  ): Unit =
+    _write(
+      root.resolve(s"metadata/repository/$kind/index.json"),
+      s"""{
+         |  "schemaVersion": "cncf.component-reference-index.v1",
+         |  "kind": "$kind",
+         |  "entries": [
+         |    {
+         |      "name": "$name",
+         |      "title": "$name",
+         |      "kind": "$kind",
+         |      "recommended": "$version",
+         |      "source_path": "repository/catalog/$kind/$name.yaml",
+         |      "public_path": "repository/$kind/$name/index.html",
+         |      "versions": [
+         |        {
+         |          "version": "$version",
+         |          "channel": "snapshot",
+         |          "status": "active",
+         |          "file": "repository/$kind/$name/$version/$name-$version.$kind"
+         |        }
+         |      ]
+         |    }
+         |  ]
+         |}
+         |""".stripMargin
     )
 
   private def _title(name: String): String =

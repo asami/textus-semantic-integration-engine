@@ -12,7 +12,7 @@ import org.goldenport.cncf.knowledge.KnowledgeSourceRef
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class BokComponentProfile(
@@ -89,6 +89,8 @@ final case class BokComponentProvenance(
 object BokComponentMetadataReader {
   private val _manifest_schema = "cncf.knowledge-source.v1"
   private val _publication_schema = "cozy.publish-project.v1"
+  private val _reference_index_schema = "cncf.component-reference-index.v1"
+  private val _reference_index_kind = "component-reference-index"
   private val _resource_types = Map(
     "component-catalog-project" -> "catalog-project",
     "component-project-metadata" -> "project-metadata",
@@ -106,9 +108,13 @@ object BokComponentMetadataReader {
       for {
         manifestbody <- _fetch_required(manifesturi, timeoutseconds)
         manifest <- _parse_manifest(manifestbody, manifesturi)
-        documents <- _sequence(manifest.resources.map(_read_document(base, _, timeoutseconds)))
-        profiles <- _profiles(base, manifesturi, manifest.sourceref, documents)
-      } yield profiles
+        documents <- _sequence(manifest.resources.filter(x => _resource_types.contains(x.kind)).map(_read_document(base, _, timeoutseconds)))
+        detailedprofiles <- _profiles(base, manifesturi, manifest.sourceref, documents)
+        referenceprofiles <- _sequence(
+          manifest.resources.filter(_.kind == _reference_index_kind).
+            map(_read_reference_index(base, manifesturi, manifest.sourceref, _, timeoutseconds))
+        )
+      } yield _merge_profiles(detailedprofiles, referenceprofiles.flatten)
     }
 
   private def _parse_manifest(
@@ -126,8 +132,103 @@ object BokComponentMetadataReader {
       resources <- _sequence(resourcesjson.map(_manifest_resource(_, uri)))
     } yield ManifestContract(
       KnowledgeSourceRef(sourcekind, sourcevalue, sourceuri),
-      resources.filter(x => _resource_types.contains(x.kind))
+      resources.filter(x => _resource_types.contains(x.kind) || x.kind == _reference_index_kind)
     )
+
+  private def _read_reference_index(
+    base: URI,
+    manifesturi: URI,
+    sourceref: KnowledgeSourceRef,
+    resource: ManifestResource,
+    timeoutseconds: Int
+  ): Consequence[Vector[BokComponentProfile]] = {
+    val uri = _resolve(base, resource.href)
+    for {
+      body <- _fetch_required(uri, timeoutseconds)
+      json <- _parse_json(body, s"${resource.kind} resource $uri")
+      schema <- _required_string(json, "schemaVersion")
+      _ <- _require(schema == _reference_index_schema, s"Unsupported component reference index schemaVersion '$schema' at $uri")
+      kind <- _required_string(json, "kind")
+      _ <- _require(kind == "car" || kind == "sar", s"Unsupported component reference index kind '$kind' at $uri")
+      profiles <- _sequence(_array(json, "entries").map(_reference_profile(base, manifesturi, sourceref, uri, kind, _)))
+    } yield profiles
+  }
+
+  private def _reference_profile(
+    base: URI,
+    manifesturi: URI,
+    sourceref: KnowledgeSourceRef,
+    indexuri: URI,
+    indexkind: String,
+    json: Json
+  ): Consequence[BokComponentProfile] =
+    for {
+      name <- _required_string(json, "name")
+      entrykind = _string(json, "kind").getOrElse(indexkind)
+      _ <- _require(entrykind == indexkind, s"Component reference kind mismatch for '$name': index '$indexkind', entry '$entrykind'")
+    } yield {
+      val versions = _versions(json, "versions")
+      val latestrelease = _string(json, "recommended").
+        orElse(_string(json, "latest_stable")).
+        orElse(_string(json, "latest_snapshot")).
+        orElse(versions.headOption)
+      val latestentry = latestrelease.flatMap { latest =>
+        _array(json, "versions").find(x => _string(x, "version").contains(latest))
+      }
+      val artifacturis = _array(json, "versions").flatMap(x => _string(x, "file")).map(_resolve(base, _)).distinct
+      val bok = _string(json, "public_path").map(_resolve(base, _))
+      BokComponentProfile(
+        name = name,
+        title = _string(json, "title").getOrElse(name),
+        summary = _string(json, "summary"),
+        description = None,
+        kind = entrykind,
+        organization = _string(json, "organization"),
+        versions = versions,
+        latestRelease = latestrelease,
+        runtimeCompatibility = None,
+        capabilities = Vector.empty,
+        dependencies = Vector.empty,
+        references = BokComponentReferences(
+          catalog = indexuri,
+          project = indexuri,
+          repositoryArtifact = None,
+          releaseHistory = None,
+          artifacts = artifacturis,
+          documentation = None,
+          source = None,
+          bok = bok
+        ),
+        freshness = BokComponentFreshness(
+          projectVersion = None,
+          latestRelease = latestrelease,
+          sourceCommit = None,
+          publishedAt = latestentry.flatMap(x => _string(x, "published_at")),
+          releaseCurrent = None
+        ),
+        evidence = Vector(BokComponentEvidence(_reference_index_kind, indexuri)),
+        provenance = BokComponentProvenance(
+          sourceref,
+          sourceRepository = None,
+          sourcePath = _string(json, "source_path"),
+          sourceCommit = None,
+          manifestUri = manifesturi
+        ),
+        warnings = Vector(
+          s"Component '$name' is published as an existence-only repository reference.",
+          s"Component '$name' usage, capabilities, and dependencies remain owned by CBD Support."
+        )
+      )
+    }
+
+  private def _merge_profiles(
+    detailed: Vector[BokComponentProfile],
+    references: Vector[BokComponentProfile]
+  ): Vector[BokComponentProfile] = {
+    val detailedkeys = detailed.map(x => (x.kind, x.name)).toSet
+    (detailed ++ references.filterNot(x => detailedkeys.contains((x.kind, x.name)))).
+      groupBy(x => (x.kind, x.name)).values.map(_.head).toVector.sortBy(x => (x.kind, x.name))
+  }
 
   private def _manifest_resource(
     json: Json,

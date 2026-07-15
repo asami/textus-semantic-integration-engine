@@ -1,6 +1,7 @@
 package org.simplemodeling.textus.semanticintegration
 
 import java.net.InetSocketAddress
+import java.net.URLDecoder
 import com.sun.net.httpserver.{HttpExchange, HttpHandler, HttpServer}
 
 import org.scalatest.GivenWhenThen
@@ -20,7 +21,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 class ProviderDatasetLifecycleSpec
@@ -52,7 +53,7 @@ class ProviderDatasetLifecycleSpec
             RdfConcept(
               "urn:textus:sie:knowledge:textus-account",
               "Textus Account",
-              Some("Reusable account component"),
+              Some("Reusable account component\nwith a quoted \"contract\"\tand stable behavior."),
               Some("urn:textus:sie:type:component"),
               Some("kind=car")
             )
@@ -80,6 +81,9 @@ class ProviderDatasetLifecycleSpec
         updatebodies.head should include("DELETE+WHERE")
         updatebodies.head should include("INSERT+DATA")
         updatebodies.head should include("provides-capability")
+        val decodedupdate = URLDecoder.decode(updatebodies.head, "UTF-8")
+        decodedupdate should include("Reusable account component\\nwith a quoted \\\"contract\\\"\\tand stable behavior.")
+        decodedupdate should not include "component\nwith"
         updatebodies.last should include("DELETE+WHERE")
         updatebodies.last should not include "INSERT+DATA"
         querybodies should have size 2
