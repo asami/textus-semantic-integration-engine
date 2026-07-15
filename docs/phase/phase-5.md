@@ -8,8 +8,8 @@ Stage Status:
   has provider and retrieval CallTree correlation but awaits CNCF structured
   event attributes and generic component metrics. The `P5-35` query-limit,
   chunk-size/overlap, per-document indexing-capacity, and aggregate provider-
-  capacity slices are complete; rebuild execution and production embedding
-  bounds remain.
+  capacity and rebuild batch/admission slices are complete; rebuild job
+  observation/cancellation/recovery and production embedding bounds remain.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -891,6 +891,36 @@ Aggregate provider-capacity progress recorded on 2026-07-16 JST:
   `P5-35` remains open only for rebuild execution control and production
   embedding bounds.
 - Release-checkpoint verification passed 153 tests across 24 suites with
+  `sbt --batch test cozyBuildCAR`, rebuilt
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`, and completed
+  normal CAR lint without failures. The same 13 documented ambient-boundary,
+  missing ABI baseline, and SNAPSHOT sbt-cozy warnings remain.
+
+Rebuild batch/admission progress recorded on 2026-07-16 JST:
+
+- `SemanticRebuildExecutionPolicy` bounds rebuild traversal at 500 records per
+  batch by default with an absolute maximum of 10,000, and bounds concurrent
+  submissions at one by default with an absolute maximum of 16.
+- Standalone runtime configuration owns `textus.sie.rebuild.batch-size` and
+  `textus.sie.rebuild.maximum-concurrent-jobs`. CAR/SAR ActionCalls resolve the
+  same keys from CNCF execution parameters and use fixed component defaults
+  when absent.
+- Runtime rebuild carries the policy through the Vector DB SPI. Providers
+  without the complete bounded overload fail closed. In-memory rebuild batches
+  source and dataset-document traversal, rejects excess concurrent submissions
+  as `busy`, and releases admission after every terminal local outcome.
+- Chroma applies the same local submit gate and sends both values to the remote
+  endpoint. The remote endpoint owns active asynchronous job enforcement after
+  an accepted response; SIE does not yet expose job observation or cancellation
+  operations in CML.
+- `SemanticRebuildExecutionPolicySpec`, `SemanticProviderCapacityPolicySpec`,
+  `SemanticIntegrationRuntimeSpec`, `SemanticProviderSpec`,
+  `ComponentFactorySpec`, `BokComponentKnowledgeSpec`,
+  `ProviderDatasetLifecycleCoordinationSpec`, and
+  `ProviderDatasetLifecycleSpec` passed 73 focused tests across eight suites.
+  `sbt --batch Test/compile` also passed. `P5-35` remains open for asynchronous
+  rebuild observation/cancellation/recovery and production embedding bounds.
+- Release-checkpoint verification passed 156 tests across 25 suites with
   `sbt --batch test cozyBuildCAR`, rebuilt
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`, and completed
   normal CAR lint without failures. The same 13 documented ambient-boundary,

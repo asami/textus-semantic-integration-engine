@@ -96,9 +96,13 @@ environment variables:
   `TEXTUS_SIE_INDEXING_MAXIMUM_PROVIDER_DOCUMENTS`
 - `textus.sie.indexing.maximum-provider-chunks` /
   `TEXTUS_SIE_INDEXING_MAXIMUM_PROVIDER_CHUNKS`
+- `textus.sie.rebuild.batch-size` /
+  `TEXTUS_SIE_REBUILD_BATCH_SIZE`
+- `textus.sie.rebuild.maximum-concurrent-jobs` /
+  `TEXTUS_SIE_REBUILD_MAXIMUM_CONCURRENT_JOBS`
 
 The retrieval, chunking, per-document indexing, and aggregate provider-capacity
-defaults and supported bounds are defined in
+and rebuild-submission defaults and supported bounds are defined in
 `docs/spec/semantic-retrieval-operational-bounds.md`. CAR/SAR ActionCalls use
 CNCF resolved parameters for these values; the standalone property/environment
 loader is not consulted during an ActionCall.

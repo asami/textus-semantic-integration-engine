@@ -15,6 +15,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   SemanticIndexingParameters,
   SemanticProviderCapacityParameters,
   SemanticProviderCapacityPolicy,
+  SemanticRebuildExecutionParameters,
+  SemanticRebuildExecutionPolicy,
   SemanticRetrievalPolicy,
   SemanticProviderFactory,
   SemanticProviderSet,
@@ -79,7 +81,8 @@ final class SemanticIntegrationRuntime(
   retrievalpolicy: SemanticRetrievalPolicy = SemanticRetrievalPolicy.default,
   chunkingpolicy: SemanticChunkingPolicy = SemanticChunkingPolicy.default,
   indexingcapacitypolicy: SemanticIndexingCapacityPolicy = SemanticIndexingCapacityPolicy.default,
-  providercapacitypolicy: SemanticProviderCapacityPolicy = SemanticProviderCapacityPolicy.default
+  providercapacitypolicy: SemanticProviderCapacityPolicy = SemanticProviderCapacityPolicy.default,
+  rebuildexecutionpolicy: SemanticRebuildExecutionPolicy = SemanticRebuildExecutionPolicy.default
 ) {
   private val _invalid_rebuild_job_id = "semantic-index-not-started"
 
@@ -440,19 +443,22 @@ final class SemanticIntegrationRuntime(
     (for {
       indexing <- _resolve_indexing(invocation, None, chunksize, overlap)
       providercapacity <- _resolve_provider_capacity(invocation)
-    } yield (indexing, providercapacity)) match {
-      case Consequence.Success((indexing, providercapacity)) =>
+      rebuildexecution <- _resolve_rebuild_execution(invocation)
+    } yield (indexing, providercapacity, rebuildexecution)) match {
+      case Consequence.Success((indexing, providercapacity, rebuildexecution)) =>
         _provider_call(invocation)(
           vectordb.rebuild(
             sourceid,
             indexing,
-            providercapacity
+            providercapacity,
+            rebuildexecution
           )
         )(x => vectordb.rebuild(
           x,
           sourceid,
           indexing,
-          providercapacity
+          providercapacity,
+          rebuildexecution
         ))
       case Consequence.Failure(_) =>
         JobResult(_invalid_rebuild_job_id, "invalid", 0)
@@ -701,6 +707,14 @@ final class SemanticIntegrationRuntime(
       case Some(x) => x.control.resolveProviderCapacity(providercapacitypolicy)
       case None => Consequence.success(providercapacitypolicy.parameters)
     }
+
+  private def _resolve_rebuild_execution(
+    invocation: Option[ProviderInvocation]
+  ): Consequence[SemanticRebuildExecutionParameters] =
+    invocation match {
+      case Some(x) => x.control.resolveRebuildExecution(rebuildexecutionpolicy)
+      case None => Consequence.success(rebuildexecutionpolicy.parameters)
+    }
 }
 
 object SemanticIntegrationRuntime {
@@ -713,20 +727,23 @@ object SemanticIntegrationRuntime {
       chunkingpolicy <- config.chunkingPolicy
       indexingcapacitypolicy <- config.indexingCapacityPolicy
       providercapacitypolicy <- config.providerCapacityPolicy
+      rebuildexecutionpolicy <- config.rebuildExecutionPolicy
       providers <- SemanticProviderFactory.create(config.toDescriptor)
     } yield (
       providers,
       retrievalpolicy,
       chunkingpolicy,
       indexingcapacitypolicy,
-      providercapacitypolicy
+      providercapacitypolicy,
+      rebuildexecutionpolicy
     )) match {
       case Consequence.Success((
         providers,
         retrievalpolicy,
         chunkingpolicy,
         indexingcapacitypolicy,
-        providercapacitypolicy
+        providercapacitypolicy,
+        rebuildexecutionpolicy
       )) =>
         new SemanticIntegrationRuntime(
           providers.rdfDb,
@@ -734,7 +751,8 @@ object SemanticIntegrationRuntime {
           retrievalpolicy = retrievalpolicy,
           chunkingpolicy = chunkingpolicy,
           indexingcapacitypolicy = indexingcapacitypolicy,
-          providercapacitypolicy = providercapacitypolicy
+          providercapacitypolicy = providercapacitypolicy,
+          rebuildexecutionpolicy = rebuildexecutionpolicy
         )
       case Consequence.Failure(conclusion) => throw new IllegalArgumentException(conclusion.show)
     }

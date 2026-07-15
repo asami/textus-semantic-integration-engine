@@ -148,6 +148,7 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
   private var _datasets: Map[String, VectorDataset] = Map.empty
   private var _dataset_chunks: Map[String, Vector[SemanticChunk]] = Map.empty
   private val _rebuild_sequence = new AtomicLong(0L)
+  private val _rebuild_gate = new SemanticRebuildExecutionGate()
 
   override def status(detail: Option[String]): ProviderStatus = synchronized {
     ProviderStatus(
@@ -373,7 +374,7 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
     chunksize: Option[Int],
     overlap: Option[Int]
   ): JobResult =
-    _rebuild(_next_rebuild_job_id(), sourceid, chunksize, overlap, None, None)
+    _rebuild(_next_rebuild_job_id(), sourceid, chunksize, overlap, None, None, None)
 
   private[semanticintegration] override def rebuild(
     invocation: ProviderInvocation,
@@ -386,6 +387,7 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       sourceid,
       chunksize,
       overlap,
+      None,
       None,
       None
     )
@@ -401,7 +403,8 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       Some(indexing.chunkSize),
       Some(indexing.overlap),
       Some(indexing),
-      Some(providercapacity)
+      Some(providercapacity),
+      None
     )
 
   private[semanticintegration] override def rebuild(
@@ -416,8 +419,51 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       Some(indexing.chunkSize),
       Some(indexing.overlap),
       Some(indexing),
-      Some(providercapacity)
+      Some(providercapacity),
+      None
     )
+
+  private[semanticintegration] override def rebuild(
+    sourceid: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters,
+    rebuildexecution: SemanticRebuildExecutionParameters
+  ): JobResult = {
+    val jobid = _next_rebuild_job_id()
+    _rebuild_gate.execute(jobid, rebuildexecution) {
+      _rebuild(
+        jobid,
+        sourceid,
+        Some(indexing.chunkSize),
+        Some(indexing.overlap),
+        Some(indexing),
+        Some(providercapacity),
+        Some(rebuildexecution)
+      )
+    }
+  }
+
+  private[semanticintegration] override def rebuild(
+    invocation: ProviderInvocation,
+    sourceid: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters,
+    rebuildexecution: SemanticRebuildExecutionParameters
+  ): JobResult = {
+    val jobid =
+      s"semantic-index-${invocation.executioncontext.idGeneration.opaqueId("semantic-index-rebuild")}"
+    _rebuild_gate.execute(jobid, rebuildexecution) {
+      _rebuild(
+        jobid,
+        sourceid,
+        Some(indexing.chunkSize),
+        Some(indexing.overlap),
+        Some(indexing),
+        Some(providercapacity),
+        Some(rebuildexecution)
+      )
+    }
+  }
 
   private def _rebuild(
     jobid: String,
@@ -425,15 +471,17 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
     chunksize: Option[Int],
     overlap: Option[Int],
     indexing: Option[SemanticIndexingParameters],
-    providercapacity: Option[SemanticProviderCapacityParameters]
+    providercapacity: Option[SemanticProviderCapacityParameters],
+    rebuildexecution: Option[SemanticRebuildExecutionParameters]
   ): JobResult = synchronized {
     val targets = sourceid match {
       case Some(id) => _sources.get(id).toVector
       case None => _sources.values.toVector
     }
-    val rebuilt = targets.flatMap { source =>
+    val batchsize = rebuildexecution.map(_.batchSize).getOrElse(targets.size.max(1))
+    val rebuilt = targets.grouped(batchsize).flatMap(_.flatMap { source =>
       _chunk(source, source.sourceId, chunksize.getOrElse(800), overlap.getOrElse(100))
-    }
+    }).toVector
     val targetids = targets.map(_.sourceId).toSet
     val nextchunks =
       if (sourceid.isDefined)
@@ -453,11 +501,14 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       case Some(id) => _datasets.get(id).toVector
       case None => _datasets.values.toVector
     }
-    val datasetchunks = datasets.map(x => x.datasetId -> _chunks_for_dataset(
-      x,
-      chunksize.getOrElse(800),
-      overlap.getOrElse(100)
-    ))
+    val datasetchunks = datasets.grouped(batchsize).flatMap(_.map { dataset =>
+      dataset.datasetId -> _chunks_for_dataset(
+        dataset,
+        chunksize.getOrElse(800),
+        overlap.getOrElse(100),
+        batchsize
+      )
+    }).toVector
     val nextdatasetchunks =
       if (sourceid.isDefined)
         _dataset_chunks ++ datasetchunks
@@ -545,9 +596,10 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
   private def _chunks_for_dataset(
     dataset: VectorDataset,
     chunksize: Int,
-    overlap: Int
+    overlap: Int,
+    batchsize: Int = Int.MaxValue
   ): Vector[SemanticChunk] =
-    dataset.documents.flatMap { document =>
+    dataset.documents.grouped(batchsize).flatMap(_.flatMap { document =>
       _chunk(
         SemanticSource(
           sourceId = dataset.datasetId,
@@ -561,7 +613,7 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
         chunksize,
         overlap
       )
-    }
+    }).toVector
 
   private def _chunk(
     source: SemanticSource,

@@ -3,9 +3,9 @@
 ## Status
 
 This document defines the Phase 5 query-limit, chunk-size/overlap, and
-per-document and aggregate provider-capacity portions of `P5-35`. It does not
-yet define rebuild execution or production embedding bounds, so `P5-35`
-remains open.
+per-document, aggregate provider-capacity, and rebuild batch/admission portions
+of `P5-35`. It does not yet define rebuild job observation/cancellation or
+production embedding bounds, so `P5-35` remains open.
 
 ## Query Limit Contract
 
@@ -162,6 +162,38 @@ The fields remain optional for protocol compatibility; a response-side
 violation is observable but cannot undo a remote mutation that ignored the
 request contract.
 
+## Rebuild Submission Execution
+
+`SemanticRebuildExecutionPolicy` bounds one rebuild submission with:
+
+- default batch size 500 and absolute configurable maximum 10,000;
+- default maximum one concurrent submit and absolute configurable maximum 16.
+
+Both values must be positive. Standalone runtime configuration uses:
+
+- `textus.sie.rebuild.batch-size`;
+- `textus.sie.rebuild.maximum-concurrent-jobs`.
+
+CAR/SAR ActionCalls resolve the same keys through CNCF parameters and use fixed
+component defaults when absent. Runtime rebuild resolves this policy together
+with chunking, per-document capacity, and aggregate provider capacity before
+calling the Vector DB SPI. A provider which does not implement the complete
+bounded rebuild overload fails closed.
+
+The in-memory provider admits no more than the configured number of concurrent
+rebuild calls. Excess submissions return `status=busy` with zero processed
+records without entering rebuild work. Admission is released in a `finally`
+boundary after success or failure, so subsequent work can recover. Source and
+dataset document traversal uses the configured batch size; state replacement
+remains atomic after all batches validate.
+
+The Chroma provider applies the same local concurrent-submit gate around HTTP
+submission and sends `batchSize` and `maximumConcurrentJobs` to the provider.
+Because a successful Chroma response may represent an asynchronous accepted
+job, the endpoint remains responsible for enforcing the maximum across active
+remote jobs after submission returns. This contract does not yet expose job
+status or cancellation through the SIE CML surface.
+
 ## Observability
 
 Execution-aware retrieval records the effective, already-bounded value as the
@@ -213,11 +245,17 @@ in-memory provider. `ComponentFactorySpec` proves CNCF ActionCall parameters
 bound provider state. `SemanticProviderSpec` proves that Chroma receives all
 four limits and rejects excessive provider-reported aggregate counts.
 
+`SemanticRebuildExecutionPolicySpec` proves defaults, absolute bounds,
+concurrent busy rejection, and admission recovery after completion.
+`SemanticIntegrationRuntimeSpec` proves standalone property binding.
+`ComponentFactorySpec` proves CNCF ActionCall values reach the Chroma request,
+and `SemanticProviderSpec` proves direct provider transmission.
+
 ## Remaining `P5-35` Boundary
 
 `P5-35` closure still requires documented and executable bounds for:
 
-- rebuild concurrency, batch size, cancellation, and recovery beyond the
-  parameter validation defined above;
+- rebuild job observation, cancellation, and recovery across asynchronous
+  provider completion;
 - production embedding dimensions, request batch, timeout, and provider
   compatibility.

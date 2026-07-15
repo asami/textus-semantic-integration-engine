@@ -18,6 +18,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   SemanticProviderFactory,
   SemanticIndexingParameters,
   SemanticProviderCapacityParameters,
+  SemanticRebuildExecutionParameters,
   VectorDataset,
   VectorDocument
 }
@@ -238,8 +239,15 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
         datasetbody should include("\"maximumChunksPerDocument\":1")
         datasetbody should include("\"maximumChunksPerDataset\":10")
         provider.search("semantic", None, Some(1)).map(_.map(_.id)).toOption shouldBe Some(Vector("chunk-1"))
-        provider.rebuild(None, indexing, providercapacity).processedCount shouldBe 1
+        provider.rebuild(
+          None,
+          indexing,
+          providercapacity,
+          SemanticRebuildExecutionParameters(7, 2)
+        ).processedCount shouldBe 1
         rebuildbody should include("\"maximumProviderDocuments\":3")
+        rebuildbody should include("\"batchSize\":7")
+        rebuildbody should include("\"maximumConcurrentJobs\":2")
       } finally {
         server.close()
       }

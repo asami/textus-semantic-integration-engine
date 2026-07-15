@@ -8,6 +8,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   SemanticChunkingPolicy,
   SemanticIndexingCapacityPolicy,
   SemanticProviderCapacityPolicy,
+  SemanticRebuildExecutionPolicy,
   SemanticRetrievalPolicy,
   SemanticProviderDescriptor
 }
@@ -42,6 +43,8 @@ final case class SemanticRuntimeConfig(
   indexingMaximumChunksPerDataset: Int = 100000,
   indexingMaximumProviderDocuments: Int = 100000,
   indexingMaximumProviderChunks: Int = 1000000,
+  rebuildBatchSize: Int = 500,
+  rebuildMaximumConcurrentJobs: Int = 1,
   fusekiAuthentication: Option[ProviderAuthentication] = None,
   chromaAuthentication: Option[ProviderAuthentication] = None
 ) {
@@ -81,6 +84,12 @@ final case class SemanticRuntimeConfig(
       maximumChunksPerDataset = indexingMaximumChunksPerDataset,
       maximumProviderDocuments = indexingMaximumProviderDocuments,
       maximumProviderChunks = indexingMaximumProviderChunks
+    )
+
+  def rebuildExecutionPolicy: Consequence[SemanticRebuildExecutionPolicy] =
+    SemanticRebuildExecutionPolicy.create(
+      batchSize = rebuildBatchSize,
+      maximumConcurrentJobs = rebuildMaximumConcurrentJobs
     )
 
   def toDescriptor: SemanticProviderDescriptor =
@@ -165,6 +174,16 @@ object SemanticRuntimeConfig {
         "textus.sie.indexing.maximum-provider-chunks",
         1000000
       ),
+      rebuildBatchSize = _int(
+        lookup,
+        "textus.sie.rebuild.batch-size",
+        500
+      ),
+      rebuildMaximumConcurrentJobs = _int(
+        lookup,
+        "textus.sie.rebuild.maximum-concurrent-jobs",
+        1
+      ),
       fusekiAuthentication = _authentication(lookup, "fuseki"),
       chromaAuthentication = _authentication(lookup, "chroma")
     )
@@ -189,6 +208,11 @@ object SemanticRuntimeConfig {
         throw new IllegalArgumentException(conclusion.show)
     }
     config.providerCapacityPolicy match {
+      case Consequence.Success(_) => config
+      case Consequence.Failure(conclusion) =>
+        throw new IllegalArgumentException(conclusion.show)
+    }
+    config.rebuildExecutionPolicy match {
       case Consequence.Success(_) => config
       case Consequence.Failure(conclusion) =>
         throw new IllegalArgumentException(conclusion.show)

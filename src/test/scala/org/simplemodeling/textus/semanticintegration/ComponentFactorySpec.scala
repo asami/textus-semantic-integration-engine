@@ -141,9 +141,11 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         Given("a Chroma-compatible endpoint that omits its rebuild job identifier")
         val requestedpath = new AtomicReference[String]()
         val requestapikey = new AtomicReference[String]()
+        val requestbody = new AtomicReference[String]()
         val server = _server { exchange =>
           requestedpath.set(exchange.getRequestURI.getPath)
           requestapikey.set(exchange.getRequestHeaders.getFirst("X-Api-Key"))
+          requestbody.set(new String(exchange.getRequestBody.readAllBytes(), "UTF-8"))
           _send(exchange, 200, """{"status":"accepted","processedCount":0}""")
         }
         val config = SemanticRuntimeConfig(
@@ -168,6 +170,14 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
             ), Property(
               "textus.sie.provider-secret.chroma",
               "action-call-secret",
+              None
+            ), Property(
+              "textus.sie.rebuild.batch-size",
+              "17",
+              None
+            ), Property(
+              "textus.sie.rebuild.maximum-concurrent-jobs",
+              "2",
               None
             )),
             "provider",
@@ -197,6 +207,8 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           record.getString("status") shouldBe Some("accepted")
           requestedpath.get shouldBe "/api/v1/collections/action-call-spec/rebuild"
           requestapikey.get shouldBe "action-call-secret"
+          requestbody.get should include("\"batchSize\":17")
+          requestbody.get should include("\"maximumConcurrentJobs\":2")
         } finally {
           server.close()
         }

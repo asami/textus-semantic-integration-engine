@@ -73,6 +73,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   SemanticIndexingParameters,
   SemanticProviderCapacityParameters,
   SemanticProviderCapacityPolicy,
+  SemanticRebuildExecutionParameters,
+  SemanticRebuildExecutionPolicy,
   SemanticRetrievalPolicy
 }
 
@@ -185,6 +187,24 @@ final class ComponentFactory private[semanticintegration] (
                 maximumchunksperdataset,
                 maximumproviderdocuments,
                 maximumproviderchunks
+              )
+            } yield policy.parameters
+
+          override def resolveRebuildExecution(
+            configured: SemanticRebuildExecutionPolicy
+          ): Consequence[SemanticRebuildExecutionParameters] =
+            for {
+              batchsize <- _provider_config_int(
+                "textus.sie.rebuild.batch-size",
+                SemanticRebuildExecutionPolicy.default.batchSize
+              )
+              maximumconcurrentjobs <- _provider_config_int(
+                "textus.sie.rebuild.maximum-concurrent-jobs",
+                SemanticRebuildExecutionPolicy.default.maximumConcurrentJobs
+              )
+              policy <- SemanticRebuildExecutionPolicy.create(
+                batchsize,
+                maximumconcurrentjobs
               )
             } yield policy.parameters
 

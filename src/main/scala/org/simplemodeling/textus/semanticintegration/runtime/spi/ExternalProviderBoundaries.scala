@@ -427,6 +427,7 @@ final class ChromaVectorDbProvider private[semanticintegration] (
   private val _http_executor =
     new ProviderHttpExecutor("chroma", config.effectiveResiliencePolicy, transport)
   private val _rebuild_sequence = new AtomicLong(0L)
+  private val _rebuild_gate = new SemanticRebuildExecutionGate()
   private val _endpoint = config.validatedEndpoint.TAKE
 
   override val name: String = "chroma"
@@ -888,12 +889,55 @@ final class ChromaVectorDbProvider private[semanticintegration] (
       Some(providercapacity)
     )
 
+  private[semanticintegration] override def rebuild(
+    sourceid: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters,
+    rebuildexecution: SemanticRebuildExecutionParameters
+  ): JobResult = {
+    val jobid = _rebuild_job_id(None)
+    _rebuild_gate.execute(jobid, rebuildexecution) {
+      _rebuild(
+        None,
+        sourceid,
+        Some(indexing.chunkSize),
+        Some(indexing.overlap),
+        Some(providercapacity),
+        Some(rebuildexecution),
+        Some(jobid)
+      )
+    }
+  }
+
+  private[semanticintegration] override def rebuild(
+    invocation: ProviderInvocation,
+    sourceid: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters,
+    rebuildexecution: SemanticRebuildExecutionParameters
+  ): JobResult = {
+    val jobid = _rebuild_job_id(Some(invocation))
+    _rebuild_gate.execute(jobid, rebuildexecution) {
+      _rebuild(
+        Some(invocation),
+        sourceid,
+        Some(indexing.chunkSize),
+        Some(indexing.overlap),
+        Some(providercapacity),
+        Some(rebuildexecution),
+        Some(jobid)
+      )
+    }
+  }
+
   private def _rebuild(
     invocation: Option[ProviderInvocation],
     sourceid: Option[String],
     chunksize: Option[Int],
     overlap: Option[Int],
-    providercapacity: Option[SemanticProviderCapacityParameters] = None
+    providercapacity: Option[SemanticProviderCapacityParameters] = None,
+    rebuildexecution: Option[SemanticRebuildExecutionParameters] = None,
+    fallbackjobid: Option[String] = None
   ): JobResult =
     _post_json(
       invocation,
@@ -913,13 +957,21 @@ final class ChromaVectorDbProvider private[semanticintegration] (
           .getOrElse(Json.Null),
         "maximumProviderChunks" -> providercapacity
           .map(x => Json.fromInt(x.maximumProviderChunks))
+          .getOrElse(Json.Null),
+        "batchSize" -> rebuildexecution
+          .map(x => Json.fromInt(x.batchSize))
+          .getOrElse(Json.Null),
+        "maximumConcurrentJobs" -> rebuildexecution
+          .map(x => Json.fromInt(x.maximumConcurrentJobs))
           .getOrElse(Json.Null)
       )
     ) match {
       case Consequence.Success(json) =>
         val cursor = json.hcursor
         val result = JobResult(
-          cursor.downField("jobId").as[String].getOrElse(_rebuild_job_id(invocation)),
+          cursor.downField("jobId").as[String].getOrElse(
+            fallbackjobid.getOrElse(_rebuild_job_id(invocation))
+          ),
           cursor.downField("status").as[String].getOrElse("accepted"),
           cursor.downField("processedCount").as[Int].getOrElse(0)
         )
@@ -928,7 +980,7 @@ final class ChromaVectorDbProvider private[semanticintegration] (
           case Consequence.Failure(_) => JobResult(result.jobId, "invalid", 0)
         }
       case _ =>
-        JobResult(_rebuild_job_id(invocation), "unavailable", 0)
+        JobResult(fallbackjobid.getOrElse(_rebuild_job_id(invocation)), "unavailable", 0)
     }
 
   private def _validate_dataset_capacity(

@@ -31,6 +31,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderStatus,
   SemanticIndexingParameters,
   SemanticProviderCapacityParameters,
+  SemanticRebuildExecutionParameters,
   VectorDataset,
   VectorDbProvider
 }
@@ -319,6 +320,14 @@ class BokComponentKnowledgeSpec
       overlap: Option[Int]
     ): JobResult =
       delegate.rebuild(sourceid, chunksize, overlap)
+
+    private[semanticintegration] override def rebuild(
+      sourceid: Option[String],
+      indexing: SemanticIndexingParameters,
+      providercapacity: SemanticProviderCapacityParameters,
+      rebuildexecution: SemanticRebuildExecutionParameters
+    ): JobResult =
+      delegate.rebuild(sourceid, indexing, providercapacity, rebuildexecution)
   }
 
   private def _profile(

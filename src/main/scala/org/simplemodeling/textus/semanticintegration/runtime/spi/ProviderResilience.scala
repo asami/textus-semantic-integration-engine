@@ -282,6 +282,11 @@ private[semanticintegration] trait ProviderExecutionControl {
   ): Consequence[SemanticProviderCapacityParameters] =
     Consequence.success(configured.parameters)
 
+  def resolveRebuildExecution(
+    configured: SemanticRebuildExecutionPolicy
+  ): Consequence[SemanticRebuildExecutionParameters] =
+    Consequence.success(configured.parameters)
+
   def resolveRetrievalLimit(
     requested: Option[Int],
     configured: SemanticRetrievalPolicy

@@ -368,12 +368,29 @@ trait VectorDbProvider {
     JobResult("semantic-index-not-started", "invalid", 0)
 
   private[semanticintegration] def rebuild(
+    sourceid: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters,
+    rebuildexecution: SemanticRebuildExecutionParameters
+  ): JobResult =
+    JobResult("semantic-index-not-started", "invalid", 0)
+
+  private[semanticintegration] def rebuild(
     invocation: ProviderInvocation,
     sourceid: Option[String],
     indexing: SemanticIndexingParameters,
     providercapacity: SemanticProviderCapacityParameters
   ): JobResult =
     rebuild(sourceid, indexing, providercapacity)
+
+  private[semanticintegration] def rebuild(
+    invocation: ProviderInvocation,
+    sourceid: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters,
+    rebuildexecution: SemanticRebuildExecutionParameters
+  ): JobResult =
+    rebuild(sourceid, indexing, providercapacity, rebuildexecution)
 
   private def _validate_vector_documents(
     dataset: VectorDataset,

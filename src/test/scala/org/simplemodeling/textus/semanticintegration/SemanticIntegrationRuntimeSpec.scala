@@ -57,7 +57,9 @@ final class SemanticIntegrationRuntimeSpec
           "textus.sie.indexing.maximum-documents-per-dataset" -> "20",
           "textus.sie.indexing.maximum-chunks-per-dataset" -> "2000",
           "textus.sie.indexing.maximum-provider-documents" -> "200",
-          "textus.sie.indexing.maximum-provider-chunks" -> "20000"
+          "textus.sie.indexing.maximum-provider-chunks" -> "20000",
+          "textus.sie.rebuild.batch-size" -> "25",
+          "textus.sie.rebuild.maximum-concurrent-jobs" -> "2"
         )
 
         When("runtime configuration is loaded")
@@ -83,6 +85,8 @@ final class SemanticIntegrationRuntimeSpec
         config.indexingMaximumChunksPerDataset shouldBe 2000
         config.indexingMaximumProviderDocuments shouldBe 200
         config.indexingMaximumProviderChunks shouldBe 20000
+        config.rebuildBatchSize shouldBe 25
+        config.rebuildMaximumConcurrentJobs shouldBe 2
         config.fusekiAuthentication.map(_.scheme) shouldBe Some(
           ProviderAuthenticationScheme.Bearer
         )
