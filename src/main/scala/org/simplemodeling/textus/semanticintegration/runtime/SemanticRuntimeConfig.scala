@@ -2,14 +2,14 @@ package org.simplemodeling.textus.semanticintegration.runtime
 
 import org.goldenport.Consequence
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
+  ProviderEndpointSecurityPolicy,
   ProviderResiliencePolicy,
   SemanticProviderDescriptor
 }
 
 /*
  * @since   May. 18, 2026
- *  version May. 18, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class SemanticRuntimeConfig(
@@ -45,7 +45,10 @@ final case class SemanticRuntimeConfig(
       chromaEndpoint = chromaEndpoint,
       chromaCollection = chromaCollection,
       timeoutSeconds = timeoutSeconds,
-      resiliencePolicy = resiliencePolicy.TAKE
+      resiliencePolicy = resiliencePolicy.TAKE,
+      endpointSecurityPolicy = ProviderEndpointSecurityPolicy.forConfiguredEndpoints(
+        Vector(fusekiEndpoint, chromaEndpoint)
+      ).TAKE
     )
 }
 

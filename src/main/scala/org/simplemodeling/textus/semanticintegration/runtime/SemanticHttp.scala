@@ -1,5 +1,8 @@
 package org.simplemodeling.textus.semanticintegration.runtime
 
+import java.net.URI
+import scala.util.Try
+
 import cats.syntax.flatMap.*
 import cats.syntax.functor.*
 import cats.~>
@@ -12,7 +15,7 @@ import org.goldenport.protocol.Property
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class SemanticHttpResponse(
@@ -26,7 +29,7 @@ final case class SemanticHttpResponse(
       _failure(url)
 
   private def _failure(url: String): Consequence[String] = {
-    val message = s"HTTP $statusCode while fetching $url"
+    val message = s"HTTP $statusCode while contacting ${SemanticHttp.diagnosticOrigin(url)}"
     statusCode match {
       case 401 => Consequence.securityAuthenticationRequired(message)
       case 403 => Consequence.securityPermissionDenied(message)
@@ -39,6 +42,22 @@ final case class SemanticHttpResponse(
 }
 
 object SemanticHttp {
+  private[semanticintegration] def diagnosticOrigin(url: String): String =
+    Try(new URI(url.trim)).toOption
+      .filter(x => x.getScheme != null && x.getHost != null)
+      .map { uri =>
+        val scheme = uri.getScheme.toLowerCase
+        val host = _diagnostic_host(uri.getHost)
+        val port = uri.getPort
+        val portpart =
+          if (port < 0 || (scheme == "http" && port == 80) || (scheme == "https" && port == 443))
+            ""
+          else
+            s":$port"
+        s"$scheme://$host$portpart"
+      }
+      .getOrElse("configured provider endpoint")
+
   def get(
     url: String,
     headers: Map[String, String] = Map.empty,
@@ -86,6 +105,11 @@ object SemanticHttp {
 
   private def _standalone_execution_context(): ExecutionContext =
     new StandaloneExecution().context
+
+  private def _diagnostic_host(host: String): String = {
+    val normalized = host.toLowerCase
+    if (normalized.contains(":") && !normalized.startsWith("[")) s"[$normalized]" else normalized
+  }
 
   private final class StandaloneExecution {
     private val _base = ExecutionContext.create()
@@ -142,6 +166,9 @@ object SemanticHttp {
       )
 
     private def _properties: Vector[Property] =
-      Vector(Property("http.timeout-seconds", timeoutseconds.toString, None))
+      Vector(
+        Property("http.timeout-seconds", timeoutseconds.toString, None),
+        Property("http.follow-redirects", "false", None)
+      )
   }
 }

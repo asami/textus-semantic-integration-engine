@@ -18,17 +18,21 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 /*
  * @since   May. 15, 2026
  *  version May. 20, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class FusekiRdfDbConfig(
   endpoint: String = "http://127.0.0.1:9030",
   dataset: String = "ds",
   timeoutSeconds: Int = 5,
-  resiliencePolicy: ProviderResiliencePolicy = ProviderResiliencePolicy.default
+  resiliencePolicy: ProviderResiliencePolicy = ProviderResiliencePolicy.default,
+  endpointSecurityPolicy: ProviderEndpointSecurityPolicy = ProviderEndpointSecurityPolicy.default
 ) {
   def effectiveResiliencePolicy: ProviderResiliencePolicy =
     resiliencePolicy.withTimeoutSeconds(timeoutSeconds).TAKE
+
+  def validatedEndpoint: Consequence[ProviderEndpoint] =
+    endpointSecurityPolicy.validate(endpoint, "Fuseki")
 }
 
 final class FusekiRdfDbProvider private[semanticintegration] (
@@ -40,6 +44,7 @@ final class FusekiRdfDbProvider private[semanticintegration] (
 
   private val _http_executor =
     new ProviderHttpExecutor(config.effectiveResiliencePolicy, transport)
+  private val _endpoint = config.validatedEndpoint.TAKE
 
   override val name: String = "fuseki"
 
@@ -56,7 +61,7 @@ final class FusekiRdfDbProvider private[semanticintegration] (
     invocation: Option[ProviderInvocation],
     detail: Option[String]
   ): ProviderStatus = {
-    val providerdetail = s"endpoint=${config.endpoint}, dataset=${config.dataset}"
+    val providerdetail = s"endpoint=${_endpoint.origin}, dataset=${config.dataset}"
     invocation match {
       case Some(x) =>
         _http_executor.healthStatus(
@@ -239,7 +244,7 @@ final class FusekiRdfDbProvider private[semanticintegration] (
   }
 
   private def _dataset_url: String =
-    s"${config.endpoint.stripSuffix("/")}/${config.dataset}"
+    s"${_endpoint.baseUrl}/${config.dataset}"
 
   private def _query_url: String =
     s"${_dataset_url}/query"
@@ -371,10 +376,14 @@ final case class ChromaVectorDbConfig(
   endpoint: String = "http://127.0.0.1:8081",
   collection: String = "simplemodeling",
   timeoutSeconds: Int = 5,
-  resiliencePolicy: ProviderResiliencePolicy = ProviderResiliencePolicy.default
+  resiliencePolicy: ProviderResiliencePolicy = ProviderResiliencePolicy.default,
+  endpointSecurityPolicy: ProviderEndpointSecurityPolicy = ProviderEndpointSecurityPolicy.default
 ) {
   def effectiveResiliencePolicy: ProviderResiliencePolicy =
     resiliencePolicy.withTimeoutSeconds(timeoutSeconds).TAKE
+
+  def validatedEndpoint: Consequence[ProviderEndpoint] =
+    endpointSecurityPolicy.validate(endpoint, "Chroma")
 }
 
 final class ChromaVectorDbProvider private[semanticintegration] (
@@ -387,6 +396,7 @@ final class ChromaVectorDbProvider private[semanticintegration] (
   private val _http_executor =
     new ProviderHttpExecutor(config.effectiveResiliencePolicy, transport)
   private val _rebuild_sequence = new AtomicLong(0L)
+  private val _endpoint = config.validatedEndpoint.TAKE
 
   override val name: String = "chroma"
 
@@ -403,8 +413,8 @@ final class ChromaVectorDbProvider private[semanticintegration] (
     invocation: Option[ProviderInvocation],
     detail: Option[String]
   ): ProviderStatus = {
-    val url = s"${config.endpoint.stripSuffix("/")}/api/v1/heartbeat"
-    val providerdetail = s"endpoint=${config.endpoint}, collection=${config.collection}"
+    val url = s"${_endpoint.baseUrl}/api/v1/heartbeat"
+    val providerdetail = s"endpoint=${_endpoint.origin}, collection=${config.collection}"
     invocation match {
       case Some(x) =>
         _http_executor.healthStatus(
@@ -669,7 +679,7 @@ final class ChromaVectorDbProvider private[semanticintegration] (
   ): Consequence[Json] =
     _http_post(
       invocation,
-      s"${config.endpoint.stripSuffix("/")}/api/v1/collections/${config.collection}/$path",
+      s"${_endpoint.baseUrl}/api/v1/collections/${config.collection}/$path",
       json.noSpaces,
       "application/json",
       "application/json"
@@ -741,7 +751,8 @@ final case class SemanticProviderDescriptor(
   chromaEndpoint: String = "http://127.0.0.1:8081",
   chromaCollection: String = "simplemodeling",
   timeoutSeconds: Int = 5,
-  resiliencePolicy: ProviderResiliencePolicy = ProviderResiliencePolicy.default
+  resiliencePolicy: ProviderResiliencePolicy = ProviderResiliencePolicy.default,
+  endpointSecurityPolicy: ProviderEndpointSecurityPolicy = ProviderEndpointSecurityPolicy.default
 ) {
   def effectiveResiliencePolicy: ProviderResiliencePolicy =
     resiliencePolicy.withTimeoutSeconds(timeoutSeconds).TAKE
@@ -767,12 +778,14 @@ object SemanticProviderFactory {
       case "in-memory" | "memory" | "in-memory-rdf" =>
         Consequence.success(new InMemoryRdfDbProvider())
       case "fuseki" =>
-        Consequence.success(new FusekiRdfDbProvider(FusekiRdfDbConfig(
+        val config = FusekiRdfDbConfig(
           endpoint = descriptor.fusekiEndpoint,
           dataset = descriptor.fusekiDataset,
           timeoutSeconds = descriptor.timeoutSeconds,
-          resiliencePolicy = descriptor.effectiveResiliencePolicy
-        )))
+          resiliencePolicy = descriptor.effectiveResiliencePolicy,
+          endpointSecurityPolicy = descriptor.endpointSecurityPolicy
+        )
+        config.validatedEndpoint.map(_ => new FusekiRdfDbProvider(config): RdfDbProvider)
       case other =>
         Consequence.failure(s"Unknown RDF DB provider: $other")
     }
@@ -782,12 +795,14 @@ object SemanticProviderFactory {
       case "in-memory" | "memory" | "in-memory-vector" =>
         Consequence.success(new InMemoryVectorDbProvider())
       case "chroma" =>
-        Consequence.success(new ChromaVectorDbProvider(ChromaVectorDbConfig(
+        val config = ChromaVectorDbConfig(
           endpoint = descriptor.chromaEndpoint,
           collection = descriptor.chromaCollection,
           timeoutSeconds = descriptor.timeoutSeconds,
-          resiliencePolicy = descriptor.effectiveResiliencePolicy
-        )))
+          resiliencePolicy = descriptor.effectiveResiliencePolicy,
+          endpointSecurityPolicy = descriptor.endpointSecurityPolicy
+        )
+        config.validatedEndpoint.map(_ => new ChromaVectorDbProvider(config): VectorDbProvider)
       case other =>
         Consequence.failure(s"Unknown Vector DB provider: $other")
     }

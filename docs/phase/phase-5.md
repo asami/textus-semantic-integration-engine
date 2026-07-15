@@ -4,7 +4,9 @@ Stage Status:
 - Current status: IN_PROGRESS
 - Current step: Subphase 5.3 Runtime and provider hardening. `P5-30` retains
   the CNCF ActionCall/delay binding; `P5-31` and `P5-32` are complete, and
-  `P5-33` is next.
+  `P5-33` is in progress with endpoint transport and outbound-origin policy
+  implemented; credential reference resolution and authenticated header
+  injection are next.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -626,3 +628,30 @@ Provider dataset lifecycle evidence recorded on 2026-07-16 JST:
   and the complete repository validation passed 108 tests across 18 suites. The
   normative contract is recorded in
   `docs/spec/provider-dataset-lifecycle.md`. This evidence completes `P5-32`.
+
+Provider connection security progress recorded on 2026-07-16 JST:
+
+- `ProviderEndpointSecurityPolicy` admits HTTP only for configured literal
+  loopback endpoints, requires HTTPS for non-loopback providers, and requires
+  every production origin to match the exact origin set derived from the
+  configured Fuseki and Chroma endpoints.
+- Provider endpoints reject embedded user information, query data, and
+  fragments. Provider status and structured HTTP failures expose canonical
+  origins rather than configured paths or URI-carried sensitive values.
+- `SemanticRuntimeConfig`, `SemanticProviderDescriptor`, and the Fuseki/Chroma
+  factory boundary carry one typed endpoint policy. In-memory providers remain
+  independent of external endpoint policy.
+- SIE provider calls set CNCF `http.follow-redirects=false`; the CNCF driver
+  therefore preserves a recognized redirect response without contacting an
+  unvalidated redirect target.
+- The normative contract and remaining credential boundary are recorded in
+  `docs/spec/provider-connection-security.md`. `ProviderEndpointSecuritySpec`
+  is the executable specification for this initial slice.
+- Focused SIE validation passed 24 tests across four suites, complete SIE
+  validation passed 115 tests across 19 suites, and complete CNCF validation
+  passed 1,754 tests across 240 suites. The CNCF redirect specification also
+  passed independently before the updated `0.5.1-SNAPSHOT` was published
+  locally for downstream SIE validation.
+- `P5-33` remains open until opaque credential references are resolved from the
+  CNCF execution environment and provider-specific authentication headers are
+  injected without entering diagnostics.

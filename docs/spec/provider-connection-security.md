@@ -1,0 +1,71 @@
+# Provider Connection Security
+
+## Status
+
+This document defines the Phase 5 provider connection security contract under
+`P5-33`. Endpoint transport and outbound-origin enforcement are implemented.
+Credential reference resolution and authenticated header injection remain open,
+so `P5-33` is not complete yet.
+
+## Endpoint Policy
+
+- Provider endpoints are absolute `http` or `https` URIs with a host.
+- Plain HTTP is accepted only for literal loopback hosts used by the local or
+  sidecar provider workflow.
+- Non-loopback providers require HTTPS.
+- The configured Fuseki and Chroma endpoints are the single source of truth for
+  the exact outbound origin set. No second operator-maintained allowlist can
+  drift from those endpoints.
+- Origin comparison lowercases scheme and host and removes default ports 80 and
+  443. Paths do not participate in origin identity.
+- Automatic HTTP redirect handling is disabled for SIE HTTP calls. A recognized
+  redirect response remains observable and cannot silently move work to another
+  origin.
+
+The secure production shape is therefore explicit:
+
+```text
+textus.sie.fuseki.endpoint=https://fuseki.example/service
+textus.sie.chroma.endpoint=https://chroma.example/service
+```
+
+## Sensitive Data
+
+- User information embedded in an endpoint URI is rejected. User names,
+  passwords, bearer tokens, and API keys must not be encoded in provider URLs.
+- Endpoint query and fragment data is rejected because those locations commonly
+  leak tokens through logs, metrics, diagnostics, and proxy traces.
+- Provider status exposes only the canonical origin, plus the non-sensitive
+  dataset or collection identity. It does not expose the configured endpoint
+  path.
+- Structured HTTP failures expose status and canonical origin only. They do not
+  include response bodies, URI user information, paths, queries, or fragments.
+- Provider request headers are not added to `ProviderRequest` diagnostic
+  properties or provider availability detail.
+
+## Credential Boundary
+
+SIE does not accept raw credentials in CML operations, CAR descriptors, endpoint
+URIs, dataset names, or collection names. Production credentials must be named
+by an opaque reference, resolved from the CNCF execution environment at the
+provider call boundary, and converted to an outbound authentication header only
+for the selected provider origin.
+
+The opaque reference model, resolver, and authenticated header injection are the
+next `P5-33` slice. Until that slice is implemented, authenticated Fuseki or
+Chroma endpoints are not claimed as supported by this CAR.
+
+## Evidence
+
+`ProviderEndpointSecuritySpec` verifies:
+
+- loopback HTTP admission and production HTTPS allowlisting;
+- rejection of non-loopback HTTP and unlisted HTTPS origins;
+- rejection of loopback-shaped DNS names and non-following redirect behavior;
+- rejection and non-reflection of URI credentials, queries, and fragments;
+- origin-only HTTP failure diagnostics;
+- propagation of one endpoint policy through runtime configuration, descriptor,
+  factory, and both external provider boundaries.
+
+`HttpDriverSpec` verifies that the CNCF URL-connection driver preserves a 307
+response and performs no target request when `http.follow-redirects=false`.
