@@ -60,7 +60,7 @@ Closure condition:
 
 ## Runtime and Provider Hardening
 
-- [ ] `P5-30` Provider timeout, retry, backoff, and circuit-breaker policies are
+- [x] `P5-30` Provider timeout, retry, backoff, and circuit-breaker policies are
   configurable, bounded, and covered by deterministic tests.
 - [x] `P5-31` Ready, degraded, unavailable, and recovered transitions preserve
   runtime availability and expose actionable diagnostics.

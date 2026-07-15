@@ -110,9 +110,7 @@ final class ComponentFactory private[semanticintegration] (
           def currentInstant: Instant = current_instant
 
           def awaitDelay(duration: Duration): Consequence[Unit] =
-            Consequence.operationInvalid(
-              "CNCF provider retry delay is not available through the component DSL"
-            )
+            await_delay(duration)
 
           override def resolveChunking(
             requestedChunkSize: Option[Int],

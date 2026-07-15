@@ -264,15 +264,14 @@ guidance, completing `P5-23`. SIE search and exact-lookup responses are now
 checked against the reference handoff field allowlist, while a separate
 one-main-component CBD Support SAR proves exact detail and attributable usage
 without an SIE CAR, SIE route, or copied SIE storage. This completes `P5-24`
-and Subphase 5.2. Subphase 5.3 now has availability, dataset ownership,
-provider security, retrieval/chunk/capacity/rebuild limits, and production
-embedding compatibility (`P5-31` through `P5-33` and `P5-35`). `P5-30`
-retains its CNCF bounded-delay DSL dependency, and `P5-34` retains its CNCF
-structured-event and generic component-metric dependency. Subphase 5.4 has an
-approved standalone operation disposition, provider dataset rebuild contract,
-and source-owned administration procedures (`P5-40` through `P5-42`). The next
-independently executable boundary is `P5-43`, deployment configuration, startup,
-staged rollout, rollback, cleanup, and operator dry-run evidence.
+and Subphase 5.2. Subphase 5.3 now has bounded provider resilience, availability,
+dataset ownership, provider security, retrieval/chunk/capacity/rebuild limits,
+and production embedding compatibility (`P5-30` through `P5-33` and `P5-35`).
+`P5-34` retains its CNCF structured-event and generic component-metric
+dependency. Subphase 5.4 is complete through operation disposition, provider
+dataset rebuild, source-owned administration, and operator migration dry-run
+evidence (`P5-40` through `P5-43`). The next independently executable boundary
+is `P5-34`, structured provider/retrieval events and bounded metrics.
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:

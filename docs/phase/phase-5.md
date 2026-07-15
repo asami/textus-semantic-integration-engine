@@ -2,9 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 5.3 Runtime and provider hardening. `P5-30` retains
-  the CNCF bounded-delay DSL binding after ActionCall execution-context
-  propagation; `P5-31`, `P5-32`, and `P5-33` are complete. `P5-34`
+- Current step: Subphase 5.3 Runtime and provider hardening. `P5-30`, `P5-31`,
+  `P5-32`, and `P5-33` are complete. `P5-34`
   has provider and retrieval CallTree correlation but awaits CNCF structured
   event attributes and generic component metrics. The `P5-35` query-limit,
   chunk-size/overlap, per-document indexing-capacity, and aggregate provider-
@@ -1087,3 +1086,26 @@ Provider operator migration evidence recorded on 2026-07-16 JST:
   `Created`; CNCF `HttpDriverSpec` passed 6/6 after its regression case, and
   tested `0.4.1-SNAPSHOT` / `0.5.1-SNAPSHOT` artifacts were published locally.
 - This closes `P5-43`.
+
+Provider resilience ActionCall delay closure recorded on 2026-07-16 JST:
+
+- CNCF exposes the bounded `await_delay` internal DSL. It rejects negative
+  duration, records the capability invocation, advances the active manual
+  execution profile by the requested duration, and uses the CNCF realtime
+  scheduler otherwise. `ExecutionClockDslSpec` passed 3/3 focused scenarios,
+  including execution-context-owned manual-clock advancement without a global
+  static binding.
+- SIE `ProviderActionCallSupport.awaitDelay` delegates directly to that DSL;
+  no SIE provider retry path calls `Thread.sleep` or reads an ambient clock.
+- Existing virtual-time provider resilience specifications retain deterministic
+  retry, backoff, circuit, and independent Fuseki/Chroma adapter coverage.
+  `ComponentFactorySpec` now adds CAR boundary evidence: an
+  `initializeChroma` ActionCall receives one `503` source-registration result,
+  retries through the caller-owned ActionCall context, completes successfully,
+  and issues exactly two registration requests.
+- `sbt --batch 'testOnly
+  org.simplemodeling.textus.semanticintegration.ProviderResilienceExecutionSpec
+  org.simplemodeling.textus.semanticintegration.ProviderHttpExecutorSpec
+  org.simplemodeling.textus.semanticintegration.ComponentFactorySpec'` passed
+  47/47 scenarios. Together with the focused CNCF DSL specification, this
+  completes `P5-30`.

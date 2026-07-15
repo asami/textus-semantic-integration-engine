@@ -1487,6 +1487,81 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         }
       }
 
+      "retries a transient source registration through the ActionCall delay DSL" in {
+        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+
+        Given("a Chroma-compatible endpoint that rejects the first source registration")
+        var sourceposts = 0
+        val server = _server { exchange =>
+          exchange.getRequestURI.getPath match {
+            case path if path.endsWith("/sources") =>
+              sourceposts += 1
+              if (sourceposts == 1)
+                _send(exchange, 503, """{"error":"temporarily unavailable"}""")
+              else
+                _send(
+                  exchange,
+                  200,
+                  """{"status":"registered","sourceId":"retry-source"}"""
+                )
+            case path if path.endsWith("/datasets/replace") =>
+              _send(
+                exchange,
+                200,
+                EmbeddingSpecSupport.compatibleResponse(
+                  """{"datasetId":"urn:test:retry-source","recordCount":1,"status":"replaced"}"""
+                )
+              )
+            case path if path.endsWith("/datasets/inspect") =>
+              _send(
+                exchange,
+                200,
+                """{"datasetId":"urn:test:retry-source","documentIds":["retry-source"],"recordCount":1}"""
+              )
+            case path if path.endsWith("/retry-source.jsonld") =>
+              _send(
+                exchange,
+                200,
+                """{"@id":"https://example.test/retry-source","name":"Retry source"}"""
+              )
+            case _ =>
+              _send(exchange, 404, """{"error":"not found"}""")
+          }
+        }
+        try {
+          val factory = new impl.ComponentFactory()
+          val action = ChromaInitializationRequest.unsafeForTest(
+            null,
+            Record.dataAuto(
+              "endpoint" -> server.endpoint,
+              "collection" -> "retry-collection",
+              "datasetId" -> "urn:test:retry-source",
+              "sourceKind" -> "retry-source",
+              "sourceUrl" -> s"${server.endpoint}/retry-source.jsonld",
+              "chunkSize" -> 120,
+              "overlap" -> 0
+            )
+          )
+          val core = ActionCall.Core(
+            action,
+            new HttpExecution().context,
+            Some(SemanticIntegrationEngineComponent()),
+            None
+          )
+
+          When("initializeChroma encounters one transient source registration failure")
+          val result = factory.KnowledgeStoreAdmin
+            .createInitializeChromaActionCall(core, action)
+            .execute()
+
+          Then("the provider retries through the caller-owned ActionCall execution context")
+          result.isSuccess shouldBe true
+          sourceposts shouldBe 2
+        } finally {
+          server.close()
+        }
+      }
+
       "fails explicit sourceUrl fetch failures" in {
         import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
 

@@ -5,10 +5,10 @@
 This document defines the Phase 5 provider resilience contract. The bounded
 policy model, deterministic circuit state machine, strict runtime configuration
 loading, provider-descriptor transport, deterministic classified execution
-contract, execution-aware Fuseki/Chroma adapter paths, and provider availability
-transitions are implemented. Public SemanticRetrieval and legacy MCP ActionCalls
-construct the execution-aware provider invocation. CNCF bounded-delay DSL
-binding remains open under `P5-30`.
+contract, execution-aware Fuseki/Chroma adapter paths, provider availability
+transitions, and ActionCall delay binding are implemented. Public
+SemanticRetrieval and legacy MCP ActionCalls construct the execution-aware
+provider invocation. This completes `P5-30`.
 
 ## Ownership
 
@@ -40,8 +40,8 @@ explicitly supplied them.
 
 `timeout-seconds` continues to control the existing per-attempt HTTP timeout.
 The retry, backoff, and circuit properties are validated and retained in the
-Fuseki/Chroma provider descriptors, but they do not authorize retry execution
-until the remaining ActionCall and HTTP wiring is complete.
+Fuseki/Chroma provider descriptors. The execution-aware ActionCall path uses
+the validated policy for every provider attempt.
 
 The existing descriptor/config `timeoutSeconds` field remains a source-
 compatibility override. Provider construction normalizes that value into one
@@ -145,18 +145,20 @@ These transitions complete `P5-31`. They do not supply a knowledge-source
 generation or freshness validator; that `SMOKE-008` contract remains under
 `P5-35`.
 
-## Completion Boundary
+## Completion Evidence
 
-The policy model and state transitions alone do not complete `P5-30`. Closure
-also requires:
-
-- binding `ProviderExecutionControl.awaitDelay` to the CNCF-owned internal DSL;
-- final deterministic ActionCall adapter tests proving that the CNCF delay DSL,
-  execution instant, and execution context reach both provider instances.
+`ProviderExecutionControl.awaitDelay` delegates to CNCF's internal
+`await_delay` DSL. The DSL rejects negative durations, records the capability
+call, advances the active manual execution profile by the requested bounded
+duration, and uses the CNCF realtime scheduler otherwise. SIE providers do not
+call `Thread.sleep` or obtain an ambient clock.
 
 Public SemanticRetrieval register, index, query, explain, rebuild, and status
-ActionCalls now construct one `ProviderInvocation` from the CNCF internal clock,
-configuration, and execution-context DSL and select the execution-aware runtime
-overloads. The legacy private MCP facade uses the same binding. Until CNCF
-provides bounded delay through that DSL, `awaitDelay` fails closed and retry
-backoff is not claimed as operational through the CAR surface.
+ActionCalls, the provider administration Chroma ActionCalls, and the legacy
+private MCP facade construct one `ProviderInvocation` from the CNCF internal
+clock, configuration, and execution-context DSL and select the execution-aware
+runtime overloads. Existing virtual-time provider contract specifications cover
+Fuseki and Chroma retry/circuit behavior. `ComponentFactorySpec` adds the CAR
+boundary evidence: an `initializeChroma` ActionCall receives `503` for its first
+source registration, waits through the internal DSL, retries exactly once, and
+successfully completes the source-owned replacement. This completes `P5-30`.
