@@ -500,3 +500,24 @@ Evidence recorded on 2026-07-15 JST:
 - The aggregate is sixteen accepted-with-debt sessions on one calendar day.
   Duration, total-session, five-business-day stability, and final closure gates
   remain open. Phase 5 has not started.
+- `P45-20260715-017` designed an AI-side cache for exact SIE term and component
+  existence knowledge.
+- Exact and compact Embedding and `nict-knowledgehub:car@0.1.0-smoke`
+  responses exposed stable-looking identity namespaces and evidence URIs, but
+  no source revision, generation, ETag, digest, update timestamp, or refresh
+  guarantee. Full status exposed current readiness and aggregate counts, not
+  the generation of either record.
+- Codex kept term and component-reference caches separate, treated local
+  observation time as client metadata, and required live exact revalidation
+  before current definitions, component existence/version, or generated
+  dependencies are asserted. Stale records may be shown only as explicitly
+  non-authoritative context.
+- The missing public freshness/generation validator is recorded as SIE-owned P2
+  `SMOKE-008` for Phase 5 `P5-31` / `P5-35` reconciliation; this assignment
+  does not start Phase 5.
+- Five read-only SIE calls completed without retry. Final actual-BoK, provider,
+  and CBD handoff checks passed, and owned-process cleanup removed the state
+  file and all three listeners.
+- The aggregate is seventeen accepted-with-debt sessions on one calendar day.
+  Duration, total-session, five-business-day stability, and final closure gates
+  remain open. Phase 5 has not started.
