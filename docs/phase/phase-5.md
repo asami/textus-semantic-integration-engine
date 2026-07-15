@@ -442,3 +442,21 @@ Provider resilience foundation evidence recorded on 2026-07-15 JST:
 - This checkpoint does not complete `P5-30`. Provider configuration loading,
   ActionCall execution-context propagation, classified HTTP retries/backoff,
   and Fuseki/Chroma circuit wiring remain the next bounded slice.
+
+Provider resilience configuration evidence recorded on 2026-07-15 JST:
+
+- `SemanticRuntimeConfig` now loads all six provider resilience properties and
+  their equivalent environment variables, validates them as one policy, and
+  rejects malformed, out-of-bound, or internally inconsistent explicit values
+  instead of silently reverting to defaults.
+- The validated policy is retained by `SemanticProviderDescriptor` and both
+  `FusekiRdfDbConfig` and `ChromaVectorDbConfig`. The existing timeout remains
+  active per HTTP attempt; retry/backoff/circuit execution is not presented as
+  active before the execution-context wiring exists.
+- Focused `ProviderResilienceSpec`, `SemanticIntegrationRuntimeSpec`, and
+  `SemanticProviderSpec` execution passed 19 tests across three suites. The new
+  configuration scenarios prove exact value transport and fail-closed malformed
+  and excessive values.
+- `P5-30` remains open. The next slice must establish a CNCF-owned deterministic
+  delay mechanism, propagate ActionCall execution context/current time, classify
+  transient HTTP outcomes, and execute Fuseki/Chroma retry and circuit policy.

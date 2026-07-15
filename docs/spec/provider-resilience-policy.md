@@ -3,10 +3,9 @@
 ## Status
 
 This document defines the Phase 5 provider resilience contract. The bounded
-policy model and deterministic circuit state machine are implemented. Runtime
-configuration, ActionCall clock propagation, and HTTP execution wiring remain
-open under `P5-30`; these property names are not active configuration until that
-wiring is complete.
+policy model, deterministic circuit state machine, strict runtime configuration
+loading, and provider-descriptor transport are implemented. ActionCall clock
+propagation and HTTP execution wiring remain open under `P5-30`.
 
 ## Ownership
 
@@ -20,7 +19,7 @@ for retry or circuit decisions. An ActionCall obtains time through
 
 ## Configuration Contract
 
-The complete provider policy uses the following common properties and
+The provider construction boundary validates the following common properties and
 equivalent uppercase underscore environment names:
 
 | Property | Minimum | Maximum | Default |
@@ -35,6 +34,16 @@ equivalent uppercase underscore environment names:
 Invalid policy values fail provider construction. They must not be silently
 clamped, converted to unbounded work, or replaced with defaults after a caller
 explicitly supplied them.
+
+`timeout-seconds` continues to control the existing per-attempt HTTP timeout.
+The retry, backoff, and circuit properties are validated and retained in the
+Fuseki/Chroma provider descriptors, but they do not authorize retry execution
+until the remaining ActionCall and HTTP wiring is complete.
+
+The existing descriptor/config `timeoutSeconds` field remains a source-
+compatibility override. Provider construction normalizes that value into one
+`effectiveResiliencePolicy`; HTTP and future resilience execution must consume
+the effective policy rather than retaining two timeout sources.
 
 ## Retry And Backoff
 
@@ -70,8 +79,6 @@ fixed production clock.
 The policy model and state transitions alone do not complete `P5-30`. Closure
 also requires:
 
-- loading and validating all properties through the component configuration
-  boundary;
 - passing ActionCall `current_instant` and provider execution context through
   SemanticIntegrationRuntime to Fuseki and Chroma;
 - executing classified retries and capped backoff through CNCF mechanisms;

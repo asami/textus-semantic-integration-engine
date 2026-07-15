@@ -24,8 +24,12 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 final case class FusekiRdfDbConfig(
   endpoint: String = "http://127.0.0.1:9030",
   dataset: String = "ds",
-  timeoutSeconds: Int = 5
-)
+  timeoutSeconds: Int = 5,
+  resiliencePolicy: ProviderResiliencePolicy = ProviderResiliencePolicy.default
+) {
+  def effectiveResiliencePolicy: ProviderResiliencePolicy =
+    resiliencePolicy.withTimeoutSeconds(timeoutSeconds).TAKE
+}
 
 final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider {
   override val name: String = "fuseki"
@@ -255,8 +259,12 @@ final class FusekiRdfDbProvider(config: FusekiRdfDbConfig) extends RdfDbProvider
 final case class ChromaVectorDbConfig(
   endpoint: String = "http://127.0.0.1:8081",
   collection: String = "simplemodeling",
-  timeoutSeconds: Int = 5
-)
+  timeoutSeconds: Int = 5,
+  resiliencePolicy: ProviderResiliencePolicy = ProviderResiliencePolicy.default
+) {
+  def effectiveResiliencePolicy: ProviderResiliencePolicy =
+    resiliencePolicy.withTimeoutSeconds(timeoutSeconds).TAKE
+}
 
 final class ChromaVectorDbProvider(config: ChromaVectorDbConfig) extends VectorDbProvider {
   override val name: String = "chroma"
@@ -456,8 +464,12 @@ final case class SemanticProviderDescriptor(
   fusekiDataset: String = "ds",
   chromaEndpoint: String = "http://127.0.0.1:8081",
   chromaCollection: String = "simplemodeling",
-  timeoutSeconds: Int = 5
-)
+  timeoutSeconds: Int = 5,
+  resiliencePolicy: ProviderResiliencePolicy = ProviderResiliencePolicy.default
+) {
+  def effectiveResiliencePolicy: ProviderResiliencePolicy =
+    resiliencePolicy.withTimeoutSeconds(timeoutSeconds).TAKE
+}
 
 final case class SemanticProviderSet(
   rdfDb: RdfDbProvider,
@@ -482,7 +494,8 @@ object SemanticProviderFactory {
         Consequence.success(new FusekiRdfDbProvider(FusekiRdfDbConfig(
           endpoint = descriptor.fusekiEndpoint,
           dataset = descriptor.fusekiDataset,
-          timeoutSeconds = descriptor.timeoutSeconds
+          timeoutSeconds = descriptor.timeoutSeconds,
+          resiliencePolicy = descriptor.effectiveResiliencePolicy
         )))
       case other =>
         Consequence.failure(s"Unknown RDF DB provider: $other")
@@ -496,7 +509,8 @@ object SemanticProviderFactory {
         Consequence.success(new ChromaVectorDbProvider(ChromaVectorDbConfig(
           endpoint = descriptor.chromaEndpoint,
           collection = descriptor.chromaCollection,
-          timeoutSeconds = descriptor.timeoutSeconds
+          timeoutSeconds = descriptor.timeoutSeconds,
+          resiliencePolicy = descriptor.effectiveResiliencePolicy
         )))
       case other =>
         Consequence.failure(s"Unknown Vector DB provider: $other")

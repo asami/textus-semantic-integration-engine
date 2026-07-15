@@ -24,6 +24,16 @@ final class ProviderResiliencePolicy private (
       val candidate = initialBackoff.toMillis * multiplier
       Some(Duration.ofMillis(candidate.min(maxBackoff.toMillis)))
     }
+
+  def withTimeoutSeconds(timeoutseconds: Int): Consequence[ProviderResiliencePolicy] =
+    ProviderResiliencePolicy.create(
+      timeoutSeconds = timeoutseconds,
+      maxRetries = maxRetries,
+      initialBackoffMillis = initialBackoff.toMillis,
+      maxBackoffMillis = maxBackoff.toMillis,
+      circuitFailureThreshold = circuitFailureThreshold,
+      circuitOpenMillis = circuitOpenDuration.toMillis
+    )
 }
 
 object ProviderResiliencePolicy {
