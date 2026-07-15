@@ -202,5 +202,17 @@ Evidence recorded on 2026-07-15 JST:
 - Provider publication and direct handoff probes passed before and after the
   session. The five MCP calls and final design report completed in approximately
   57 seconds, and owned processes were cleaned up successfully.
-- The aggregate ledger now contains one accepted-with-debt session on one
-  calendar day. No sustained-use checklist threshold is complete yet.
+- `P45-20260715-002` used a non-exact evidence-path requirement to select RDF
+  and Embedding as complementary design responsibilities. Codex preserved
+  candidate results until exact term explanations established the curated
+  definitions and provenance.
+- The session also distinguished semantic neighbors from identity existence:
+  unknown terminology and a non-existent CAR produced candidate neighbors in
+  semantic search and explicit no-match results in their exact operations. No
+  ambiguous result was observed or counted.
+- Provider publication and direct probes passed before and after the eight MCP
+  calls. The final report completed in approximately 161 seconds with high
+  model reasoning effort, and owned processes were cleaned up successfully.
+- The aggregate ledger now contains two accepted-with-debt sessions on one
+  calendar day. Terminology grounding is at two accepted observations and
+  no-match is at one; no sustained-use checklist threshold is complete yet.
