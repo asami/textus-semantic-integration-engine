@@ -6,8 +6,9 @@ This document defines the Phase 5 provider resilience contract. The bounded
 policy model, deterministic circuit state machine, strict runtime configuration
 loading, provider-descriptor transport, deterministic classified execution
 contract, execution-aware Fuseki/Chroma adapter paths, and provider availability
-transitions are implemented. CNCF delay binding and ActionCall invocation
-construction remain open under `P5-30`.
+transitions are implemented. Public SemanticRetrieval and legacy MCP ActionCalls
+construct the execution-aware provider invocation. CNCF bounded-delay DSL
+binding remains open under `P5-30`.
 
 ## Ownership
 
@@ -149,10 +150,13 @@ generation or freshness validator; that `SMOKE-008` contract remains under
 The policy model and state transitions alone do not complete `P5-30`. Closure
 also requires:
 
-- constructing one `ProviderInvocation` from the ActionCall execution DSL and
-  passing it to `SemanticIntegrationRuntime`;
 - binding `ProviderExecutionControl.awaitDelay` to the CNCF-owned internal DSL;
-- making every provider-backed ActionCall route select the execution-aware
-  runtime overloads rather than the source-compatible direct path;
 - final deterministic ActionCall adapter tests proving that the CNCF delay DSL,
   execution instant, and execution context reach both provider instances.
+
+Public SemanticRetrieval register, index, query, explain, rebuild, and status
+ActionCalls now construct one `ProviderInvocation` from the CNCF internal clock,
+configuration, and execution-context DSL and select the execution-aware runtime
+overloads. The legacy private MCP facade uses the same binding. Until CNCF
+provides bounded delay through that DSL, `awaitDelay` fails closed and retry
+backoff is not claimed as operational through the CAR surface.

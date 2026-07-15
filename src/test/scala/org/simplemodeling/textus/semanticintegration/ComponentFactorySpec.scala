@@ -3,6 +3,7 @@ package org.simplemodeling.textus.semanticintegration
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
+import java.util.concurrent.atomic.AtomicReference
 import com.sun.net.httpserver.{HttpExchange, HttpHandler, HttpServer}
 
 import cats.~>
@@ -21,11 +22,12 @@ import io.circe.{Json, JsonObject}
 import io.circe.parser.parse
 import org.scalatest.GivenWhenThen
 import org.scalatest.wordspec.AnyWordSpec
+import org.simplemodeling.textus.semanticintegration.runtime.SemanticRuntimeConfig
 
 /*
  * @since   May. 18, 2026
  *  version Jun. 28, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVocabulary {
@@ -129,6 +131,52 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         Then("it routes to the handwritten runtime-backed action implementation")
         call.getClass.getName should include("McpCallToolActionCallImpl")
+      }
+
+      "route provider work through the ActionCall execution context" in {
+        import SemanticIntegrationEngineComponent.SemanticRetrievalService.*
+
+        Given("a Chroma-compatible endpoint that omits its rebuild job identifier")
+        val requestedpath = new AtomicReference[String]()
+        val server = _server { exchange =>
+          requestedpath.set(exchange.getRequestURI.getPath)
+          _send(exchange, 200, """{"status":"accepted","processedCount":0}""")
+        }
+        val config = SemanticRuntimeConfig(
+          vectorDb = "chroma",
+          chromaEndpoint = server.endpoint,
+          chromaCollection = "action-call-spec"
+        )
+
+        try {
+          val factory = new impl.ComponentFactory(config)
+          val component = SemanticIntegrationEngineComponent()
+          val action = RebuildIndexRequest.unsafeForTest(
+            null,
+            Record.dataAuto()
+          )
+          val core = ActionCall.Core(
+            action,
+            new HttpExecution().context,
+            Some(component),
+            None
+          )
+
+          When("the generated SemanticRetrieval rebuild ActionCall is executed")
+          val response = factory.SemanticRetrieval
+            .createRebuildActionCall(core, action)
+            .execute()
+            .toOption
+            .get
+          val record = response.asInstanceOf[OperationResponse.RecordResponse].record
+
+          Then("the controlled CNCF identifier path supplies the missing provider job identifier")
+          record.getString("jobId").get should fullyMatch regex "chroma-[0-9a-f]{32}"
+          record.getString("status") shouldBe Some("accepted")
+          requestedpath.get shouldBe "/api/v1/collections/action-call-spec/rebuild"
+        } finally {
+          server.close()
+        }
       }
     }
   }

@@ -3,10 +3,10 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Current step: Subphase 5.3 Runtime and provider hardening. `P5-30` retains
-  the CNCF ActionCall/delay binding; `P5-31` and `P5-32` are complete, and
-  `P5-33` is in progress with endpoint transport and outbound-origin policy
-  implemented; credential reference resolution and authenticated header
-  injection are next.
+  the CNCF bounded-delay DSL binding after ActionCall execution-context
+  propagation; `P5-31` and `P5-32` are complete. `P5-33` retains operator
+  configuration of non-secret authentication metadata after credential
+  resolution and authenticated header injection.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -672,7 +672,31 @@ Provider authentication progress recorded on 2026-07-16 JST:
 - Focused provider authentication, endpoint security, adapter resilience, and
   runtime invocation validation passed 20 tests across four suites; complete
   repository validation passed 120 tests across 20 suites.
-- `P5-33` remains open. Operator configuration must carry the non-secret
-  provider authentication binding, and ActionCall must construct and use the
-  execution-aware provider invocation before authenticated public CAR
-  operations are supported.
+- At this checkpoint, `P5-33` remained open because operator configuration did
+  not carry the non-secret provider authentication binding and ActionCall did
+  not yet construct the execution-aware provider invocation. The next
+  checkpoint records the ActionCall binding.
+
+ActionCall provider-invocation progress recorded on 2026-07-16 JST:
+
+- Public SemanticRetrieval register, index, query, explain, rebuild, and status
+  ActionCalls construct one `ProviderInvocation` and select the
+  execution-aware `SemanticIntegrationRuntime` overloads. The legacy private
+  MCP facade routes its corresponding operations through the same invocation.
+- The ActionCall adapter obtains the execution instant, execution context, and
+  opaque credential value through CNCF internal DSL methods. It does not read
+  an ambient clock, runtime resolved-parameter map, JVM properties, or process
+  environment for those execution values.
+- The adapter fails closed when retry delay is requested because CNCF does not
+  yet expose bounded delay through the component internal DSL. This prevents a
+  configured retry from silently skipping required backoff, but leaves
+  `P5-30` open.
+- `ComponentFactorySpec` proves the generated SemanticRetrieval rebuild
+  ActionCall reaches the controlled execution path by observing a CNCF-derived
+  Chroma fallback job identifier from an external provider response that omits
+  `jobId`. Focused ActionCall/runtime validation passed 27 tests across two
+  suites.
+- `P5-33` also remains open. `SemanticRuntimeConfig` does not yet carry the
+  non-secret provider authentication scheme and opaque credential reference,
+  so authenticated operator configuration is not claimed through the public
+  CAR surface.

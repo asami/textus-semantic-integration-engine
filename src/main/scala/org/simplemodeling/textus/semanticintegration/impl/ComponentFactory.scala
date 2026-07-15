@@ -1,9 +1,9 @@
 package org.simplemodeling.textus.semanticintegration.impl
 
-import java.time.Instant
+import java.time.{Duration, Instant}
 
 import org.goldenport.Consequence
-import org.goldenport.cncf.action.ActionCall
+import org.goldenport.cncf.action.{ActionCall, ProviderBehaviorFeaturePart}
 import org.goldenport.cncf.component.{Component, ComponentCreate}
 import org.goldenport.cncf.information.{
   Information,
@@ -62,19 +62,50 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
   SemanticRuntimeConfig,
   SemanticSource
 }
-import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
+import org.simplemodeling.textus.semanticintegration.runtime.spi.{
+  ProviderExecutionControl,
+  ProviderInvocation,
+  RdfConcept
+}
 
 /*
  * @since   May. 15, 2026
  *  version Jun. 28, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
-final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory {
-  private val _config = SemanticRuntimeConfig.load()
+final class ComponentFactory private[semanticintegration] (
+  config: SemanticRuntimeConfig
+) extends SemanticIntegrationEngineComponent.Factory {
+  def this() = this(SemanticRuntimeConfig.load())
+
+  private val _config = config
   private val _runtime = SemanticIntegrationRuntime.create(_config)
   private val _component_catalog = new BokComponentCatalog()
   private val _term_catalog = new BokTermCatalog()
+
+  private trait ProviderActionCallSupport extends ProviderBehaviorFeaturePart {
+    self: ActionCall.Core.Holder =>
+
+    protected final def provider_invocation: ProviderInvocation =
+      ProviderInvocation(
+        new ProviderExecutionControl {
+          def currentInstant: Instant = current_instant
+
+          def awaitDelay(duration: Duration): Consequence[Unit] =
+            Consequence.operationInvalid(
+              "CNCF provider retry delay is not available through the component DSL"
+            )
+
+          override def resolveCredential(configkey: String): Consequence[String] =
+            Consequence.fromOption(
+              Option(provider_config_string(configkey, "")).filter(_.nonEmpty),
+              "Provider authentication credential is unavailable"
+            )
+        },
+        execution_context
+      )
+  }
 
   override val SemanticRetrieval: SemanticIntegrationEngineComponent.SemanticRetrievalServiceFactory =
     SemanticRetrievalServiceFactoryImpl()
@@ -241,7 +272,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   private final case class RegisterSourceActionCallImpl(
     core: ActionCall.Core,
     override val action: SemanticRetrievalService.RegisterSourceRequest
-  ) extends SemanticRetrievalService.RegisterSourceActionCall {
+  ) extends SemanticRetrievalService.RegisterSourceActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
         val sourceid = _required_string(action.record, "sourceId")
@@ -253,7 +284,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
           mediaType = _optional_string(action.record, "mediaType"),
           metadata = _optional_string(action.record, "metadata")
         )
-        _runtime.registerSource(source).map { status =>
+        _runtime.registerSource(provider_invocation, source).map { status =>
           OperationResponse(Record.dataAuto(
             "sourceId" -> sourceid,
             "status" -> status
@@ -265,10 +296,11 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   private final case class IndexDocumentActionCallImpl(
     core: ActionCall.Core,
     override val action: SemanticRetrievalService.IndexDocumentRequest
-  ) extends SemanticRetrievalService.IndexDocumentActionCall {
+  ) extends SemanticRetrievalService.IndexDocumentActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
         _runtime.indexDocument(
+          provider_invocation,
           sourceid = _required_string(action.record, "sourceId"),
           documentid = _optional_string(action.record, "documentId"),
           title = _optional_string(action.record, "title"),
@@ -290,11 +322,12 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   private final case class QueryActionCallImpl(
     core: ActionCall.Core,
     override val action: SemanticRetrievalService.SemanticQueryRequest
-  ) extends SemanticRetrievalService.QueryActionCall {
+  ) extends SemanticRetrievalService.QueryActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
         val query = _required_string(action.record, "text")
         _runtime.query(
+          provider_invocation,
           text = query,
           sourceid = _optional_string(action.record, "sourceId"),
           limit = _optional_int(action.record, "limit")
@@ -318,13 +351,18 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   private final case class ExplainActionCallImpl(
     core: ActionCall.Core,
     override val action: SemanticRetrievalService.ExplainEntityRequest
-  ) extends SemanticRetrievalService.ExplainActionCall {
+  ) extends SemanticRetrievalService.ExplainActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
         val entitytype = _required_string(action.record, "entityType")
         val id = _required_string(action.record, "id")
         val query = s"$entitytype $id"
-        _runtime.explain(entitytype, id, _optional_int(action.record, "limit")).flatMap { result =>
+        _runtime.explain(
+          provider_invocation,
+          entitytype,
+          id,
+          _optional_int(action.record, "limit")
+        ).flatMap { result =>
           val knowledge = KnowledgeProjection.explain(query, result)
           _materialize_knowledge(core, action.record, knowledge).map { status =>
             OperationResponse(_query_response_record(
@@ -344,10 +382,11 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   private final case class RebuildActionCallImpl(
     core: ActionCall.Core,
     override val action: SemanticRetrievalService.RebuildIndexRequest
-  ) extends SemanticRetrievalService.RebuildActionCall {
+  ) extends SemanticRetrievalService.RebuildActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
         val result = _runtime.rebuild(
+          provider_invocation,
           sourceid = _optional_string(action.record, "sourceId"),
           chunksize = _optional_int(action.record, "chunkSize"),
           overlap = _optional_int(action.record, "overlap")
@@ -363,10 +402,13 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   private final case class StatusActionCallImpl(
     core: ActionCall.Core,
     override val action: SemanticRetrievalService.RuntimeStatusRequest
-  ) extends SemanticRetrievalService.StatusActionCall {
+  ) extends SemanticRetrievalService.StatusActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        val status = _runtime.status(_optional_string(action.record, "detail"))
+        val status = _runtime.status(
+          provider_invocation,
+          _optional_string(action.record, "detail")
+        )
         Consequence.success(OperationResponse(Record.dataAuto(
           "overall" -> status.overall,
           "graph" -> status.graph,
@@ -475,12 +517,12 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
   private final case class McpCallToolActionCallImpl(
     core: ActionCall.Core,
     override val action: McpService.McpToolCallRequest
-  ) extends McpService.CallToolActionCall {
+  ) extends McpService.CallToolActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
         val name = _required_string(action.record, "name")
         val response = _parse_arguments(_optional_string(action.record, "arguments")).toOption match {
-          case Some(a) => _call_mcp_tool(core, name, a)
+          case Some(a) => _call_mcp_tool(core, provider_invocation, name, a)
           case None => _mcp_error(name, "invalid arguments")
         }
         Consequence.success(OperationResponse(response))
@@ -817,6 +859,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
 
   private def _call_mcp_tool(
     core: ActionCall.Core,
+    invocation: ProviderInvocation,
     name: String,
     args: JsonObject
   ): Record =
@@ -825,7 +868,12 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
         _json_string(args, "text") match {
           case Some(text) =>
             _mcp_call_result(name) {
-              _runtime.query(text, _json_string(args, "sourceId"), _json_int(args, "limit")).flatMap { result =>
+              _runtime.query(
+                invocation,
+                text,
+                _json_string(args, "sourceId"),
+                _json_int(args, "limit")
+              ).flatMap { result =>
                 val options = _mcp_options_record(args)
                 val knowledge = KnowledgeProjection.query(text, result)
                 _materialize_knowledge(core, options, knowledge).map { status =>
@@ -848,7 +896,12 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
         (_json_string(args, "entityType"), _json_string(args, "id")) match {
           case (Some(entitytype), Some(id)) =>
             _mcp_call_result(name) {
-              _runtime.explain(entitytype, id, _json_int(args, "limit")).flatMap { result =>
+              _runtime.explain(
+                invocation,
+                entitytype,
+                id,
+                _json_int(args, "limit")
+              ).flatMap { result =>
                 val options = _mcp_options_record(args)
                 val query = s"$entitytype $id"
                 val knowledge = KnowledgeProjection.explain(query, result)
@@ -869,7 +922,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
             _mcp_error(name, "missing entityType or id")
         }
       case "sie.status" =>
-        val status = _runtime.status(_json_string(args, "detail"))
+        val status = _runtime.status(invocation, _json_string(args, "detail"))
         _mcp_success(name, Json.obj(
           "overall" -> Json.fromString(status.overall),
           "graph" -> Json.fromString(status.graph),
@@ -890,7 +943,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
               mediaType = _json_string(args, "mediaType"),
               metadata = _json_string(args, "metadata")
             )
-            _runtime.registerSource(source).toOption match {
+            _runtime.registerSource(invocation, source).toOption match {
               case Some(status) =>
                 _mcp_success(name, Json.obj(
                   "sourceId" -> Json.fromString(sourceid),
@@ -906,6 +959,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
         _json_string(args, "sourceId") match {
           case Some(sourceid) =>
             _runtime.indexDocument(
+              invocation,
               sourceid = sourceid,
               documentid = _json_string(args, "documentId"),
               title = _json_string(args, "title"),
@@ -929,6 +983,7 @@ final class ComponentFactory extends SemanticIntegrationEngineComponent.Factory 
         }
       case "sie.rebuild" =>
         val result = _runtime.rebuild(
+          invocation,
           sourceid = _json_string(args, "sourceId"),
           chunksize = _json_int(args, "chunkSize"),
           overlap = _json_int(args, "overlap")

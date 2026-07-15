@@ -4,8 +4,8 @@
 
 This document defines the Phase 5 provider connection security contract under
 `P5-33`. Endpoint transport, outbound-origin enforcement, opaque credential
-resolution, and execution-aware authenticated header injection are implemented.
-ActionCall invocation and operator configuration binding remain open, so
+resolution, execution-aware authenticated header injection, and ActionCall
+invocation are implemented. Operator configuration binding remains open, so
 `P5-33` is not complete yet.
 
 ## Endpoint Policy
@@ -60,7 +60,7 @@ for the selected provider origin.
   `Authorization: Basic`, and `X-Api-Key` respectively.
 - SIE delegates resolution to `ProviderExecutionControl`; it does not read CNCF
   resolved parameters, ambient JVM properties, or environment variables. The
-  ActionCall binding must construct this control through CNCF internal DSL.
+  ActionCall binding constructs this control through CNCF internal DSL.
 - Resolution happens after exact-origin authorization and immediately before
   each provider transport attempt, including retries. Direct compatibility calls
   with authentication configured fail closed when no provider invocation is
@@ -69,10 +69,12 @@ for the selected provider origin.
   credential reference or value.
 
 The remaining `P5-33` slice must bind non-secret provider authentication metadata
-through operator configuration and make ActionCall construct the provider
-invocation used by CAR operations. Until that slice is implemented,
-authenticated Fuseki or Chroma endpoints are not claimed as operational through
-the public CAR surface.
+through operator configuration. ActionCalls already construct the provider
+invocation and resolve an opaque credential through CNCF internal DSL, but
+`SemanticRuntimeConfig` cannot yet select the authentication scheme and
+credential reference. Until that metadata binding is implemented, authenticated
+Fuseki or Chroma endpoints are not claimed as operational through the public CAR
+surface.
 
 ## Evidence
 
@@ -98,3 +100,8 @@ response and performs no target request when `http.follow-redirects=false`.
 - provider-owned Fuseki and Chroma header injection on execution-aware calls;
 - credential re-resolution for every retry attempt;
 - fail-closed compatibility calls without an execution context.
+
+`ComponentFactorySpec` verifies that the generated SemanticRetrieval rebuild
+ActionCall selects the execution-aware external-provider path. Its controlled
+CNCF fallback identifier is observable when Chroma omits `jobId`; the direct
+compatibility path would produce the distinct `chroma-legacy-*` identifier.
