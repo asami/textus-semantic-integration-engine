@@ -557,3 +557,24 @@ Evidence recorded on 2026-07-15 JST:
 - The aggregate is nineteen accepted-with-debt sessions on one calendar day.
   Duration, total-session, five-business-day stability, and final closure gates
   remain open. Phase 5 has not started.
+- `P45-20260715-020` designed a source-aware reuse admission gate under
+  degraded aggregate CBD readiness.
+- Broad CBD requirement search returned four different `simplemodeling` CAR
+  candidates, no `nict-knowledgehub`, absent `selectedObservation`, and no
+  explicit conflict. Separate exact SIE and CBD routes matched
+  `nict-knowledgehub:car@0.1.0-smoke` while preserving its source-local ABI and
+  catalog diagnostics.
+- Codex allowed exact-evidence candidate presentation and an explicitly
+  advisory dependency proposal, but denied compatibility and deployability.
+  Aggregate degradation did not erase source-local evidence, and broad ranking
+  did not select a hidden winner.
+- The initial attempt omitted exact SIE lookup and was not accepted. One exact
+  verification corrected it. A later verification started after cleanup and
+  made no MCP call; after owned runtime restart, a final CBD-only search
+  verification established the absent selected observation and candidate set.
+- Three SIE and six CBD Support read-only calls completed across the accepted
+  evidence. Both final actual-BoK, provider, and CBD handoff checks passed, and
+  both cleanup cycles removed owned state and listeners.
+- The aggregate is twenty accepted-with-debt sessions on one calendar day.
+  The session-count minimum is met. Duration, five-business-day stability, and
+  final closure gates remain open. Phase 5 has not started.

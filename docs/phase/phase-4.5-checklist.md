@@ -45,7 +45,7 @@ Closure condition:
 ## Sustained Use
 
 - [ ] `P45-20` Accepted sessions span at least 14 calendar days.
-- [ ] `P45-21` At least 20 real component-design sessions are accepted.
+- [x] `P45-21` At least 20 real component-design sessions are accepted.
 - [x] `P45-22` Terminology, CAR, SAR, ambiguity, and no-match each have at least
   three accepted observations.
 - [x] `P45-23` Normal provider-backed operation and in-memory diagnostic
