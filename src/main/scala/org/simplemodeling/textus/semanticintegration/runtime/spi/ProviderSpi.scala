@@ -87,6 +87,12 @@ final case class ProviderMutationResult(
   error: Option[String] = None
 )
 
+final case class ProviderDatasetInventory(
+  datasetId: String,
+  recordIds: Vector[String],
+  recordCount: Int
+)
+
 private[semanticintegration] final case class ProviderInvocation(
   control: ProviderExecutionControl,
   executioncontext: ExecutionContext
@@ -102,6 +108,11 @@ trait RdfDbProvider {
   def replaceDataset(dataset: RdfDataset): Consequence[ProviderMutationResult]
 
   def removeDataset(datasetid: String): Consequence[ProviderMutationResult]
+
+  def inspectDataset(datasetid: String): Consequence[ProviderDatasetInventory] =
+    Consequence.operationInvalid(
+      s"RDF provider $name does not implement dataset inspection"
+    )
 
   def searchConcepts(
     text: String,
@@ -137,6 +148,12 @@ trait RdfDbProvider {
     datasetid: String
   ): Consequence[ProviderMutationResult] =
     removeDataset(datasetid)
+
+  private[semanticintegration] def inspectDataset(
+    invocation: ProviderInvocation,
+    datasetid: String
+  ): Consequence[ProviderDatasetInventory] =
+    inspectDataset(datasetid)
 
   private[semanticintegration] def searchConcepts(
     invocation: ProviderInvocation,
@@ -228,6 +245,11 @@ trait VectorDbProvider {
     )
 
   def removeDataset(datasetid: String): Consequence[ProviderMutationResult]
+
+  def inspectDataset(datasetid: String): Consequence[ProviderDatasetInventory] =
+    Consequence.operationInvalid(
+      s"Vector provider $name does not implement dataset inspection"
+    )
 
   def search(
     text: String,
@@ -343,6 +365,12 @@ trait VectorDbProvider {
     datasetid: String
   ): Consequence[ProviderMutationResult] =
     removeDataset(datasetid)
+
+  private[semanticintegration] def inspectDataset(
+    invocation: ProviderInvocation,
+    datasetid: String
+  ): Consequence[ProviderDatasetInventory] =
+    inspectDataset(datasetid)
 
   private[semanticintegration] def search(
     invocation: ProviderInvocation,

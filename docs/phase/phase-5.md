@@ -1016,3 +1016,31 @@ Standalone operation disposition release checkpoint recorded on 2026-07-16 JST:
   boundary, ABI baseline, and development SNAPSHOT warnings remain tracked for
   later Phase 5 work.
 - `git diff --check` passed before staging.
+
+Provider dataset migration progress recorded on 2026-07-16 JST:
+
+- Standalone evidence confirms Fuseki `/ds` used an unowned default graph and
+  legacy Chroma `simplemodeling` records lacked both dataset ownership and a
+  persistent embedding identity. In-place adoption is prohibited.
+- `docs/spec/provider-dataset-migration.md` defines canonical-source rebuild,
+  stable cross-provider dataset identity, staged Chroma collection isolation,
+  exact provider inventory verification, switch, and rollback retention
+  boundaries.
+- `ProviderDatasetMigration.rebuildAndVerify` coordinates replacement and
+  verifies expected RDF concept and Vector document identities through
+  `inspectDataset` SPI operations. It distinguishes verified,
+  publication-degraded, and verification-failed outcomes without depending on
+  semantic-search ranking or result limits.
+- `ProviderDatasetMigrationSpec` covers validation-before-mutation, idempotent
+  in-memory rebuild, missing inventory evidence, and HTTP-shaped Fuseki named
+  graph plus staged Chroma collection inspection behavior for
+  `urn:textus:sie:html-site`.
+- `sbt --batch test` passed all 168 Scala tests. `python3 -m unittest discover
+  -s docker/ks-14/sie-embedding -p 'test_*.py'` passed all 8 KS-14 adapter
+  tests, including exact dataset inventory behavior.
+- Normal `cncf-car-lint` completed without `FAIL`. Its pre-existing ambient
+  boundary, ABI baseline, and development SNAPSHOT warnings remain tracked for
+  later Phase 5 work.
+- This closes `P5-41` at the provider migration contract boundary. `P5-42`
+  remains responsible for concrete RDF/Vector/HtmlIndexer administration
+  procedures and metadata-only defaults.

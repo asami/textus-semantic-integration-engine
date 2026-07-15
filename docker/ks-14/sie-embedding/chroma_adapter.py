@@ -10,6 +10,7 @@ import chromadb
 from dataset_lifecycle import (
     VectorCapacityContract,
     collection_records,
+    dataset_inventory,
     document_count,
     remove_dataset,
     replace_dataset,
@@ -111,6 +112,10 @@ class DatasetReplaceRequest(CapacityRequest):
 
 
 class DatasetRemoveRequest(StrictRequest):
+    datasetId: str
+
+
+class DatasetInspectRequest(StrictRequest):
     datasetId: str
 
 
@@ -326,6 +331,11 @@ def replace_document_dataset(collection: str, req: DatasetReplaceRequest):
 def remove_document_dataset(collection: str, req: DatasetRemoveRequest):
     count = remove_dataset(_collection(collection), req.datasetId)
     return {"status": "removed", "recordCount": count, "datasetId": req.datasetId}
+
+
+@app.post("/api/v1/collections/{collection}/datasets/inspect")
+def inspect_document_dataset(collection: str, req: DatasetInspectRequest):
+    return dataset_inventory(_collection(collection), req.datasetId)
 
 
 def _collection(name: str):

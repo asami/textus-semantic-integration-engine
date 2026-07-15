@@ -166,6 +166,23 @@ def document_count(
     return len(identities)
 
 
+def dataset_inventory(collection: Any, dataset_id: str) -> Dict[str, Any]:
+    ids, metadatas = collection_records(
+        collection,
+        {"datasetId": dataset_id},
+    )
+    document_ids = sorted({
+        metadata.get("documentId")
+        for metadata in metadatas
+        if metadata and metadata.get("documentId")
+    })
+    return {
+        "datasetId": dataset_id,
+        "documentIds": document_ids,
+        "recordCount": len(ids),
+    }
+
+
 def remove_dataset(collection: Any, dataset_id: str) -> int:
     existing = collection.get(where={"datasetId": dataset_id})
     ids = existing.get("ids") or []

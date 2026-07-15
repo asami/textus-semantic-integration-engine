@@ -4,6 +4,7 @@ import scala.util.control.NonFatal
 import org.goldenport.Consequence
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderStatus,
+  ProviderDatasetInventory,
   ProviderMutationResult,
   ProviderInvocation,
   RdfDbProvider,
@@ -331,6 +332,23 @@ final class SemanticIntegrationRuntime(
       rdfdb.removeDataset(datasetid)
     )(x => rdfdb.removeDataset(x, datasetid))
 
+  def inspectRdfDataset(datasetid: String): Consequence[ProviderDatasetInventory] =
+    _inspect_rdf_dataset(None, datasetid)
+
+  private[semanticintegration] def inspectRdfDataset(
+    invocation: ProviderInvocation,
+    datasetid: String
+  ): Consequence[ProviderDatasetInventory] =
+    _inspect_rdf_dataset(Some(invocation), datasetid)
+
+  private def _inspect_rdf_dataset(
+    invocation: Option[ProviderInvocation],
+    datasetid: String
+  ): Consequence[ProviderDatasetInventory] =
+    _provider_call(invocation)(
+      rdfdb.inspectDataset(datasetid)
+    )(x => rdfdb.inspectDataset(x, datasetid))
+
   def replaceVectorDataset(dataset: VectorDataset): Consequence[ProviderMutationResult] =
     _replace_vector_dataset(None, dataset)
 
@@ -368,6 +386,23 @@ final class SemanticIntegrationRuntime(
     _provider_call(invocation)(
       vectordb.removeDataset(datasetid)
     )(x => vectordb.removeDataset(x, datasetid))
+
+  def inspectVectorDataset(datasetid: String): Consequence[ProviderDatasetInventory] =
+    _inspect_vector_dataset(None, datasetid)
+
+  private[semanticintegration] def inspectVectorDataset(
+    invocation: ProviderInvocation,
+    datasetid: String
+  ): Consequence[ProviderDatasetInventory] =
+    _inspect_vector_dataset(Some(invocation), datasetid)
+
+  private def _inspect_vector_dataset(
+    invocation: Option[ProviderInvocation],
+    datasetid: String
+  ): Consequence[ProviderDatasetInventory] =
+    _provider_call(invocation)(
+      vectordb.inspectDataset(datasetid)
+    )(x => vectordb.inspectDataset(x, datasetid))
 
   def explain(
     entitytype: String,

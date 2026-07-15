@@ -179,6 +179,7 @@ The adapter exposes source-owned dataset lifecycle endpoints used by SIE:
 
 - `POST /api/v1/collections/{collection}/datasets/replace`
 - `POST /api/v1/collections/{collection}/datasets/remove`
+- `POST /api/v1/collections/{collection}/datasets/inspect`
 
 Replacement removes stale records for the same `datasetId` before publishing
 the new generation. Removal deletes every record owned by that dataset.

@@ -202,6 +202,28 @@ final class FusekiRdfDbProvider private[semanticintegration] (
     _update(invocation, s"DELETE WHERE { GRAPH <${_dataset_iri(datasetid)}> { ?s ?p ?o . } }")
       .map(_ => ProviderMutationResult(datasetid, "removed", 0))
 
+  override def inspectDataset(datasetid: String): Consequence[ProviderDatasetInventory] =
+    _inspect_dataset(None, datasetid)
+
+  private[semanticintegration] override def inspectDataset(
+    invocation: ProviderInvocation,
+    datasetid: String
+  ): Consequence[ProviderDatasetInventory] =
+    _inspect_dataset(Some(invocation), datasetid)
+
+  private def _inspect_dataset(
+    invocation: Option[ProviderInvocation],
+    datasetid: String
+  ): Consequence[ProviderDatasetInventory] = {
+    val graph = _dataset_iri(datasetid)
+    val sparql =
+      s"SELECT DISTINCT ?id WHERE { GRAPH <$graph> { ?id ?p ?o . } } ORDER BY ?id"
+    _sparql(invocation, sparql).map { json =>
+      val recordids = _bindings(json).flatMap(_binding_value(_, "id")).distinct.sorted
+      ProviderDatasetInventory(datasetid, recordids, recordids.size)
+    }
+  }
+
   override def explainEntity(
     entitytype: String,
     id: String,
@@ -838,6 +860,46 @@ final class ChromaVectorDbProvider private[semanticintegration] (
         json.hcursor.downField("status").as[String].getOrElse("removed"),
         json.hcursor.downField("recordCount").as[Int].getOrElse(0)
       )
+    }
+
+  override def inspectDataset(datasetid: String): Consequence[ProviderDatasetInventory] =
+    _inspect_dataset(None, datasetid)
+
+  private[semanticintegration] override def inspectDataset(
+    invocation: ProviderInvocation,
+    datasetid: String
+  ): Consequence[ProviderDatasetInventory] =
+    _inspect_dataset(Some(invocation), datasetid)
+
+  private def _inspect_dataset(
+    invocation: Option[ProviderInvocation],
+    datasetid: String
+  ): Consequence[ProviderDatasetInventory] =
+    _post_json(
+      invocation,
+      "datasets/inspect",
+      Json.obj("datasetId" -> Json.fromString(datasetid))
+    ).flatMap { json =>
+      val cursor = json.hcursor
+      cursor.downField("datasetId").as[String] match {
+        case Right(responseid) if responseid == datasetid =>
+          cursor.downField("documentIds").as[Vector[String]] match {
+            case Right(documentids) => Consequence.success(ProviderDatasetInventory(
+              datasetid,
+              documentids.distinct.sorted,
+              cursor.downField("recordCount").as[Int].getOrElse(0)
+            ))
+            case Left(error) => Consequence.operationInvalid(
+              s"Chroma dataset inspection document IDs are invalid: ${error.getMessage}"
+            )
+          }
+        case Right(_) => Consequence.operationInvalid(
+          "Chroma dataset inspection returned another dataset identity"
+        )
+        case Left(error) => Consequence.operationInvalid(
+          s"Chroma dataset inspection identity is invalid: ${error.getMessage}"
+        )
+      }
     }
 
   override def search(

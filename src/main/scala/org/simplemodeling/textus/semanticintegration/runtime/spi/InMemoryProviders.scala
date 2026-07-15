@@ -77,6 +77,16 @@ final class InMemoryRdfDbProvider(
     Consequence.success(ProviderMutationResult(datasetid, "removed", removed))
   }
 
+  override def inspectDataset(datasetid: String): Consequence[ProviderDatasetInventory] = synchronized {
+    val dataset = _datasets.getOrElse(datasetid, RdfDataset(datasetid, Vector.empty, Vector.empty))
+    val recordids = dataset.concepts.map(_.id).distinct.sorted
+    Consequence.success(ProviderDatasetInventory(
+      datasetid,
+      recordids,
+      dataset.concepts.size + dataset.relations.size
+    ))
+  }
+
   override def explainEntity(
     entitytype: String,
     id: String,
@@ -363,6 +373,15 @@ final class InMemoryVectorDbProvider private[semanticintegration] (
     _datasets = _datasets.removed(datasetid)
     _dataset_chunks = _dataset_chunks.removed(datasetid)
     Consequence.success(ProviderMutationResult(datasetid, "removed", removed))
+  }
+
+  override def inspectDataset(datasetid: String): Consequence[ProviderDatasetInventory] = synchronized {
+    val dataset = _datasets.getOrElse(datasetid, VectorDataset(datasetid, Vector.empty))
+    Consequence.success(ProviderDatasetInventory(
+      datasetid,
+      dataset.documents.map(_.documentId).distinct.sorted,
+      _dataset_chunks.getOrElse(datasetid, Vector.empty).size
+    ))
   }
 
   override def search(

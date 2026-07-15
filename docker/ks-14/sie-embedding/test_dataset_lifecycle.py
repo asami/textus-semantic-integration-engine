@@ -2,6 +2,7 @@ import unittest
 
 from dataset_lifecycle import (
     VectorCapacityContract,
+    dataset_inventory,
     remove_dataset,
     replace_dataset,
 )
@@ -120,6 +121,23 @@ class DatasetLifecycleTest(unittest.TestCase):
         self.assertEqual(
             [{"datasetId": "urn:textus:sie:bok-components:knowledgehub"}],
             collection.delete_calls,
+        )
+
+    def test_inventory_reports_exact_owned_document_identities(self):
+        collection = FakeCollection()
+
+        inventory = dataset_inventory(
+            collection,
+            "urn:textus:sie:bok-components:knowledgehub",
+        )
+
+        self.assertEqual(
+            {
+                "datasetId": "urn:textus:sie:bok-components:knowledgehub",
+                "documentIds": ["stale-document"],
+                "recordCount": 2,
+            },
+            inventory,
         )
 
 
