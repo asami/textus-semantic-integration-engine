@@ -466,3 +466,20 @@ Evidence recorded on 2026-07-15 JST:
 - The aggregate is fourteen accepted-with-debt sessions on one calendar day.
   Duration, total-session, five-business-day stability, and final closure gates
   remain open. Phase 5 has not started.
+- `P45-20260715-015` designed a BoK-aware code-review gate for detecting prose
+  that reverses RDF and Embedding responsibilities.
+- Codex exercised all seven public SIE read-only operations in nine calls. It
+  used exact RDF and Embedding definitions as review authority, retained
+  complete-prose term matches as semantic candidates, and refused to infer
+  capability or suitability from the exact existence-only
+  `nict-knowledgehub:car@0.1.0-smoke` reference.
+- The minimum flow is one complete-prose `searchTerms` call plus parallel exact
+  `explainTerm` calls for RDF and Embedding; `status` belongs at startup or a
+  periodic readiness boundary. Query and entity explanation remain diagnostic
+  enrichment, not gate authority.
+- Nine read-only calls completed without retry. Final actual-BoK, provider, and
+  CBD handoff checks passed, and owned-process cleanup removed the state file
+  and all three listeners.
+- The aggregate is fifteen accepted-with-debt sessions on one calendar day.
+  Duration, total-session, five-business-day stability, and final closure gates
+  remain open. Phase 5 has not started.
