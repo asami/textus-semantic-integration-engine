@@ -165,7 +165,13 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           requestedpath.set(exchange.getRequestURI.getPath)
           requestapikey.set(exchange.getRequestHeaders.getFirst("X-Api-Key"))
           requestbody.set(new String(exchange.getRequestBody.readAllBytes(), "UTF-8"))
-          _send(exchange, 200, """{"status":"accepted","processedCount":0}""")
+          _send(exchange, 200, EmbeddingSpecSupport.compatibleResponse(
+            """{"status":"accepted","processedCount":0}""",
+            model = "action-model-v1",
+            dimensions = 384,
+            requestbatchsize = 48,
+            timeoutseconds = 12
+          ))
         }
         val config = SemanticRuntimeConfig(
           vectorDb = "chroma",
@@ -198,6 +204,22 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
               "textus.sie.rebuild.maximum-concurrent-jobs",
               "2",
               None
+            ), Property(
+              "textus.sie.embedding.model",
+              "action-model-v1",
+              None
+            ), Property(
+              "textus.sie.embedding.dimensions",
+              "384",
+              None
+            ), Property(
+              "textus.sie.embedding.request-batch-size",
+              "48",
+              None
+            ), Property(
+              "textus.sie.embedding.timeout-seconds",
+              "12",
+              None
             )),
             "provider",
             None
@@ -228,6 +250,10 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           requestapikey.get shouldBe "action-call-secret"
           requestbody.get should include("\"batchSize\":17")
           requestbody.get should include("\"maximumConcurrentJobs\":2")
+          requestbody.get should include("\"model\":\"action-model-v1\"")
+          requestbody.get should include("\"dimensions\":384")
+          requestbody.get should include("\"requestBatchSize\":48")
+          requestbody.get should include("\"timeoutSeconds\":12")
         } finally {
           server.close()
         }
@@ -1389,10 +1415,12 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
               _send(
                 exchange,
                 200,
-                """{"documentId":"ks14","chunkCount":1,"status":"indexed"}"""
+                EmbeddingSpecSupport.compatibleResponse(
+                  """{"documentId":"ks14","chunkCount":1,"status":"indexed"}"""
+                )
               )
             case path if path.endsWith("/heartbeat") =>
-              _send(exchange, 200, """{"status":"ok"}""")
+              _send(exchange, 200, EmbeddingSpecSupport.compatibleHeartbeat())
             case path if path.endsWith("/site.jsonld") =>
               _send(
                 exchange,

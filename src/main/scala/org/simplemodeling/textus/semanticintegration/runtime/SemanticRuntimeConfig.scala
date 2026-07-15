@@ -6,6 +6,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderEndpointSecurityPolicy,
   ProviderResiliencePolicy,
   SemanticChunkingPolicy,
+  SemanticEmbeddingPolicy,
   SemanticIndexingCapacityPolicy,
   SemanticProviderCapacityPolicy,
   SemanticRebuildExecutionPolicy,
@@ -45,6 +46,11 @@ final case class SemanticRuntimeConfig(
   indexingMaximumProviderChunks: Int = 1000000,
   rebuildBatchSize: Int = 500,
   rebuildMaximumConcurrentJobs: Int = 1,
+  embeddingProtocolVersion: String = SemanticEmbeddingPolicy.SUPPORTED_PROTOCOL_VERSION,
+  embeddingModel: String = "deterministic-sha256-v1",
+  embeddingDimensions: Int = 128,
+  embeddingRequestBatchSize: Int = 128,
+  embeddingTimeoutSeconds: Int = 30,
   fusekiAuthentication: Option[ProviderAuthentication] = None,
   chromaAuthentication: Option[ProviderAuthentication] = None
 ) {
@@ -92,6 +98,15 @@ final case class SemanticRuntimeConfig(
       maximumConcurrentJobs = rebuildMaximumConcurrentJobs
     )
 
+  def embeddingPolicy: Consequence[SemanticEmbeddingPolicy] =
+    SemanticEmbeddingPolicy.create(
+      protocolVersion = embeddingProtocolVersion,
+      model = embeddingModel,
+      dimensions = embeddingDimensions,
+      requestBatchSize = embeddingRequestBatchSize,
+      timeoutSeconds = embeddingTimeoutSeconds
+    )
+
   def toDescriptor: SemanticProviderDescriptor =
     SemanticProviderDescriptor(
       rdfDb = rdfDb,
@@ -106,7 +121,8 @@ final case class SemanticRuntimeConfig(
         Vector(fusekiEndpoint, chromaEndpoint)
       ).TAKE,
       fusekiAuthentication = fusekiAuthentication,
-      chromaAuthentication = chromaAuthentication
+      chromaAuthentication = chromaAuthentication,
+      embeddingPolicy = embeddingPolicy.TAKE
     )
 }
 
@@ -184,6 +200,29 @@ object SemanticRuntimeConfig {
         "textus.sie.rebuild.maximum-concurrent-jobs",
         1
       ),
+      embeddingProtocolVersion = _string(
+        lookup,
+        "textus.sie.embedding.protocol-version"
+      ).getOrElse(SemanticEmbeddingPolicy.SUPPORTED_PROTOCOL_VERSION),
+      embeddingModel = _string(
+        lookup,
+        "textus.sie.embedding.model"
+      ).getOrElse("deterministic-sha256-v1"),
+      embeddingDimensions = _int(
+        lookup,
+        "textus.sie.embedding.dimensions",
+        128
+      ),
+      embeddingRequestBatchSize = _int(
+        lookup,
+        "textus.sie.embedding.request-batch-size",
+        128
+      ),
+      embeddingTimeoutSeconds = _int(
+        lookup,
+        "textus.sie.embedding.timeout-seconds",
+        30
+      ),
       fusekiAuthentication = _authentication(lookup, "fuseki"),
       chromaAuthentication = _authentication(lookup, "chroma")
     )
@@ -213,6 +252,11 @@ object SemanticRuntimeConfig {
         throw new IllegalArgumentException(conclusion.show)
     }
     config.rebuildExecutionPolicy match {
+      case Consequence.Success(_) => config
+      case Consequence.Failure(conclusion) =>
+        throw new IllegalArgumentException(conclusion.show)
+    }
+    config.embeddingPolicy match {
       case Consequence.Success(_) => config
       case Consequence.Failure(conclusion) =>
         throw new IllegalArgumentException(conclusion.show)

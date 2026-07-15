@@ -1,24 +1,69 @@
-from fastapi import FastAPI
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, ConfigDict
 from typing import Any, Dict, List, Optional
 import hashlib
 import math
 import os
+import threading
 
 import chromadb
-from dataset_lifecycle import remove_dataset, replace_dataset
+from dataset_lifecycle import (
+    VectorCapacityContract,
+    collection_records,
+    document_count,
+    remove_dataset,
+    replace_dataset,
+)
+from embedding_contract import EmbeddingContract, batches
 
 app = FastAPI(title="Textus SIE KS-14 Chroma Adapter")
 
 persist_dir = os.getenv("SIE_CHROMA_PERSIST_DIR", "/chroma-data")
 client = chromadb.PersistentClient(path=persist_dir)
 sources: Dict[str, Dict[str, Any]] = {}
+rebuild_lock = threading.Lock()
+active_rebuilds = 0
 
-dimension = 128
-default_metadata = {"textus_sie_ks14": True}
+embedding_contract = EmbeddingContract(
+    protocol_version=os.getenv(
+        "SIE_EMBEDDING_PROTOCOL_VERSION",
+        "textus.sie.embedding.v1",
+    ),
+    model=os.getenv("SIE_EMBEDDING_MODEL", "deterministic-sha256-v1"),
+    dimensions=int(os.getenv("SIE_EMBEDDING_DIMENSIONS", "128")),
+    maximum_batch_size=int(os.getenv("SIE_EMBEDDING_MAXIMUM_BATCH_SIZE", "128")),
+    maximum_timeout_seconds=int(
+        os.getenv("SIE_EMBEDDING_MAXIMUM_TIMEOUT_SECONDS", "30")
+    ),
+)
+dimension = embedding_contract.dimensions
+default_metadata = embedding_contract.collection_metadata({"textus_sie_ks14": True})
 
 
-class SourceRequest(BaseModel):
+class StrictRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class EmbeddingRequest(StrictRequest):
+    protocolVersion: str
+    model: str
+    dimensions: int
+    requestBatchSize: int
+    timeoutSeconds: int
+
+
+class CapacityRequest(StrictRequest):
+    chunkSize: Optional[int] = None
+    overlap: Optional[int] = None
+    maximumDocumentCharacters: Optional[int] = None
+    maximumChunksPerDocument: Optional[int] = None
+    maximumDocumentsPerDataset: Optional[int] = None
+    maximumChunksPerDataset: Optional[int] = None
+    maximumProviderDocuments: Optional[int] = None
+    maximumProviderChunks: Optional[int] = None
+
+
+class SourceRequest(StrictRequest):
     sourceId: str
     title: Optional[str] = None
     uri: Optional[str] = None
@@ -27,30 +72,31 @@ class SourceRequest(BaseModel):
     metadata: Optional[str] = None
 
 
-class DocumentRequest(BaseModel):
+class DocumentRequest(CapacityRequest):
     sourceId: str
     documentId: Optional[str] = None
     title: Optional[str] = None
     uri: Optional[str] = None
     content: Optional[str] = None
-    chunkSize: Optional[int] = None
-    overlap: Optional[int] = None
     metadata: Optional[str] = None
+    embedding: Optional[EmbeddingRequest] = None
 
 
-class QueryRequest(BaseModel):
+class QueryRequest(StrictRequest):
     text: str
     sourceId: Optional[str] = None
     limit: Optional[int] = None
+    embedding: Optional[EmbeddingRequest] = None
 
 
-class RebuildRequest(BaseModel):
+class RebuildRequest(CapacityRequest):
     sourceId: Optional[str] = None
-    chunkSize: Optional[int] = None
-    overlap: Optional[int] = None
+    batchSize: Optional[int] = None
+    maximumConcurrentJobs: Optional[int] = None
+    embedding: Optional[EmbeddingRequest] = None
 
 
-class VectorDocumentRequest(BaseModel):
+class VectorDocumentRequest(StrictRequest):
     documentId: str
     title: Optional[str] = None
     uri: Optional[str] = None
@@ -58,19 +104,39 @@ class VectorDocumentRequest(BaseModel):
     metadata: Optional[str] = None
 
 
-class DatasetReplaceRequest(BaseModel):
+class DatasetReplaceRequest(CapacityRequest):
     datasetId: str
     documents: List[VectorDocumentRequest]
+    embedding: Optional[EmbeddingRequest] = None
 
 
-class DatasetRemoveRequest(BaseModel):
+class DatasetRemoveRequest(StrictRequest):
     datasetId: str
 
 
 @app.get("/api/v1/heartbeat")
 def heartbeat():
-    client.list_collections()
-    return {"status": "ok", "storage": "chroma-persistent-client"}
+    for collection in client.list_collections():
+        metadata = getattr(collection, "metadata", None)
+        if (metadata or {}).get("textus_sie_ks14"):
+            try:
+                embedding_contract.validate_collection_metadata(metadata)
+            except ValueError as error:
+                raise HTTPException(
+                    status_code=409,
+                    detail="collection embedding identity mismatch",
+                ) from error
+    return {
+        "status": "ok",
+        "storage": "chroma-persistent-client",
+        "embedding": {
+            "protocolVersion": embedding_contract.protocol_version,
+            "model": embedding_contract.model,
+            "dimensions": embedding_contract.dimensions,
+            "maximumBatchSize": embedding_contract.maximum_batch_size,
+            "maximumTimeoutSeconds": embedding_contract.maximum_timeout_seconds,
+        },
+    }
 
 
 @app.post("/api/v1/collections/{collection}/sources")
@@ -81,31 +147,66 @@ def register_source(collection: str, req: SourceRequest):
 
 @app.post("/api/v1/collections/{collection}/documents")
 def index_document(collection: str, req: DocumentRequest):
+    accepted = _accept_embedding(req.embedding)
+    capacity = _capacity(req)
     source = sources.get(req.sourceId, {})
     content = req.content or source.get("content") or ""
     document_id = req.documentId or req.sourceId
-    chunks = _chunks(content, req.chunkSize or 800, req.overlap or 80)
+    chunks = _chunks(content, capacity.chunk_size, capacity.overlap)
+    capacity.validate_document(content, len(chunks))
     col = _collection(collection)
+    existingids, existingmetadatas = collection_records(
+        col,
+        {"documentId": document_id},
+    )
+    datasetids, datasetmetadatas = collection_records(
+        col,
+        {"sourceId": req.sourceId},
+    )
+    providerids, providermetadatas = collection_records(col)
+    existingdocuments = document_count(existingids, existingmetadatas)
+    datasetdocuments = document_count(datasetids, datasetmetadatas)
+    providerdocuments = document_count(providerids, providermetadatas)
+    projected_dataset_documents = datasetdocuments - existingdocuments + int(bool(chunks))
+    projected_dataset_chunks = len(datasetids) - len(existingids) + len(chunks)
+    projected_provider_documents = providerdocuments - existingdocuments + int(bool(chunks))
+    projected_provider_chunks = len(providerids) - len(existingids) + len(chunks)
+    capacity.validate_dataset(projected_dataset_documents, projected_dataset_chunks)
+    capacity.validate_provider(projected_provider_documents, projected_provider_chunks)
+    ids = [f"{document_id}-{i}" for i, _ in enumerate(chunks)]
+    metadata = [{
+        "sourceId": req.sourceId,
+        "documentId": document_id,
+        "title": req.title or source.get("title") or document_id,
+        "uri": req.uri or source.get("uri") or "",
+        "metadata": req.metadata or source.get("metadata") or "",
+    } for _ in chunks]
+    embeddings = []
     if chunks:
-        ids = [f"{document_id}-{i}" for i, _ in enumerate(chunks)]
-        metadata = [{
-            "sourceId": req.sourceId,
-            "documentId": document_id,
-            "title": req.title or source.get("title") or document_id,
-            "uri": req.uri or source.get("uri") or "",
-            "metadata": req.metadata or source.get("metadata") or "",
-        } for _ in chunks]
+        for batch in batches(chunks, accepted.request_batch_size):
+            embeddings.extend(_embed(text) for text in batch)
+    if existingids:
+        col.delete(where={"documentId": document_id})
+    if chunks:
         col.upsert(
             ids=ids,
             documents=chunks,
             metadatas=metadata,
-            embeddings=[_embed(x) for x in chunks],
+            embeddings=embeddings,
         )
-    return {"documentId": document_id, "chunkCount": len(chunks), "status": "indexed"}
+    return {
+        "documentId": document_id,
+        "chunkCount": len(chunks),
+        "status": "indexed",
+        "providerDocumentCount": projected_provider_documents,
+        "providerChunkCount": projected_provider_chunks,
+        "embedding": accepted.as_dict(),
+    }
 
 
 @app.post("/api/v1/collections/{collection}/query")
 def query(collection: str, req: QueryRequest):
+    accepted = _accept_embedding(req.embedding)
     col = _collection(collection)
     count = min(max(req.limit or 10, 1), 50)
     queryargs = {
@@ -132,39 +233,93 @@ def query(collection: str, req: QueryRequest):
             "score": _score(distances[index] if index < len(distances) else None),
             "metadata": metadata.get("metadata") or "provider=chroma",
         })
-    return {"results": rows}
+    return {"results": rows, "embedding": accepted.as_dict()}
 
 
 @app.post("/api/v1/collections/{collection}/rebuild")
 def rebuild(collection: str, req: RebuildRequest):
-    processed = 0
-    for source_id, source in list(sources.items()):
-        if req.sourceId and source_id != req.sourceId:
-            continue
-        index_document(collection, DocumentRequest(
-            sourceId=source_id,
-            documentId=source_id,
-            title=source.get("title"),
-            uri=source.get("uri"),
-            content=source.get("content"),
-            chunkSize=req.chunkSize,
-            overlap=req.overlap,
-            metadata=source.get("metadata"),
-        ))
-        processed += 1
-    return {"jobId": "ks14-chroma-rebuild", "status": "completed", "processedCount": processed}
+    accepted = _accept_embedding(req.embedding)
+    capacity = _capacity(req)
+    batch_size = req.batchSize if req.batchSize is not None else 500
+    maximum_concurrent_jobs = (
+        req.maximumConcurrentJobs
+        if req.maximumConcurrentJobs is not None
+        else 1
+    )
+    if batch_size < 1 or batch_size > 10000:
+        raise HTTPException(status_code=409, detail="invalid rebuild batch size")
+    if maximum_concurrent_jobs < 1 or maximum_concurrent_jobs > 16:
+        raise HTTPException(status_code=409, detail="invalid rebuild concurrency")
+    if not _admit_rebuild(maximum_concurrent_jobs):
+        return {
+            "jobId": "ks14-chroma-rebuild-busy",
+            "status": "busy",
+            "processedCount": 0,
+            "embedding": accepted.as_dict(),
+        }
+    try:
+        processed = 0
+        selected = [
+            (source_id, source)
+            for source_id, source in list(sources.items())
+            if not req.sourceId or source_id == req.sourceId
+        ]
+        for batch in batches(selected, batch_size):
+            for source_id, source in batch:
+                index_document(collection, DocumentRequest(
+                    sourceId=source_id,
+                    documentId=source_id,
+                    title=source.get("title"),
+                    uri=source.get("uri"),
+                    content=source.get("content"),
+                    chunkSize=capacity.chunk_size,
+                    overlap=capacity.overlap,
+                    maximumDocumentCharacters=capacity.maximum_document_characters,
+                    maximumChunksPerDocument=capacity.maximum_chunks_per_document,
+                    maximumDocumentsPerDataset=capacity.maximum_documents_per_dataset,
+                    maximumChunksPerDataset=capacity.maximum_chunks_per_dataset,
+                    maximumProviderDocuments=capacity.maximum_provider_documents,
+                    maximumProviderChunks=capacity.maximum_provider_chunks,
+                    metadata=source.get("metadata"),
+                    embedding=req.embedding,
+                ))
+                processed += 1
+        providerids, providermetadatas = collection_records(_collection(collection))
+        return {
+            "jobId": "ks14-chroma-rebuild",
+            "status": "completed",
+            "processedCount": processed,
+            "providerDocumentCount": document_count(providerids, providermetadatas),
+            "providerChunkCount": len(providerids),
+            "embedding": accepted.as_dict(),
+        }
+    finally:
+        _release_rebuild()
 
 
 @app.post("/api/v1/collections/{collection}/datasets/replace")
 def replace_document_dataset(collection: str, req: DatasetReplaceRequest):
+    accepted = _accept_embedding(req.embedding)
+    capacity = _capacity(req)
+    col = _collection(collection)
     count = replace_dataset(
-        _collection(collection),
+        col,
         req.datasetId,
         [document.model_dump() for document in req.documents],
         _chunks,
         _embed,
+        accepted.request_batch_size,
+        capacity,
     )
-    return {"status": "replaced", "recordCount": count, "datasetId": req.datasetId}
+    providerids, providermetadatas = collection_records(col)
+    return {
+        "status": "replaced",
+        "recordCount": count,
+        "datasetId": req.datasetId,
+        "providerDocumentCount": document_count(providerids, providermetadatas),
+        "providerChunkCount": len(providerids),
+        "embedding": accepted.as_dict(),
+    }
 
 
 @app.post("/api/v1/collections/{collection}/datasets/remove")
@@ -174,7 +329,79 @@ def remove_document_dataset(collection: str, req: DatasetRemoveRequest):
 
 
 def _collection(name: str):
-    return client.get_or_create_collection(name=name, metadata=default_metadata)
+    collection = client.get_or_create_collection(name=name, metadata=default_metadata)
+    try:
+        embedding_contract.validate_collection_metadata(collection.metadata)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=409,
+            detail="collection embedding identity mismatch",
+        ) from error
+    return collection
+
+
+def _accept_embedding(request: Optional[EmbeddingRequest]):
+    if request is None:
+        raise HTTPException(status_code=409, detail="embedding contract is required")
+    try:
+        return embedding_contract.accept(request.model_dump())
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail="embedding contract mismatch") from error
+
+
+def _capacity(request: CapacityRequest) -> VectorCapacityContract:
+    try:
+        return VectorCapacityContract(
+            chunk_size=request.chunkSize if request.chunkSize is not None else 800,
+            overlap=request.overlap if request.overlap is not None else 100,
+            maximum_document_characters=(
+                request.maximumDocumentCharacters
+                if request.maximumDocumentCharacters is not None
+                else 1048576
+            ),
+            maximum_chunks_per_document=(
+                request.maximumChunksPerDocument
+                if request.maximumChunksPerDocument is not None
+                else 4096
+            ),
+            maximum_documents_per_dataset=(
+                request.maximumDocumentsPerDataset
+                if request.maximumDocumentsPerDataset is not None
+                else 10000
+            ),
+            maximum_chunks_per_dataset=(
+                request.maximumChunksPerDataset
+                if request.maximumChunksPerDataset is not None
+                else 100000
+            ),
+            maximum_provider_documents=(
+                request.maximumProviderDocuments
+                if request.maximumProviderDocuments is not None
+                else 100000
+            ),
+            maximum_provider_chunks=(
+                request.maximumProviderChunks
+                if request.maximumProviderChunks is not None
+                else 1000000
+            ),
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail="vector capacity mismatch") from error
+
+
+def _admit_rebuild(maximum: int) -> bool:
+    global active_rebuilds
+    with rebuild_lock:
+        if active_rebuilds >= maximum:
+            return False
+        active_rebuilds += 1
+        return True
+
+
+def _release_rebuild() -> None:
+    global active_rebuilds
+    with rebuild_lock:
+        active_rebuilds -= 1
 
 
 def _chunks(text: str, chunk_size: int, overlap: int) -> List[str]:

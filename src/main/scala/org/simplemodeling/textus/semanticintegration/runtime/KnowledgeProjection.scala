@@ -1,13 +1,12 @@
 package org.simplemodeling.textus.semanticintegration.runtime
 
-import java.time.Instant
-
+import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.knowledge.*
 import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
 
 /*
  * @since   May. 18, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class KnowledgeMaterializationResult(
@@ -15,10 +14,17 @@ final case class KnowledgeMaterializationResult(
   snapshot: KnowledgeWorkingSetSnapshot
 ) {
   def counts: KnowledgeWorkingSetCounts =
-    KnowledgeWorkingSet.load(snapshot) match {
-      case org.goldenport.Consequence.Success(workingset) => workingset.counts
-      case _ => KnowledgeWorkingSetCounts()
-    }
+    KnowledgeWorkingSetCounts(
+      nodeCount = snapshot.nodes.size,
+      relationshipCount = snapshot.relationships.size,
+      evidenceCount = snapshot.evidence.size,
+      provenanceCount = snapshot.provenance.size,
+      externalIdentifierCount = snapshot.nodes.map(_.externalIdentifiers.size).sum,
+      frameCount = snapshot.frames.size,
+      factCount = snapshot.facts.size,
+      entityBindingCount = snapshot.nodes.map(_.bindings.entityBindings.size).sum,
+      tagBindingCount = snapshot.nodes.map(_.bindings.tagBindings.size).sum
+    )
 
   def append(rhs: KnowledgeMaterializationResult): KnowledgeMaterializationResult =
     copy(snapshot = KnowledgeWorkingSetSnapshot(
@@ -36,7 +42,7 @@ object KnowledgeProjection {
     query: String,
     result: SemanticQueryResult,
     operation: String = "semantic-retrieval.query"
-  ): KnowledgeMaterializationResult =
+  )(using executioncontext: ExecutionContext): KnowledgeMaterializationResult =
     _build(
       query = query,
       operation = operation,
@@ -49,7 +55,7 @@ object KnowledgeProjection {
     query: String,
     chunks: Vector[SemanticChunk],
     operation: String = "semantic-retrieval.explain"
-  ): KnowledgeMaterializationResult =
+  )(using executioncontext: ExecutionContext): KnowledgeMaterializationResult =
     _build(
       query = query,
       operation = operation,
@@ -64,8 +70,8 @@ object KnowledgeProjection {
     kind: KnowledgeFrameKind,
     chunks: Vector[SemanticChunk],
     rdfconcepts: Vector[RdfConcept]
-  ): KnowledgeMaterializationResult = {
-    val now = Instant.now()
+  )(using executioncontext: ExecutionContext): KnowledgeMaterializationResult = {
+    val now = executioncontext.clock.instant()
     val provenance = KnowledgeProvenance(
       KnowledgeProvenanceId(_safe_id("prov", operation, query)),
       origin = "textus-sie",

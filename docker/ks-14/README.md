@@ -86,6 +86,26 @@ seed data, and starts an owned CNCF process on the host with:
 - `TEXTUS_SIE_FUSEKI_ENDPOINT=http://127.0.0.1:9030`
 - `TEXTUS_SIE_CHROMA_ENDPOINT=http://127.0.0.1:8081`
 
+The reference adapter and SIE runtime use the same embedding contract:
+
+- protocol `textus.sie.embedding.v1`;
+- model `deterministic-sha256-v1`;
+- 128 dimensions;
+- request batch size 128;
+- embedding timeout 30 seconds.
+
+Adapter-side `SIE_EMBEDDING_MAXIMUM_BATCH_SIZE` and
+`SIE_EMBEDDING_MAXIMUM_TIMEOUT_SECONDS` are admission maxima. SIE sends its
+effective `TEXTUS_SIE_EMBEDDING_*` values with every Vector query, index,
+dataset replacement, and rebuild request. Identity mismatch or an execution
+value above the adapter maximum is rejected before embedding work.
+
+The adapter persists protocol, model, and dimensions in Chroma collection
+metadata. A pre-existing collection with missing or different identity is not
+reused: heartbeat and data operations fail with an incompatibility response.
+Remove and rebuild that owned KS-14 collection, or run an explicit migration,
+before changing the embedding model or dimensions.
+
 The smoke verifies paper information import, InformationSpace and KnowledgeSpace
 state, provider-backed query, typed MCP BoK retrieval, and the boundary between
 default metadata-only ingestion and explicit `KnowledgeStoreAdmin.indexHtmlSite`.

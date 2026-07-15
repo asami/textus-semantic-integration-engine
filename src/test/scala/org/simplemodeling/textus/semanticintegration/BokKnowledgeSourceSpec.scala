@@ -3,9 +3,11 @@ package org.simplemodeling.textus.semanticintegration
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
 
+import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.knowledge.{KnowledgeFrameKind, KnowledgeWorkingSet}
-import org.scalatest.funspec.AnyFunSpec
+import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should.Matchers
+import org.scalatest.wordspec.AnyWordSpec
 import org.simplemodeling.textus.semanticintegration.runtime.{
   BokKnowledgeSourceProjection,
   BokKnowledgeSourceReader
@@ -13,14 +15,16 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 
 /*
  * @since   Jun. 28, 2026
- * @version Jun. 28, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
-class BokKnowledgeSourceSpec extends AnyFunSpec with Matchers {
-  describe("BokKnowledgeSourceReader") {
-    it(
-      "reads manifest-backed file URI and projects glossary terms to KnowledgeNodes"
-    ) {
+class BokKnowledgeSourceSpec
+    extends AnyWordSpec
+    with GivenWhenThen
+    with Matchers {
+  "BokKnowledgeSourceReader" should {
+    "read manifest-backed file URI and project glossary terms to KnowledgeNodes" in {
+      Given("a manifest-backed BoK glossary source")
       val root = _temp_root()
       _write(
         root.resolve("metadata/cncf/knowledge-source.json"),
@@ -45,13 +49,17 @@ class BokKnowledgeSourceSpec extends AnyFunSpec with Matchers {
       )
       _write(root.resolve("metadata/glossary/terms.json"), _terms_json)
 
+      When("the source is read and materialized")
       val read = BokKnowledgeSourceReader.read(root.toUri.toString).TAKE
       val materialized = BokKnowledgeSourceProjection.materialize(read)
-      val workingset = KnowledgeWorkingSet.load(materialized.snapshot).TAKE
+      val workingset = KnowledgeWorkingSet
+        .load(materialized.snapshot)(using ExecutionContext.create())
+        .TAKE
       val termnode = materialized.snapshot.nodes
         .find(_.attributes.values.get("id").contains("architecture:runtime"))
         .get
 
+      Then("the structured glossary knowledge preserves source evidence and references")
       read.sourceRef.value shouldBe "knowledgehub"
       read.warnings shouldBe empty
       read.terms.map(_.id) shouldBe Vector("architecture:runtime")
@@ -70,13 +78,16 @@ class BokKnowledgeSourceSpec extends AnyFunSpec with Matchers {
         .toSet should contain allOf ("article", "video")
     }
 
-    it("uses current Cozy BoK terms fallback when manifest is missing") {
+    "use the current Cozy BoK terms fallback when the manifest is missing" in {
+      Given("a glossary source without a knowledge-source manifest")
       val root = _temp_root()
       _write(root.resolve("metadata/glossary/terms.json"), _terms_json)
 
+      When("the source is read and materialized")
       val read = BokKnowledgeSourceReader.read(root.toUri.toString).TAKE
       val materialized = BokKnowledgeSourceProjection.materialize(read)
 
+      Then("the fallback and warning provenance are explicit")
       read.warnings.headOption.getOrElse("") should include(
         "manifest not found"
       )
@@ -88,20 +99,24 @@ class BokKnowledgeSourceSpec extends AnyFunSpec with Matchers {
         .get("warning_count") shouldBe Some("1")
     }
 
-    it("accepts empty terms.json as a successful empty KnowledgeFrame") {
+    "accept empty terms.json as a successful empty KnowledgeFrame" in {
+      Given("an empty glossary source")
       val root = _temp_root()
       _write(root.resolve("metadata/glossary/terms.json"), """{"terms": []}""")
 
+      When("the source is read and materialized")
       val read = BokKnowledgeSourceReader.read(root.toUri.toString).TAKE
       val materialized = BokKnowledgeSourceProjection.materialize(read)
 
+      Then("the empty result remains a successful source frame")
       read.terms shouldBe empty
       materialized.snapshot.nodes shouldBe empty
       materialized.snapshot.frames.head.attributes.values
         .get("term_count") shouldBe Some("0")
     }
 
-    it("allows missing optional term fields") {
+    "allow missing optional term fields" in {
+      Given("a term containing only required fields")
       val root = _temp_root()
       _write(
         root.resolve("metadata/glossary/terms.json"),
@@ -119,16 +134,19 @@ class BokKnowledgeSourceSpec extends AnyFunSpec with Matchers {
           |}""".stripMargin
       )
 
+      When("the source is read and materialized")
       val read = BokKnowledgeSourceReader.read(root.toUri.toString).TAKE
       val materialized = BokKnowledgeSourceProjection.materialize(read)
 
+      Then("defaults complete the optional semantic fields")
       read.terms.head.termType shouldBe "concept"
       materialized.snapshot.nodes.head.presentation.labels.default shouldBe Some(
         "Minimal"
       )
     }
 
-    it("fails deterministically when required term fields are missing") {
+    "fail deterministically when required term fields are missing" in {
+      Given("a term without its required title")
       val root = _temp_root()
       _write(
         root.resolve("metadata/glossary/terms.json"),
@@ -145,12 +163,16 @@ class BokKnowledgeSourceSpec extends AnyFunSpec with Matchers {
           |}""".stripMargin
       )
 
-      BokKnowledgeSourceReader
+      When("the source is read")
+      val result = BokKnowledgeSourceReader
         .read(root.toUri.toString)
-        .isSuccess shouldBe false
+
+      Then("the invalid source is rejected")
+      result.isSuccess shouldBe false
     }
 
-    it("does not depend on rendered BoK HTML") {
+    "not depend on rendered BoK HTML" in {
+      Given("a metadata source and unrelated rendered HTML")
       val root = _temp_root()
       _write(
         root.resolve("index.html"),
@@ -158,8 +180,10 @@ class BokKnowledgeSourceSpec extends AnyFunSpec with Matchers {
       )
       _write(root.resolve("metadata/glossary/terms.json"), _terms_json)
 
+      When("the source is read")
       val read = BokKnowledgeSourceReader.read(root.toUri.toString).TAKE
 
+      Then("only structured glossary metadata determines the result")
       read.terms.map(_.title) shouldBe Vector("Runtime")
     }
   }

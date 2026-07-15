@@ -5,6 +5,7 @@ import java.time.{Duration, Instant}
 import org.goldenport.Consequence
 import org.goldenport.cncf.action.{ActionCall, ProviderBehaviorFeaturePart}
 import org.goldenport.cncf.component.{Component, ComponentCreate}
+import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.information.{
   Information,
   InformationAuthorityResolutionRequest,
@@ -69,6 +70,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   RdfConcept,
   SemanticChunkingParameters,
   SemanticChunkingPolicy,
+  SemanticEmbeddingParameters,
+  SemanticEmbeddingPolicy,
   SemanticIndexingCapacityPolicy,
   SemanticIndexingParameters,
   SemanticProviderCapacityParameters,
@@ -205,6 +208,41 @@ final class ComponentFactory private[semanticintegration] (
               policy <- SemanticRebuildExecutionPolicy.create(
                 batchsize,
                 maximumconcurrentjobs
+              )
+            } yield policy.parameters
+
+          override def resolveEmbedding(
+            configured: SemanticEmbeddingPolicy
+          ): Consequence[SemanticEmbeddingParameters] =
+            for {
+              protocolversion <- Consequence.fromOption(
+                _provider_config("textus.sie.embedding.protocol-version")
+                  .orElse(Some(SemanticEmbeddingPolicy.default.protocolVersion)),
+                "textus.sie.embedding.protocol-version is required"
+              )
+              model <- Consequence.fromOption(
+                _provider_config("textus.sie.embedding.model")
+                  .orElse(Some(SemanticEmbeddingPolicy.default.model)),
+                "textus.sie.embedding.model is required"
+              )
+              dimensions <- _provider_config_int(
+                "textus.sie.embedding.dimensions",
+                SemanticEmbeddingPolicy.default.dimensions
+              )
+              requestbatchsize <- _provider_config_int(
+                "textus.sie.embedding.request-batch-size",
+                SemanticEmbeddingPolicy.default.requestBatchSize
+              )
+              timeoutseconds <- _provider_config_int(
+                "textus.sie.embedding.timeout-seconds",
+                SemanticEmbeddingPolicy.default.timeoutSeconds
+              )
+              policy <- SemanticEmbeddingPolicy.create(
+                protocolversion,
+                model,
+                dimensions,
+                requestbatchsize,
+                timeoutseconds
               )
             } yield policy.parameters
 
@@ -506,7 +544,7 @@ final class ComponentFactory private[semanticintegration] (
           sourceid = _optional_string(action.record, "sourceId"),
           limit = _optional_int(action.record, "limit")
         ).flatMap { result =>
-          val knowledge = KnowledgeProjection.query(query, result)
+          val knowledge = KnowledgeProjection.query(query, result)(using core.executionContext)
           _materialize_knowledge(core, action.record, knowledge).map { status =>
             OperationResponse(_query_response_record(
               query,
@@ -537,7 +575,7 @@ final class ComponentFactory private[semanticintegration] (
           id,
           _optional_int(action.record, "limit")
         ).flatMap { result =>
-          val knowledge = KnowledgeProjection.explain(query, result)
+          val knowledge = KnowledgeProjection.explain(query, result)(using core.executionContext)
           _materialize_knowledge(core, action.record, knowledge).map { status =>
             OperationResponse(_query_response_record(
               query,
@@ -814,6 +852,7 @@ final class ComponentFactory private[semanticintegration] (
                   metadata = Some(s"sourceKind=$sourcekind")
                 )
               } yield OperationResponse(_job_result_record(
+                core.executionContext,
                 "initialize-chroma",
                 s"${result.status}:endpoint=$endpoint collection=$collection mode=$mode",
                 result.chunkCount
@@ -840,6 +879,7 @@ final class ComponentFactory private[semanticintegration] (
           overlap = _optional_int(action.record, "overlap")
         )
         Consequence.success(OperationResponse(_job_result_record(
+          core.executionContext,
           result.jobId,
           s"${result.status}:endpoint=$endpoint collection=$collection sourceKind=$sourcekind",
           result.processedCount
@@ -880,9 +920,13 @@ final class ComponentFactory private[semanticintegration] (
       exec_from {
         core.component match {
           case Some(component) =>
+            given ExecutionContext = core.executionContext
             val information = component.informationSpace
             val record = _paper_record(action.record)
-            val provider = new InformationKnowledgeEngineProvider(_runtime)
+            val provider = new InformationKnowledgeEngineProvider(
+              _runtime,
+              core.executionContext
+            )
             for {
               registered <- information.registerInformation("paper", Vector(record))
               imported <- Consequence.fromOption(
@@ -1106,7 +1150,7 @@ final class ComponentFactory private[semanticintegration] (
                 _json_int(args, "limit")
               ).flatMap { result =>
                 val options = _mcp_options_record(args)
-                val knowledge = KnowledgeProjection.query(text, result)
+                val knowledge = KnowledgeProjection.query(text, result)(using core.executionContext)
                 _materialize_knowledge(core, options, knowledge).map { status =>
                   _mcp_success(name, _query_json(
                     query = text,
@@ -1135,7 +1179,7 @@ final class ComponentFactory private[semanticintegration] (
               ).flatMap { result =>
                 val options = _mcp_options_record(args)
                 val query = s"$entitytype $id"
-                val knowledge = KnowledgeProjection.explain(query, result)
+                val knowledge = KnowledgeProjection.explain(query, result)(using core.executionContext)
                 _materialize_knowledge(core, options, knowledge).map { status =>
                   _mcp_success(name, _query_json(
                     query = query,
@@ -1317,7 +1361,7 @@ final class ComponentFactory private[semanticintegration] (
       termknowledge = BokKnowledgeSourceProjection.materialize(read)
       componentknowledge = BokComponentKnowledgeProjection.materialize(profiles, read.sourceRef, read.baseUri)
       knowledge = termknowledge.append(componentknowledge)
-      _ <- KnowledgeWorkingSet.load(knowledge.snapshot).map(_ => ())
+      _ <- KnowledgeWorkingSet.load(knowledge.snapshot)(using core.executionContext).map(_ => ())
       componentdatasetid = BokComponentProviderProjection.datasetId(read.sourceRef)
       componentpublication <- BokComponentProviderPublisher.replace(_runtime, componentdatasetid, profiles, componentknowledge)
       _ = _component_catalog.commitVectorDataset(componentpublication, profiles)
@@ -1459,7 +1503,8 @@ final class ComponentFactory private[semanticintegration] (
     else
       core.component match {
         case Some(component) =>
-          component.knowledgeSpace.replace(knowledge.snapshot).map(_.state.label)
+          component.knowledgeSpace.replace(knowledge.snapshot)(using core.executionContext)
+            .map(_.state.label)
         case None =>
           Consequence.success("unavailable")
       }
@@ -1468,7 +1513,7 @@ final class ComponentFactory private[semanticintegration] (
     component: Component,
     record: Record,
     snapshot: Option[KnowledgeWorkingSetSnapshot]
-  ): Consequence[String] =
+  )(using ExecutionContext): Consequence[String] =
     if (!_register_knowledge_space(record))
       Consequence.success("frame_only")
     else
@@ -1481,7 +1526,7 @@ final class ComponentFactory private[semanticintegration] (
     provider: InformationKnowledgeEngineProvider,
     information: InformationSpace,
     targetInformation: Information
-  ): Consequence[InformationPublicationResult] =
+  )(using ExecutionContext): Consequence[InformationPublicationResult] =
     provider.publishInformation(InformationPublicationRequest(targetInformation, target = "textus-sie")).recoverWith { conclusion =>
       information.failInformationPublication(
         targetInformation.id,
@@ -1498,7 +1543,7 @@ final class ComponentFactory private[semanticintegration] (
     information: InformationSpace,
     targetInformation: Information,
     publication: InformationPublicationResult
-  ): Consequence[(String, InformationPublicationStatus)] =
+  )(using ExecutionContext): Consequence[(String, InformationPublicationStatus)] =
     _store_publication_snapshot(component, record, publication.snapshot) match {
       case Consequence.Success(knowledgestate) =>
         information.publishInformation(
@@ -1530,7 +1575,7 @@ final class ComponentFactory private[semanticintegration] (
     information: InformationSpace,
     sourceInformation: Information,
     options: Record
-  ): Consequence[Int] = {
+  )(using ExecutionContext): Consequence[Int] = {
     val resolvevalue = _optional_string(options, "resolveValue").getOrElse("KnowledgeSpace")
     provider.resolveAuthority(InformationAuthorityResolutionRequest(sourceInformation, "paper", resolvevalue, limit = 1)).flatMap { result =>
       result.candidates.headOption match {
@@ -1800,12 +1845,13 @@ final class ComponentFactory private[semanticintegration] (
     )
 
   private def _job_result_record(
+    executioncontext: ExecutionContext,
     prefix: String,
     status: String,
     processedcount: Int
   ): Record =
     Record.dataAuto(
-      "jobId" -> s"$prefix-${Instant.now().toEpochMilli}",
+      "jobId" -> s"$prefix-${executioncontext.clock.instant().toEpochMilli}",
       "status" -> status,
       "processedCount" -> processedcount
     )

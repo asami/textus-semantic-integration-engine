@@ -237,6 +237,60 @@ timeout, retry, circuit, and diagnostic path as rebuild submission. The remote
 endpoint reports an unknown job as a successful JSON `JobResultResponse` with
 `status=not-found`; a transport-level HTTP failure remains `unavailable`.
 
+## Production Embedding Contract
+
+SIE does not execute an OpenAI or OSS embedding client. The selected Vector DB
+provider adapter owns model invocation and must implement the bounded protocol
+`textus.sie.embedding.v1`. `SemanticEmbeddingPolicy` resolves:
+
+- model identity, non-empty, free of control characters, and at most 256
+  characters;
+- dimensions, default 128 and absolute maximum 65,536;
+- request batch size, default 128 and absolute maximum 2,048;
+- embedding timeout, default 30 seconds and absolute maximum 300 seconds.
+
+Standalone runtime configuration uses:
+
+- `textus.sie.embedding.protocol-version`;
+- `textus.sie.embedding.model`;
+- `textus.sie.embedding.dimensions`;
+- `textus.sie.embedding.request-batch-size`;
+- `textus.sie.embedding.timeout-seconds`.
+
+CAR/SAR ActionCalls resolve the same keys from CNCF execution parameters and
+use fixed component defaults when absent. Unsupported protocol versions,
+invalid model identities, and values outside the absolute bounds fail before
+provider work.
+
+The Chroma-compatible adapter request carries the complete contract under an
+`embedding` object for document indexing, complete dataset replacement,
+semantic query, and rebuild. A compatible provider must match protocol, model,
+and dimensions exactly and may impose lower batch and timeout maxima. It echoes
+the accepted contract in its response. SIE rejects a missing or mismatched echo
+without interpreting the provider payload, preventing one collection from
+mixing incompatible vector dimensions or model spaces.
+
+The adapter stores protocol, model, and dimensions as collection metadata and
+validates them before heartbeat, query, indexing, replacement, or rebuild work.
+An existing collection without this identity, or with a mismatched identity,
+is incompatible and must be migrated or rebuilt explicitly. Heartbeat also
+publishes the adapter's maximum request batch size and embedding timeout; SIE
+marks a provider unavailable when those capabilities cannot admit the configured
+embedding policy.
+
+The embedding timeout is the adapter's downstream model-call budget. It is
+separate from `textus.sie.provider.timeout-seconds`, which bounds each SIE-to-
+adapter HTTP attempt. The KS-14 deterministic adapter performs no downstream
+network call, but validates the timeout and uses request-sized batches. A
+production adapter must apply both values to its actual model client.
+
+The KS-14 request schema also carries the resolved chunking, per-document,
+per-dataset, provider-capacity, rebuild batch, and rebuild concurrency limits.
+It validates projected document and chunk counts and computes embeddings before
+deleting current document or dataset records. This protects current data from
+validation and embedding failures; it does not claim transactional rollback if
+the final Chroma mutation itself fails.
+
 ## Observability
 
 Execution-aware retrieval records the effective, already-bounded value as the
@@ -301,7 +355,12 @@ not-found results. `SemanticProviderSpec` proves the three Chroma lifecycle
 endpoint contracts. `ComponentFactorySpec` proves all three operations are
 generated from CML and remain outside MCP-ready publication.
 
-## Remaining `P5-35` Boundary
-
-`P5-35` closure still requires documented and executable bounds for production
-embedding dimensions, request batch, timeout, and provider compatibility.
+`SemanticEmbeddingPolicySpec` proves the supported compatibility identity and
+all absolute execution bounds. `SemanticIntegrationRuntimeSpec` proves
+standalone binding and invalid configuration rejection. `ComponentFactorySpec`
+proves CNCF ActionCall values reach the adapter request. `SemanticProviderSpec`
+proves request projection, compatible response handling, and fail-closed model
+mismatch, heartbeat capability rejection, and rebuild capacity projection. The
+KS-14 Python contract specifications prove persistent collection identity,
+pre-mutation capacity checks, and adapter-local execution maxima. These
+executable contracts complete `P5-35`.

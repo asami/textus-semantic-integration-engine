@@ -33,7 +33,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 class BokComponentRetrievalSpec extends AnyWordSpec with GivenWhenThen with SieSpecVocabulary {
@@ -92,7 +92,9 @@ class BokComponentRetrievalSpec extends AnyWordSpec with GivenWhenThen with SieS
         val server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/", new HttpHandler {
           override def handle(exchange: HttpExchange): Unit =
-            _send(exchange, 200, s"""{"results":[{"id":"nearest-1","documentId":"$documentid","sourceId":"$datasetid","text":"unrelated nearest neighbour","score":0.4}]}""")
+            _send(exchange, 200, EmbeddingSpecSupport.compatibleResponse(
+              s"""{"results":[{"id":"nearest-1","documentId":"$documentid","sourceId":"$datasetid","text":"unrelated nearest neighbour","score":0.4}]}"""
+            ))
         })
         server.start()
         val endpoint = s"http://127.0.0.1:${server.getAddress.getPort}"

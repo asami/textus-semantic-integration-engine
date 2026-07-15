@@ -133,7 +133,7 @@ final class ProviderAuthenticationSpec
           SemanticHttpResponse(200, """{"results":{"bindings":[]}}""")
         ))
         val vectortransport = new RecordingTransport(Vector(
-          SemanticHttpResponse(200, """{"results":[]}""")
+          SemanticHttpResponse(200, EmbeddingSpecSupport.compatibleResponse("""{"results":[]}"""))
         ))
         val rdf = new FusekiRdfDbProvider(
           FusekiRdfDbConfig(authentication = Some(_authentication(
@@ -194,7 +194,7 @@ final class ProviderAuthenticationSpec
         val invocation = ProviderInvocation(control, ExecutionContext.create())
         val transport = new RecordingTransport(Vector(
           SemanticHttpResponse(503, "transient"),
-          SemanticHttpResponse(200, """{"results":[]}""")
+          SemanticHttpResponse(200, EmbeddingSpecSupport.compatibleResponse("""{"results":[]}"""))
         ))
         val provider = new ChromaVectorDbProvider(
           ChromaVectorDbConfig(authentication = Some(_authentication(

@@ -101,9 +101,17 @@ environment variables:
   `TEXTUS_SIE_REBUILD_BATCH_SIZE`
 - `textus.sie.rebuild.maximum-concurrent-jobs` /
   `TEXTUS_SIE_REBUILD_MAXIMUM_CONCURRENT_JOBS`
+- `textus.sie.embedding.protocol-version` /
+  `TEXTUS_SIE_EMBEDDING_PROTOCOL_VERSION`
+- `textus.sie.embedding.model` / `TEXTUS_SIE_EMBEDDING_MODEL`
+- `textus.sie.embedding.dimensions` / `TEXTUS_SIE_EMBEDDING_DIMENSIONS`
+- `textus.sie.embedding.request-batch-size` /
+  `TEXTUS_SIE_EMBEDDING_REQUEST_BATCH_SIZE`
+- `textus.sie.embedding.timeout-seconds` /
+  `TEXTUS_SIE_EMBEDDING_TIMEOUT_SECONDS`
 
-The retrieval, chunking, per-document indexing, and aggregate provider-capacity
-and rebuild-submission defaults and supported bounds are defined in
+The retrieval, chunking, per-document indexing, aggregate provider-capacity,
+rebuild, and production embedding defaults and supported bounds are defined in
 `docs/spec/semantic-retrieval-operational-bounds.md`. CAR/SAR ActionCalls use
 CNCF resolved parameters for these values; the standalone property/environment
 loader is not consulted during an ActionCall.
@@ -120,6 +128,10 @@ through the explicit `KnowledgeStoreAdmin.indexHtmlSite` command. Production
 embedding is owned by the Vector DB provider adapter; the CAR does not embed an
 OpenAI or OSS embedding client. The complete decision is recorded in
 `docs/spec/legacy-provider-disposition.md`.
+
+Chroma-compatible adapters bind each collection to an exact embedding protocol,
+model, and dimension count. Existing collections with missing or mismatched
+identity require explicit migration or rebuild and are never reused silently.
 
 ## Development Workflow
 

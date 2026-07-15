@@ -264,9 +264,13 @@ guidance, completing `P5-23`. SIE search and exact-lookup responses are now
 checked against the reference handoff field allowlist, while a separate
 one-main-component CBD Support SAR proves exact detail and attributable usage
 without an SIE CAR, SIE route, or copied SIE storage. This completes `P5-24`
-and Subphase 5.2. The next boundary is Subphase 5.3 `P5-30`: define bounded,
-configurable provider timeout, retry, backoff, and circuit-breaker policy with
-deterministic executable specifications.
+and Subphase 5.2. Subphase 5.3 now has availability, dataset ownership,
+provider security, retrieval/chunk/capacity/rebuild limits, and production
+embedding compatibility (`P5-31` through `P5-33` and `P5-35`). `P5-30`
+retains its CNCF bounded-delay DSL dependency, and `P5-34` retains its CNCF
+structured-event and generic component-metric dependency. The next
+independently executable boundary is Subphase 5.4 standalone SIE migration,
+beginning with `P5-40` operation disposition.
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:

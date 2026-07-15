@@ -70,7 +70,7 @@ Closure condition:
   and validated without leaking sensitive values.
 - [ ] `P5-34` Structured logs, metrics, and CallTree/diagnostic correlation make
   provider and retrieval failures observable with sensitive-data controls.
-- [ ] `P5-35` Query limits, chunking, capacity, rebuild, and production
+- [x] `P5-35` Query limits, chunking, capacity, rebuild, and production
   embedding configuration have documented operational bounds.
 
 ## Standalone SIE Migration

@@ -15,6 +15,7 @@ RUN pip install --no-cache-dir --upgrade pip \
 
 COPY chroma_adapter.py /app/chroma_adapter.py
 COPY dataset_lifecycle.py /app/dataset_lifecycle.py
+COPY embedding_contract.py /app/embedding_contract.py
 
 EXPOSE 8081
 

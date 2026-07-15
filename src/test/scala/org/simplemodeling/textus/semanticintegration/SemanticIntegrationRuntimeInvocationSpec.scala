@@ -51,10 +51,14 @@ final class SemanticIntegrationRuntimeInvocationSpec
           SemanticHttpResponse(200, "{}")
         ))
         val vectortransport = new RecordingTransport(Vector(
-          SemanticHttpResponse(200, """{"results":[]}"""),
-          SemanticHttpResponse(200, """{"status":"replaced","recordCount":0}"""),
-          SemanticHttpResponse(200, """{"status":"accepted","processedCount":0}"""),
-          SemanticHttpResponse(200, "{}")
+          SemanticHttpResponse(200, EmbeddingSpecSupport.compatibleResponse("""{"results":[]}""")),
+          SemanticHttpResponse(200, EmbeddingSpecSupport.compatibleResponse(
+            """{"status":"replaced","recordCount":0}"""
+          )),
+          SemanticHttpResponse(200, EmbeddingSpecSupport.compatibleResponse(
+            """{"status":"accepted","processedCount":0}"""
+          )),
+          SemanticHttpResponse(200, EmbeddingSpecSupport.compatibleHeartbeat())
         ))
         val runtime = new SemanticIntegrationRuntime(
           new FusekiRdfDbProvider(

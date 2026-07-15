@@ -3,8 +3,9 @@ package org.simplemodeling.textus.semanticintegration
 import java.net.InetSocketAddress
 import com.sun.net.httpserver.{HttpExchange, HttpHandler, HttpServer}
 
-import org.scalatest.funspec.AnyFunSpec
+import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should.Matchers
+import org.scalatest.wordspec.AnyWordSpec
 import org.simplemodeling.textus.semanticintegration.runtime.SemanticSource
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ChromaVectorDbConfig,
@@ -28,11 +29,17 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
  * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
-class SemanticProviderSpec extends AnyFunSpec with Matchers {
-  describe("InMemoryVectorDbProvider") {
-    it("registers sources, indexes chunks, searches, rebuilds, and reports health") {
+class SemanticProviderSpec
+  extends AnyWordSpec
+  with Matchers
+  with GivenWhenThen {
+
+  "InMemoryVectorDbProvider" should {
+    "register sources, index chunks, search, rebuild, and report health" in {
+      Given("an empty in-memory Vector provider")
       val provider = new InMemoryVectorDbProvider()
 
+      When("one source is registered, indexed, searched, and rebuilt")
       provider.registerSource(SemanticSource(
         sourceId = "sm",
         title = Some("SimpleModeling"),
@@ -53,14 +60,16 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
         metadata = None
       ).map(_.chunkCount).toOption shouldBe Some(1)
 
+      Then("the indexed source is searchable and provider state remains observable")
       provider.search("semantic retrieval", None, Some(5)).map(_.map(_.sourceId)).toOption shouldBe Some(Vector("sm"))
       provider.rebuild(None, Some(120), Some(0)).processedCount shouldBe 1
       provider.status(Some("summary")).detail.get should include("sources=1, chunks=1")
     }
   }
 
-  describe("InMemoryRdfDbProvider") {
-    it("searches concepts, explains entities, and reports health") {
+  "InMemoryRdfDbProvider" should {
+    "search concepts, explain entities, and report health" in {
+      Given("an in-memory RDF provider containing one component concept")
       val provider = new InMemoryRdfDbProvider(Vector(RdfConcept(
         id = "concept:sie",
         label = "Semantic Integration Engine",
@@ -69,7 +78,8 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
         metadata = Some("source=test")
       )))
 
-      provider.status(Some("summary")).readiness shouldBe "ready"
+      When("the provider is queried and receives another concept")
+      val readiness = provider.status(Some("summary")).readiness
       provider.searchConcepts("semantic retrieval", 5).map(_.map(_.id)).toOption shouldBe Some(Vector("concept:sie"))
       provider.publishConcept(RdfConcept(
         id = "concept:paper",
@@ -80,11 +90,15 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
       )).toOption shouldBe Some("published")
       provider.searchConcepts("knowledge import", 5).map(_.map(_.id)).toOption.getOrElse(Vector.empty) should contain ("concept:paper")
       val explanation = provider.explainEntity("Component", "concept:sie", 5)
+
+      Then("health, search, publication, and explanation remain deterministic")
+      readiness shouldBe "ready"
       explanation.map(_.map(_.sourceId)).toOption shouldBe Some(Vector("in-memory-rdf"))
       explanation.toOption.flatMap(_.headOption).map(_.text).getOrElse("") should include("Semantic Integration Engine")
     }
 
-    it("does not explain an unrelated concept only because the type matches") {
+    "not explain an unrelated concept only because the type matches" in {
+      Given("an RDF component whose identity differs from the requested identity")
       val provider = new InMemoryRdfDbProvider(Vector(RdfConcept(
         id = "concept:sie",
         label = "Semantic Integration Engine",
@@ -93,33 +107,47 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
         metadata = Some("source=test")
       )))
 
+      When("the missing identity is explained with the same component type")
       val explanation = provider.explainEntity("Component", "missing", 5)
 
+      Then("the fallback remains generic and does not copy the unrelated concept")
       explanation.map(_.map(_.id)).toOption shouldBe Some(Vector("rdf-Component-missing"))
       explanation.toOption.flatMap(_.headOption).map(_.text) shouldBe Some("Component missing")
     }
   }
 
-  describe("SemanticProviderFactory") {
-    it("selects in-memory, Fuseki, and Chroma provider boundaries") {
+  "SemanticProviderFactory" should {
+    "select in-memory, Fuseki, and Chroma provider boundaries" in {
+      Given("in-memory and external provider descriptors")
       val memory = SemanticProviderFactory.create(SemanticProviderDescriptor(
         rdfDb = "in-memory",
         vectorDb = "in-memory"
       ))
-      memory.map(_.rdfDb.name).toOption shouldBe Some("in-memory-rdf")
-      memory.map(_.vectorDb.name).toOption shouldBe Some("in-memory-vector")
-
       val external = SemanticProviderFactory.create(SemanticProviderDescriptor(
         rdfDb = "fuseki",
         vectorDb = "chroma"
       ))
-      external.map(_.rdfDb.name).toOption shouldBe Some("fuseki")
-      external.map(_.vectorDb.name).toOption shouldBe Some("chroma")
+      When("both descriptors are resolved")
+      val names = Vector(
+        memory.map(_.rdfDb.name).toOption,
+        memory.map(_.vectorDb.name).toOption,
+        external.map(_.rdfDb.name).toOption,
+        external.map(_.vectorDb.name).toOption
+      )
+
+      Then("each SPI boundary selects its declared implementation")
+      names shouldBe Vector(
+        Some("in-memory-rdf"),
+        Some("in-memory-vector"),
+        Some("fuseki"),
+        Some("chroma")
+      )
     }
   }
 
-  describe("FusekiRdfDbProvider") {
-    it("uses HTTP SPARQL endpoints for concept search and entity explanation") {
+  "FusekiRdfDbProvider" should {
+    "use HTTP SPARQL endpoints for concept search and entity explanation" in {
+      Given("a Fuseki-shaped HTTP endpoint")
       var updatebody = ""
       val server = _server { exchange =>
         exchange.getRequestURI.getPath match {
@@ -139,9 +167,12 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
       try {
         val provider = new FusekiRdfDbProvider(FusekiRdfDbConfig(endpoint = server.endpoint, dataset = "ds"))
 
+        When("health, query, publication, and explanation cross the adapter")
         provider.status(Some("summary")).readiness shouldBe "ready"
         provider.searchConcepts("semantic", 3).map(_.map(_.label)).toOption shouldBe Some(Vector("Semantic Integration Engine"))
         provider.publishConcept(RdfConcept("https://example.com/paper/1", "Knowledge Import", Some("paper"), Some("Paper"), None)).toOption shouldBe Some("published")
+
+        Then("the expected SPARQL update and provider identity are preserved")
         updatebody should include ("INSERT+DATA")
         updatebody should include ("Knowledge+Import")
         provider.explainEntity("Component", "https://example.com/concept/sie", 3).map(_.headOption.map(_.sourceId)).toOption shouldBe Some(Some("fuseki"))
@@ -151,8 +182,9 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
     }
   }
 
-  describe("ChromaVectorDbProvider") {
-    it("uses HTTP vector endpoints for source registration indexing search and rebuild") {
+  "ChromaVectorDbProvider" should {
+    "use HTTP vector endpoints for source registration, indexing, search, and rebuild" in {
+      Given("a Chroma-shaped endpoint implementing the bounded embedding contract")
       var sourcebody = ""
       var documentbody = ""
       var documentchunkcount = 1
@@ -166,23 +198,31 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
       val server = _server { exchange =>
         exchange.getRequestURI.getPath match {
           case "/api/v1/heartbeat" =>
-            _send(exchange, 200, """{"status":"ok"}""")
+            _send(exchange, 200, EmbeddingSpecSupport.compatibleHeartbeat())
           case "/api/v1/collections/simplemodeling/sources" =>
             sourcebody = _request_body(exchange)
             _send(exchange, 200, """{"status":"registered"}""")
           case "/api/v1/collections/simplemodeling/documents" =>
             documentbody = _request_body(exchange)
-            _send(exchange, 200, s"""{"documentId":"doc-sm","chunkCount":$documentchunkcount,"status":"indexed","providerDocumentCount":$providerdocumentcount,"providerChunkCount":$providerchunkcount}""")
+            _send(exchange, 200, EmbeddingSpecSupport.compatibleResponse(
+              s"""{"documentId":"doc-sm","chunkCount":$documentchunkcount,"status":"indexed","providerDocumentCount":$providerdocumentcount,"providerChunkCount":$providerchunkcount}"""
+            ))
           case "/api/v1/collections/simplemodeling/query" =>
             _send(exchange, 200,
-              """{"results":[{"id":"chunk-1","documentId":"doc-sm","sourceId":"sm","text":"semantic retrieval chunk","score":0.9,"metadata":"provider=chroma"}]}"""
+              EmbeddingSpecSupport.compatibleResponse(
+                """{"results":[{"id":"chunk-1","documentId":"doc-sm","sourceId":"sm","text":"semantic retrieval chunk","score":0.9,"metadata":"provider=chroma"}]}"""
+              )
             )
           case "/api/v1/collections/simplemodeling/datasets/replace" =>
             datasetbody = _request_body(exchange)
-            _send(exchange, 200, s"""{"status":"replaced","recordCount":1,"providerDocumentCount":$providerdocumentcount,"providerChunkCount":$providerchunkcount}""")
+            _send(exchange, 200, EmbeddingSpecSupport.compatibleResponse(
+              s"""{"status":"replaced","recordCount":1,"providerDocumentCount":$providerdocumentcount,"providerChunkCount":$providerchunkcount}"""
+            ))
           case "/api/v1/collections/simplemodeling/rebuild" =>
             rebuildbody = _request_body(exchange)
-            _send(exchange, 200, s"""{"jobId":"job-1","status":"accepted","processedCount":1,"providerDocumentCount":$providerdocumentcount,"providerChunkCount":$providerchunkcount}""")
+            _send(exchange, 200, EmbeddingSpecSupport.compatibleResponse(
+              s"""{"jobId":"job-1","status":"accepted","processedCount":1,"providerDocumentCount":$providerdocumentcount,"providerChunkCount":$providerchunkcount}"""
+            ))
           case "/api/v1/collections/simplemodeling/rebuild/status" =>
             rebuildstatusbody = _request_body(exchange)
             _send(exchange, 200, """{"jobId":"job-1","status":"running","processedCount":1}""")
@@ -199,6 +239,7 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
       try {
         val provider = new ChromaVectorDbProvider(ChromaVectorDbConfig(endpoint = server.endpoint, collection = "simplemodeling"))
 
+        When("the complete provider operation family is invoked")
         provider.status(Some("summary")).readiness shouldBe "ready"
         provider.registerSource(SemanticSource("sm", None, None, "content", None, None)).toOption shouldBe Some("registered")
         sourcebody should include (""""content":"content"""")
@@ -209,6 +250,11 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
         ).map(_.chunkCount).toOption shouldBe Some(1)
         documentbody should include("\"maximumDocumentCharacters\":1000")
         documentbody should include("\"maximumChunksPerDocument\":1")
+        documentbody should include("\"protocolVersion\":\"textus.sie.embedding.v1\"")
+        documentbody should include("\"model\":\"deterministic-sha256-v1\"")
+        documentbody should include("\"dimensions\":128")
+        documentbody should include("\"requestBatchSize\":128")
+        documentbody should include("\"timeoutSeconds\":30")
         documentchunkcount = 2
         provider.indexDocument(
           "sm", Some("doc-sm"), None, None, Some("content"), indexing, None
@@ -258,14 +304,66 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
           SemanticRebuildExecutionParameters(7, 2)
         ).processedCount shouldBe 1
         rebuildbody should include("\"maximumProviderDocuments\":3")
+        rebuildbody should include("\"maximumDocumentCharacters\":1000")
+        rebuildbody should include("\"maximumChunksPerDocument\":1")
         rebuildbody should include("\"batchSize\":7")
         rebuildbody should include("\"maximumConcurrentJobs\":2")
         provider.getRebuildStatus("job-1").status shouldBe "running"
         provider.cancelRebuild("job-1").status shouldBe "cancelled"
         provider.retryRebuild("job-1").jobId shouldBe "job-2"
+
+        Then("bounded request fields and lifecycle identities reach each endpoint")
         rebuildstatusbody should include("\"jobId\":\"job-1\"")
         rebuildcancelbody should include("\"jobId\":\"job-1\"")
         rebuildretrybody should include("\"jobId\":\"job-1\"")
+      } finally {
+        server.close()
+      }
+    }
+
+    "fail an embedding response whose provider identity is incompatible" in {
+      Given("a provider response which echoes another embedding model")
+      val server = _server { exchange =>
+        _send(exchange, 200, EmbeddingSpecSupport.compatibleResponse(
+          """{"results":[]}""",
+          model = "another-model"
+        ))
+      }
+      try {
+        val provider = new ChromaVectorDbProvider(ChromaVectorDbConfig(
+          endpoint = server.endpoint,
+          collection = "simplemodeling"
+        ))
+
+        When("semantic search validates the provider response")
+        val result = provider.search("semantic", None, Some(1))
+
+        Then("the incompatible result fails closed")
+        result.isSuccess shouldBe false
+      } finally {
+        server.close()
+      }
+    }
+
+    "report unavailable when heartbeat capabilities cannot satisfy the request" in {
+      Given("a healthy HTTP endpoint whose embedding batch maximum is too small")
+      val server = _server { exchange =>
+        _send(exchange, 200, EmbeddingSpecSupport.compatibleHeartbeat(
+          maximumbatchsize = 64
+        ))
+      }
+      try {
+        val provider = new ChromaVectorDbProvider(ChromaVectorDbConfig(
+          endpoint = server.endpoint,
+          collection = "simplemodeling"
+        ))
+
+        When("provider readiness validates the advertised capability")
+        val status = provider.status(None)
+
+        Then("the provider is not reported ready for an incompatible contract")
+        status.readiness shouldBe "unavailable"
+        status.error.getOrElse("") should include("heartbeat is incompatible")
       } finally {
         server.close()
       }

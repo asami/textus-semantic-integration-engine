@@ -1,5 +1,8 @@
 package org.simplemodeling.textus.semanticintegration
 
+import java.time.Instant
+
+import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.information.{
   InformationAuthorityResolutionRequest,
   Information,
@@ -8,8 +11,9 @@ import org.goldenport.cncf.information.{
   InformationPublicationState
 }
 import org.goldenport.record.Record
-import org.scalatest.funspec.AnyFunSpec
+import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should.Matchers
+import org.scalatest.wordspec.AnyWordSpec
 import org.simplemodeling.textus.semanticintegration.runtime.{
   InformationKnowledgeEngineProvider,
   SemanticIntegrationRuntime
@@ -23,44 +27,67 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   May. 20, 2026
- * @version Jun. 28, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
-final class InformationKnowledgeEngineProviderSpec extends AnyFunSpec with Matchers {
-  describe("InformationKnowledgeEngineProvider") {
-    it("resolves authority candidates through the RDF provider") {
-      val provider = new InformationKnowledgeEngineProvider(_runtime())
+final class InformationKnowledgeEngineProviderSpec
+  extends AnyWordSpec
+  with Matchers
+  with GivenWhenThen {
+
+  "InformationKnowledgeEngineProvider" should {
+    "resolve authority candidates through the RDF provider" in {
+      Given("a provider with one RDF authority concept")
+      val provider = new InformationKnowledgeEngineProvider(
+        _runtime(),
+        ExecutionContext.create()
+      )
       val information = _paper_information()
 
+      When("authority resolution searches the RDF provider")
       val result = provider.resolveAuthority(
         InformationAuthorityResolutionRequest(information, "authors[0]", "Alice", limit = 5)
       ).TAKE
 
+      Then("the candidate retains distinct RDF and Knowledge identities")
       result.candidates.map(_.label) should contain ("Alice Example")
       val candidate = result.candidates.head
       candidate.binding.rdfSubject.map(_.value) shouldBe Some("person:alice")
       candidate.binding.knowledgeNodeId.map(_.print) should not be candidate.binding.rdfSubject.map(_.value)
     }
 
-    it("publishes paper information to vector providers and materializes KnowledgeSpace snapshot") {
+    "publish paper information and materialize a KnowledgeSpace snapshot" in {
+      Given("a provider with caller-owned CNCF execution time")
       val runtime = _runtime()
-      val provider = new InformationKnowledgeEngineProvider(runtime)
+      val context = ExecutionContext.create()
+      val provider = new InformationKnowledgeEngineProvider(runtime, context)
       val information = _paper_information()
+      val before = context.clock.instant()
 
+      When("paper information is published")
       val result = provider.publishInformation(InformationPublicationRequest(information)).TAKE
+      val after = context.clock.instant()
 
+      Then("RDF, Vector, and Knowledge projections are published together")
       result.status.state shouldBe InformationPublicationState.Published
+      result.status.publishedAt.exists(x => !x.isBefore(before) && !x.isAfter(after)) shouldBe true
       result.status.knowledgeFrameId should not be empty
       result.snapshot.map(_.frames.size) shouldBe Some(1)
       runtime.query("knowledge import", None, Some(5)).TAKE.results.map(_.sourceId) should contain (s"information-${information.id.print}")
       runtime.queryRdf("knowledge import", Some(5)).TAKE.map(_.label) should contain ("Knowledge Import")
     }
 
-    it("materializes information without publishing raw provider payloads") {
-      val provider = new InformationKnowledgeEngineProvider(_runtime())
+    "materialize information without publishing raw provider payloads" in {
+      Given("paper information and a caller-owned CNCF execution context")
+      val provider = new InformationKnowledgeEngineProvider(
+        _runtime(),
+        ExecutionContext.create()
+      )
 
+      When("the information is projected without provider publication")
       val snapshot = provider.materializeInformation(_paper_information()).TAKE
 
+      Then("the snapshot contains semantic values and CNCF provenance only")
       snapshot.nodes.map(_.presentation.defaultLabel) should contain (Some("Knowledge Import"))
       snapshot.facts.map(_.value) should contain (Some("Knowledge Import"))
       snapshot.frames.head.origin.provider shouldBe Some("cncf-information")
@@ -96,6 +123,7 @@ final class InformationKnowledgeEngineProviderSpec extends AnyFunSpec with Match
         "publicationIdentity" -> "doi:10.0000/example",
         "venue" -> "CNCF Notes",
         "abstract" -> "Knowledge import connects InformationSpace to KnowledgeSpace."
-      )
+      ),
+      updatedAt = Instant.parse("2026-07-16T00:00:00Z")
     )
 }

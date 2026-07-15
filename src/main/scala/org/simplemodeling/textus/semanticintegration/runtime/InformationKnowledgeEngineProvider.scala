@@ -1,6 +1,7 @@
 package org.simplemodeling.textus.semanticintegration.runtime
 
 import org.goldenport.Consequence
+import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.information.{
   Information,
   InformationAuthorityResolutionRequest,
@@ -26,11 +27,12 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
 
 /*
  * @since   May. 20, 2026
- * @version Jun. 28, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final class InformationKnowledgeEngineProvider(
-  runtime: SemanticIntegrationRuntime
+  runtime: SemanticIntegrationRuntime,
+  executioncontext: ExecutionContext
 ) extends KnowledgeEngineProvider {
   override def resolveAuthority(
     request: InformationAuthorityResolutionRequest
@@ -87,7 +89,7 @@ final class InformationKnowledgeEngineProvider(
         target = request.target,
         message = Some("published through textus-sie providers"),
         knowledgeFrameId = frameid,
-        publishedAt = Some(java.time.Instant.now())
+        publishedAt = Some(executioncontext.clock.instant())
       )
       InformationPublicationResult(status, Some(snapshot))
     }
@@ -96,7 +98,9 @@ final class InformationKnowledgeEngineProvider(
   override def materializeInformation(
     information: Information
   ): Consequence[KnowledgeWorkingSetSnapshot] =
-    Consequence.success(InformationToKnowledgeProjection.materialize(information))
+    Consequence.success(
+      InformationToKnowledgeProjection.materialize(information)(using executioncontext)
+    )
 
   private def _resolution_candidate(
     request: InformationAuthorityResolutionRequest,

@@ -3,6 +3,7 @@ package org.simplemodeling.textus.semanticintegration
 import java.net.URI
 
 import org.goldenport.Consequence
+import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.knowledge.{KnowledgeSourceRef, KnowledgeWorkingSet}
 import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should.Matchers
@@ -58,7 +59,9 @@ class BokComponentKnowledgeSpec
           sourceref,
           URI.create("https://example.com/knowledgehub/")
         )
-        val workingset = KnowledgeWorkingSet.load(knowledge.snapshot).TAKE
+        val workingset = KnowledgeWorkingSet
+          .load(knowledge.snapshot)(using ExecutionContext.create())
+          .TAKE
 
         Then("the snapshot is valid and exposes every reusable component structure")
         workingset.counts.nodeCount shouldBe 5

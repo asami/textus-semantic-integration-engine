@@ -1,5 +1,6 @@
 package org.simplemodeling.textus.semanticintegration
 
+import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.knowledge.{KnowledgeFrameKind, KnowledgeWorkingSet}
 import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should.Matchers
@@ -59,7 +60,12 @@ final class SemanticIntegrationRuntimeSpec
           "textus.sie.indexing.maximum-provider-documents" -> "200",
           "textus.sie.indexing.maximum-provider-chunks" -> "20000",
           "textus.sie.rebuild.batch-size" -> "25",
-          "textus.sie.rebuild.maximum-concurrent-jobs" -> "2"
+          "textus.sie.rebuild.maximum-concurrent-jobs" -> "2",
+          "textus.sie.embedding.protocol-version" -> "textus.sie.embedding.v1",
+          "textus.sie.embedding.model" -> "provider/model-v1",
+          "textus.sie.embedding.dimensions" -> "768",
+          "textus.sie.embedding.request-batch-size" -> "64",
+          "textus.sie.embedding.timeout-seconds" -> "20"
         )
 
         When("runtime configuration is loaded")
@@ -87,6 +93,11 @@ final class SemanticIntegrationRuntimeSpec
         config.indexingMaximumProviderChunks shouldBe 20000
         config.rebuildBatchSize shouldBe 25
         config.rebuildMaximumConcurrentJobs shouldBe 2
+        config.embeddingProtocolVersion shouldBe "textus.sie.embedding.v1"
+        config.embeddingModel shouldBe "provider/model-v1"
+        config.embeddingDimensions shouldBe 768
+        config.embeddingRequestBatchSize shouldBe 64
+        config.embeddingTimeoutSeconds shouldBe 20
         config.fusekiAuthentication.map(_.scheme) shouldBe Some(
           ProviderAuthenticationScheme.Bearer
         )
@@ -154,6 +165,22 @@ final class SemanticIntegrationRuntimeSpec
 
         Then("the invalid chunking policy fails before runtime construction")
         failure.getMessage should include("overlap must be less than chunkSize")
+      }
+
+      "rejects incompatible embedding configuration" in {
+        Given("an unsupported embedding protocol and excessive dimensions")
+        val properties = Map(
+          "textus.sie.embedding.protocol-version" -> "textus.sie.embedding.v2",
+          "textus.sie.embedding.dimensions" -> "65537"
+        )
+
+        When("standalone runtime configuration is loaded")
+        val failure = the[IllegalArgumentException] thrownBy
+          SemanticRuntimeConfig.load(properties)
+
+        Then("the incompatible contract fails before provider construction")
+        failure.getMessage should include("protocolVersion")
+        failure.getMessage should include("dimensions")
       }
     }
 
@@ -437,8 +464,12 @@ final class SemanticIntegrationRuntimeSpec
         val query = runtime.query("semantic retrieval", None, Some(5)).TAKE
 
         When("the result is projected into CNCF knowledge")
-        val materialized = KnowledgeProjection.query("semantic retrieval", query)
-        val workingset = KnowledgeWorkingSet.load(materialized.snapshot).TAKE
+        val materialized = KnowledgeProjection.query("semantic retrieval", query)(
+          using ExecutionContext.create()
+        )
+        val workingset = KnowledgeWorkingSet
+          .load(materialized.snapshot)(using ExecutionContext.create())
+          .TAKE
 
         Then("the KnowledgeFrame and working-set counts are valid")
         materialized.snapshot.frames.head.kind shouldBe KnowledgeFrameKind.RetrievalResult

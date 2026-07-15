@@ -92,6 +92,27 @@ private[semanticintegration] final class ProviderHttpExecutor(
     kind: String,
     detail: String,
     headers: () => Consequence[Map[String, String]]
+  ): ProviderStatus =
+    healthStatusResolving(
+      control,
+      executioncontext,
+      url,
+      name,
+      kind,
+      detail,
+      headers,
+      _ => Consequence.success(())
+    )
+
+  def healthStatusResolving(
+    control: ProviderExecutionControl,
+    executioncontext: ExecutionContext,
+    url: String,
+    name: String,
+    kind: String,
+    detail: String,
+    headers: () => Consequence[Map[String, String]],
+    validate: String => Consequence[Unit]
   ): ProviderStatus = {
     _execute(
       control,
@@ -100,7 +121,7 @@ private[semanticintegration] final class ProviderHttpExecutor(
       url,
       None,
       headers
-    ) match {
+    ).flatMap(validate) match {
       case Consequence.Success(_) =>
         ()
       case Consequence.Failure(conclusion) =>

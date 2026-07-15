@@ -408,7 +408,8 @@ final case class ChromaVectorDbConfig(
   timeoutSeconds: Int = 5,
   resiliencePolicy: ProviderResiliencePolicy = ProviderResiliencePolicy.default,
   endpointSecurityPolicy: ProviderEndpointSecurityPolicy = ProviderEndpointSecurityPolicy.default,
-  authentication: Option[ProviderAuthentication] = None
+  authentication: Option[ProviderAuthentication] = None,
+  embeddingPolicy: SemanticEmbeddingPolicy = SemanticEmbeddingPolicy.default
 ) {
   def effectiveResiliencePolicy: ProviderResiliencePolicy =
     resiliencePolicy.withTimeoutSeconds(timeoutSeconds).TAKE
@@ -444,9 +445,29 @@ final class ChromaVectorDbProvider private[semanticintegration] (
   private def _status(
     invocation: Option[ProviderInvocation],
     detail: Option[String]
+  ): ProviderStatus =
+    _embedding_parameters(invocation) match {
+      case Consequence.Success(embedding) =>
+        _status(invocation, detail, embedding)
+      case Consequence.Failure(conclusion) =>
+        ProviderStatus(
+          name,
+          "vector",
+          ProviderStatus.UNAVAILABLE,
+          error = Some(conclusion.display)
+        )
+    }
+
+  private def _status(
+    invocation: Option[ProviderInvocation],
+    detail: Option[String],
+    embedding: SemanticEmbeddingParameters
   ): ProviderStatus = {
     val url = s"${_endpoint.baseUrl}/api/v1/heartbeat"
-    val providerdetail = s"endpoint=${_endpoint.origin}, collection=${config.collection}"
+    val providerdetail =
+      s"endpoint=${_endpoint.origin}, collection=${config.collection}, " +
+        s"embeddingProtocol=${embedding.protocolVersion}, " +
+        s"embeddingModel=${embedding.model}, embeddingDimensions=${embedding.dimensions}"
     invocation match {
       case Some(x) =>
         _http_executor.healthStatusResolving(
@@ -456,14 +477,17 @@ final class ChromaVectorDbProvider private[semanticintegration] (
           name,
           "vector",
           providerdetail,
-          () => _authentication_headers(invocation, url)
+          () => _authentication_headers(invocation, url),
+          _validate_embedding_capabilities(_, embedding)
         )
       case None =>
         ProviderAvailability.directStatus(
           name,
           "vector",
           providerdetail,
-          _http_get(None, url)
+          _http_get(None, url).flatMap { body =>
+            _validate_embedding_capabilities(body, embedding).map(_ => body)
+          }
         )
     }
   }
@@ -649,7 +673,7 @@ final class ChromaVectorDbProvider private[semanticintegration] (
     content.fold(Consequence.success(()))(text =>
       indexing.fold(Consequence.success(()))(_.validateContent(text))
     ).flatMap { _ =>
-      _post_json(
+      _post_embedding_json(
         invocation,
         "documents",
         Json.obj(
@@ -746,7 +770,7 @@ final class ChromaVectorDbProvider private[semanticintegration] (
     dataset.documents.foldLeft(Consequence.success(())) { (z, document) =>
       z.flatMap(_ => indexing.fold(Consequence.success(()))(_.validateContent(document.content)))
     }.flatMap(_ => _validate_dataset_capacity(dataset, indexing, providercapacity)).flatMap { _ =>
-      _post_json(
+      _post_embedding_json(
         invocation,
         "datasets/replace",
         Json.obj(
@@ -837,7 +861,7 @@ final class ChromaVectorDbProvider private[semanticintegration] (
     sourceid: Option[String],
     limit: Option[Int]
   ): Consequence[Vector[SemanticChunk]] =
-    _post_json(
+    _post_embedding_json(
       invocation,
       "query",
       Json.obj(
@@ -872,6 +896,7 @@ final class ChromaVectorDbProvider private[semanticintegration] (
       sourceid,
       Some(indexing.chunkSize),
       Some(indexing.overlap),
+      Some(indexing),
       Some(providercapacity)
     )
 
@@ -886,6 +911,7 @@ final class ChromaVectorDbProvider private[semanticintegration] (
       sourceid,
       Some(indexing.chunkSize),
       Some(indexing.overlap),
+      Some(indexing),
       Some(providercapacity)
     )
 
@@ -902,6 +928,7 @@ final class ChromaVectorDbProvider private[semanticintegration] (
         sourceid,
         Some(indexing.chunkSize),
         Some(indexing.overlap),
+        Some(indexing),
         Some(providercapacity),
         Some(rebuildexecution),
         Some(jobid)
@@ -923,6 +950,7 @@ final class ChromaVectorDbProvider private[semanticintegration] (
         sourceid,
         Some(indexing.chunkSize),
         Some(indexing.overlap),
+        Some(indexing),
         Some(providercapacity),
         Some(rebuildexecution),
         Some(jobid)
@@ -935,52 +963,64 @@ final class ChromaVectorDbProvider private[semanticintegration] (
     sourceid: Option[String],
     chunksize: Option[Int],
     overlap: Option[Int],
+    indexing: Option[SemanticIndexingParameters] = None,
     providercapacity: Option[SemanticProviderCapacityParameters] = None,
     rebuildexecution: Option[SemanticRebuildExecutionParameters] = None,
     fallbackjobid: Option[String] = None
   ): JobResult =
-    _post_json(
-      invocation,
-      "rebuild",
-      Json.obj(
-        "sourceId" -> sourceid.map(Json.fromString).getOrElse(Json.Null),
-        "chunkSize" -> chunksize.map(Json.fromInt).getOrElse(Json.Null),
-        "overlap" -> overlap.map(Json.fromInt).getOrElse(Json.Null),
-        "maximumDocumentsPerDataset" -> providercapacity
-          .map(x => Json.fromInt(x.maximumDocumentsPerDataset))
-          .getOrElse(Json.Null),
-        "maximumChunksPerDataset" -> providercapacity
-          .map(x => Json.fromInt(x.maximumChunksPerDataset))
-          .getOrElse(Json.Null),
-        "maximumProviderDocuments" -> providercapacity
-          .map(x => Json.fromInt(x.maximumProviderDocuments))
-          .getOrElse(Json.Null),
-        "maximumProviderChunks" -> providercapacity
-          .map(x => Json.fromInt(x.maximumProviderChunks))
-          .getOrElse(Json.Null),
-        "batchSize" -> rebuildexecution
-          .map(x => Json.fromInt(x.batchSize))
-          .getOrElse(Json.Null),
-        "maximumConcurrentJobs" -> rebuildexecution
-          .map(x => Json.fromInt(x.maximumConcurrentJobs))
-          .getOrElse(Json.Null)
-      )
-    ) match {
-      case Consequence.Success(json) =>
-        val cursor = json.hcursor
-        val result = JobResult(
-          cursor.downField("jobId").as[String].getOrElse(
-            fallbackjobid.getOrElse(_rebuild_job_id(invocation))
-          ),
-          cursor.downField("status").as[String].getOrElse("accepted"),
-          cursor.downField("processedCount").as[Int].getOrElse(0)
-        )
-        _validate_provider_counts(json, providercapacity) match {
-          case Consequence.Success(_) => result
-          case Consequence.Failure(_) => JobResult(result.jobId, "invalid", 0)
-        }
-      case _ =>
-        JobResult(fallbackjobid.getOrElse(_rebuild_job_id(invocation)), "unavailable", 0)
+    _embedding_parameters(invocation) match {
+      case Consequence.Success(embedding) => _post_embedding_json(
+        invocation,
+        "rebuild",
+        Json.obj(
+          "sourceId" -> sourceid.map(Json.fromString).getOrElse(Json.Null),
+          "chunkSize" -> chunksize.map(Json.fromInt).getOrElse(Json.Null),
+          "overlap" -> overlap.map(Json.fromInt).getOrElse(Json.Null),
+          "maximumDocumentCharacters" -> indexing
+            .map(x => Json.fromInt(x.maximumDocumentCharacters))
+            .getOrElse(Json.Null),
+          "maximumChunksPerDocument" -> indexing
+            .map(x => Json.fromInt(x.maximumChunksPerDocument))
+            .getOrElse(Json.Null),
+          "maximumDocumentsPerDataset" -> providercapacity
+            .map(x => Json.fromInt(x.maximumDocumentsPerDataset))
+            .getOrElse(Json.Null),
+          "maximumChunksPerDataset" -> providercapacity
+            .map(x => Json.fromInt(x.maximumChunksPerDataset))
+            .getOrElse(Json.Null),
+          "maximumProviderDocuments" -> providercapacity
+            .map(x => Json.fromInt(x.maximumProviderDocuments))
+            .getOrElse(Json.Null),
+          "maximumProviderChunks" -> providercapacity
+            .map(x => Json.fromInt(x.maximumProviderChunks))
+            .getOrElse(Json.Null),
+          "batchSize" -> rebuildexecution
+            .map(x => Json.fromInt(x.batchSize))
+            .getOrElse(Json.Null),
+          "maximumConcurrentJobs" -> rebuildexecution
+            .map(x => Json.fromInt(x.maximumConcurrentJobs))
+            .getOrElse(Json.Null)
+        ),
+        embedding
+      ) match {
+        case Consequence.Success(json) =>
+          val cursor = json.hcursor
+          val result = JobResult(
+            cursor.downField("jobId").as[String].getOrElse(
+              fallbackjobid.getOrElse(_rebuild_job_id(invocation))
+            ),
+            cursor.downField("status").as[String].getOrElse("accepted"),
+            cursor.downField("processedCount").as[Int].getOrElse(0)
+          )
+          _validate_provider_counts(json, providercapacity) match {
+            case Consequence.Success(_) => result
+            case Consequence.Failure(_) => JobResult(result.jobId, "invalid", 0)
+          }
+        case Consequence.Failure(_) =>
+          JobResult(fallbackjobid.getOrElse(_rebuild_job_id(invocation)), "unavailable", 0)
+      }
+      case Consequence.Failure(_) =>
+        JobResult(fallbackjobid.getOrElse(_rebuild_job_id(invocation)), "invalid", 0)
     }
 
   override def getRebuildStatus(jobid: String): JobResult =
@@ -1083,6 +1123,88 @@ final class ChromaVectorDbProvider private[semanticintegration] (
       }
     }
 
+  private def _post_embedding_json(
+    invocation: Option[ProviderInvocation],
+    path: String,
+    json: Json
+  ): Consequence[Json] =
+    _embedding_parameters(invocation).flatMap { embedding =>
+      _post_embedding_json(invocation, path, json, embedding)
+    }
+
+  private def _post_embedding_json(
+    invocation: Option[ProviderInvocation],
+    path: String,
+    json: Json,
+    embedding: SemanticEmbeddingParameters
+  ): Consequence[Json] =
+    _post_json(
+      invocation,
+      path,
+      json.deepMerge(Json.obj("embedding" -> _embedding_json(embedding)))
+    ).flatMap(_validate_embedding_response(_, embedding))
+
+  private def _embedding_parameters(
+    invocation: Option[ProviderInvocation]
+  ): Consequence[SemanticEmbeddingParameters] =
+    invocation match {
+      case Some(x) => x.control.resolveEmbedding(config.embeddingPolicy)
+      case None => Consequence.success(config.embeddingPolicy.parameters)
+    }
+
+  private def _embedding_json(embedding: SemanticEmbeddingParameters): Json =
+    Json.obj(
+      "protocolVersion" -> Json.fromString(embedding.protocolVersion),
+      "model" -> Json.fromString(embedding.model),
+      "dimensions" -> Json.fromInt(embedding.dimensions),
+      "requestBatchSize" -> Json.fromInt(embedding.requestBatchSize),
+      "timeoutSeconds" -> Json.fromInt(embedding.timeoutSeconds)
+    )
+
+  private def _validate_embedding_response(
+    json: Json,
+    expected: SemanticEmbeddingParameters
+  ): Consequence[Json] = {
+    val cursor = json.hcursor.downField("embedding")
+    val compatible =
+      cursor.get[String]("protocolVersion").toOption.contains(expected.protocolVersion) &&
+        cursor.get[String]("model").toOption.contains(expected.model) &&
+        cursor.get[Int]("dimensions").toOption.contains(expected.dimensions) &&
+        cursor.get[Int]("requestBatchSize").toOption.contains(expected.requestBatchSize) &&
+        cursor.get[Int]("timeoutSeconds").toOption.contains(expected.timeoutSeconds)
+    if (compatible)
+      Consequence.success(json)
+    else
+      Consequence.operationInvalid(
+        "Chroma embedding provider is incompatible with the requested contract"
+      )
+  }
+
+  private def _validate_embedding_capabilities(
+    body: String,
+    expected: SemanticEmbeddingParameters
+  ): Consequence[Unit] =
+    parse(body) match {
+      case Right(json) =>
+        val cursor = json.hcursor.downField("embedding")
+        val compatible =
+          cursor.get[String]("protocolVersion").toOption.contains(expected.protocolVersion) &&
+            cursor.get[String]("model").toOption.contains(expected.model) &&
+            cursor.get[Int]("dimensions").toOption.contains(expected.dimensions) &&
+            cursor.get[Int]("maximumBatchSize").toOption.exists(_ >= expected.requestBatchSize) &&
+            cursor.get[Int]("maximumTimeoutSeconds").toOption.exists(_ >= expected.timeoutSeconds)
+        if (compatible)
+          Consequence.success(())
+        else
+          Consequence.operationInvalid(
+            "Chroma embedding provider heartbeat is incompatible with the requested contract"
+          )
+      case Left(_) =>
+        Consequence.operationInvalid(
+          "Chroma embedding provider heartbeat is not valid JSON"
+        )
+    }
+
   private def _chunks(json: Json): Vector[SemanticChunk] =
     json.hcursor.downField("results").focus
       .flatMap(_.asArray)
@@ -1175,7 +1297,8 @@ final case class SemanticProviderDescriptor(
   resiliencePolicy: ProviderResiliencePolicy = ProviderResiliencePolicy.default,
   endpointSecurityPolicy: ProviderEndpointSecurityPolicy = ProviderEndpointSecurityPolicy.default,
   fusekiAuthentication: Option[ProviderAuthentication] = None,
-  chromaAuthentication: Option[ProviderAuthentication] = None
+  chromaAuthentication: Option[ProviderAuthentication] = None,
+  embeddingPolicy: SemanticEmbeddingPolicy = SemanticEmbeddingPolicy.default
 ) {
   def effectiveResiliencePolicy: ProviderResiliencePolicy =
     resiliencePolicy.withTimeoutSeconds(timeoutSeconds).TAKE
@@ -1225,7 +1348,8 @@ object SemanticProviderFactory {
           timeoutSeconds = descriptor.timeoutSeconds,
           resiliencePolicy = descriptor.effectiveResiliencePolicy,
           endpointSecurityPolicy = descriptor.endpointSecurityPolicy,
-          authentication = descriptor.chromaAuthentication
+          authentication = descriptor.chromaAuthentication,
+          embeddingPolicy = descriptor.embeddingPolicy
         )
         config.validatedEndpoint.map(_ => new ChromaVectorDbProvider(config): VectorDbProvider)
       case other =>

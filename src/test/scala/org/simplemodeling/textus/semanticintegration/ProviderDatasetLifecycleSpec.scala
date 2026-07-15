@@ -104,13 +104,17 @@ class ProviderDatasetLifecycleSpec
         exchange.getRequestURI.getPath match {
           case "/api/v1/collections/simplemodeling/datasets/replace" =>
             replacebody = _request_body(exchange)
-            _send(exchange, 200, """{"status":"replaced","recordCount":1}""")
+            _send(exchange, 200, EmbeddingSpecSupport.compatibleResponse(
+              """{"status":"replaced","recordCount":1}"""
+            ))
           case "/api/v1/collections/simplemodeling/datasets/remove" =>
             removebody = _request_body(exchange)
             _send(exchange, 200, """{"status":"removed","recordCount":1}""")
           case "/api/v1/collections/simplemodeling/rebuild" =>
             rebuildbody = _request_body(exchange)
-            _send(exchange, 200, """{"jobId":"rebuild-source","status":"rebuilt","processedCount":1}""")
+            _send(exchange, 200, EmbeddingSpecSupport.compatibleResponse(
+              """{"jobId":"rebuild-source","status":"rebuilt","processedCount":1}"""
+            ))
           case _ =>
             _send(exchange, 404, "not found")
         }

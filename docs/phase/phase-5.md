@@ -8,8 +8,8 @@ Stage Status:
   has provider and retrieval CallTree correlation but awaits CNCF structured
   event attributes and generic component metrics. The `P5-35` query-limit,
   chunk-size/overlap, per-document indexing-capacity, and aggregate provider-
-  capacity and complete rebuild lifecycle slices are complete; production
-  embedding bounds remain.
+  capacity, complete rebuild lifecycle, and production embedding slices are
+  complete. `P5-35` is closed.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -949,3 +949,46 @@ Rebuild job lifecycle progress recorded on 2026-07-16 JST:
   `SemanticIntegrationRuntimeSpec`, and `ComponentFactorySpec` passed 63
   focused tests across five suites. `P5-35` remains open only for production
   embedding bounds.
+
+Production embedding bounds progress recorded on 2026-07-16 JST:
+
+- `SemanticEmbeddingPolicy` defines the supported
+  `textus.sie.embedding.v1` adapter protocol, bounded model identity, default
+  128 dimensions, 128-item request batches, and a 30-second embedding timeout.
+  Absolute maxima are 65,536 dimensions, 2,048 items, and 300 seconds.
+- Standalone properties and CNCF ActionCall resolved parameters bind the same
+  five `textus.sie.embedding.*` keys. Invalid configuration fails before
+  provider work and ActionCalls do not inherit standalone values.
+- Chroma indexing, dataset replacement, query, and rebuild requests carry the
+  complete embedding contract. Compatible responses must echo the accepted
+  identity and execution values; missing or mismatched echoes fail closed.
+- The KS-14 adapter validates exact protocol/model/dimensions, applies the
+  requested batch size, and admits timeout only within its configured maximum.
+  The deterministic adapter has no downstream model call; production adapters
+  must apply the same timeout to their model client.
+- Review hardening binds each Chroma collection to persistent protocol/model/
+  dimension metadata, rejects heartbeat capabilities below the configured
+  batch or timeout, and carries chunking, document, dataset, provider, and
+  rebuild bounds into the KS-14 adapter. Adapter validation and embedding are
+  completed before destructive replacement begins.
+- Scala test compilation and seven pure Python embedding/dataset contract tests
+  passed. Full Scala, CAR build, and lint evidence is recorded by the release
+  checkpoint below. This closes `P5-35` without moving embedding model execution
+  into the CAR.
+
+Production embedding hardening release checkpoint recorded on 2026-07-16 JST:
+
+- `sbt --batch test cozyBuildCAR` passed all 163 Scala tests and built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+- `python3 -m unittest discover -s docker/ks-14/sie-embedding -p 'test_*.py'`
+  passed all seven Python contract tests.
+- `docker compose -f docker/ks-14/docker-compose.yml config --quiet` passed,
+  and `docker compose -f docker/ks-14/docker-compose.yml build sie-embedding`
+  built the reference adapter image with the persistent embedding contract
+  module included.
+- Normal `cncf-car-lint` completed without `FAIL`. It retained warnings for the
+  missing released ABI baseline, development SNAPSHOT dependencies, and
+  pre-existing ambient clock/filesystem/config boundaries outside this slice.
+- Knowledge-frame materialization and administration job timestamps touched by
+  this slice now use the caller-owned CNCF `ExecutionContext.clock`; no ambient
+  clock call remains in a changed Scala file.

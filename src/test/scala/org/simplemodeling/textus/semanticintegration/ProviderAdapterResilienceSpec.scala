@@ -31,7 +31,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 15, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ProviderAdapterResilienceSpec
@@ -150,7 +150,7 @@ final class ProviderAdapterResilienceSpec
           SemanticHttpResponse(200, """{"results":{"bindings":[]}}""")
         ))
         val vectortransport = new RecordingTransport(Vector(
-          SemanticHttpResponse(200, """{"results":[]}""")
+          SemanticHttpResponse(200, EmbeddingSpecSupport.compatibleResponse("""{"results":[]}"""))
         ))
         val rdf = new FusekiRdfDbProvider(
           FusekiRdfDbConfig(timeoutSeconds = 4, resiliencePolicy = policy),
@@ -194,7 +194,7 @@ final class ProviderAdapterResilienceSpec
         val policy = ProviderResiliencePolicy.create(6, 1, 125, 125, 3, 1000).TAKE
         val transport = new RecordingTransport(Vector(
           SemanticHttpResponse(503, "vector unavailable"),
-          SemanticHttpResponse(200, """{"results":[]}""")
+          SemanticHttpResponse(200, EmbeddingSpecSupport.compatibleResponse("""{"results":[]}"""))
         ))
         val provider = new ChromaVectorDbProvider(
           ChromaVectorDbConfig(timeoutSeconds = 6, resiliencePolicy = policy),
@@ -249,7 +249,9 @@ final class ProviderAdapterResilienceSpec
       "keeps Chroma fallback IDs unique when a legacy response omits jobId" in {
         Given("a Chroma-compatible rebuild endpoint returning no job identifier")
         val server = _server { exchange =>
-          _send(exchange, 200, """{"status":"accepted","processedCount":0}""")
+          _send(exchange, 200, EmbeddingSpecSupport.compatibleResponse(
+            """{"status":"accepted","processedCount":0}"""
+          ))
         }
         val provider = new ChromaVectorDbProvider(ChromaVectorDbConfig(
           endpoint = server.endpoint,
