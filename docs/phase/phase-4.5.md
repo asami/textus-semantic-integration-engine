@@ -2,8 +2,9 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Verify the released `SMOKE-007` visible-body normalization
-  against the provider-backed actual BoK without entering Phase 5.
+- Current step: Resume sustained provider-backed component-design sessions and
+  accumulate the remaining duration, session-count, and stability evidence
+  without entering Phase 5.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active smoke step changes, when an
   item in `phase-4.5-checklist.md` changes, or when smoke evidence is added.
@@ -453,8 +454,15 @@ Evidence recorded on 2026-07-15 JST:
   body text for exact grounding, evidence summaries, and Vector documents. Nine
   focused `BokTermRetrievalSpec` tests cover visible text retention and style /
   JSON-LD exclusion. All 81 tests passed, normal CAR lint had no failure, and
-  `cozyBuildCar` built the `0.2.0-SNAPSHOT` CAR. Provider-backed actual-BoK
-  verification remains pending.
+  `cozyBuildCar` built the `0.2.0-SNAPSHOT` CAR in commit `ce7e3cd`.
+- A provider-backed rerun republished the actual two-term BoK to ready Fuseki
+  and Chroma providers, then called `status`, `searchTerms`, `explainTerm`, and
+  both compact and enriched `query` shapes. The exact
+  `technology:embedding` definition retained visible body prose while all four
+  retrieval responses excluded JSON-LD, `headline`, `null`, and page-style
+  metadata. Final provider and CBD handoff probes passed, owned processes were
+  stopped, the state file was removed, and ports 19531, 19532, and 19534 were
+  clear. `SMOKE-007` is fixed.
 - The aggregate is fourteen accepted-with-debt sessions on one calendar day.
   Duration, total-session, five-business-day stability, and final closure gates
   remain open. Phase 5 has not started.

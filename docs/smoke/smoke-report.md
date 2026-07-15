@@ -169,7 +169,7 @@ use `smoke-session-template.md` or linked dated notes.
 | `SMOKE-004` | P2 | CBD token matching does not match `nict knowledgehub` to `nict-knowledgehub`. | CBD Support | open | CBD Support backlog | Actual-catalog no-match with informal spelling; exact identity succeeds |
 | `SMOKE-005` | P2 | SIE exposes the actual SAR existence record but the Cozy BoK output has no corresponding rich SAR machine index for CBD detail. | Cozy | open | Cozy BoK producer backlog; Phase 5 `P5-23` / `P5-24` consume it only after producer contract clarification | `P45-20260715-001`, `P45-20260715-010` through `P45-20260715-012` |
 | `SMOKE-006` | P1 | Exact component-reference lookup had no kind discriminator and could not select a same-name, same-version SAR when a CAR was also present. | SIE | fixed | Phase 4.5 fix | Commit `1f212d2`, 32 focused tests, 80 full tests, CAR build, normal CAR lint, and the successful provider-backed `P45-20260715-010` rerun |
-| `SMOKE-007` | P2 | Exact BoK term definitions include non-visible HTML head and JSON-LD Article metadata, adding null and empty fields to MCP grounding context. | SIE | open | Phase 4.5 fix implemented; provider-backed verification pending | `P45-20260715-014`: actual `definition_html` reproduced the metadata preamble; nine focused projection tests verify visible-body retention and style / JSON-LD exclusion |
+| `SMOKE-007` | P2 | Exact BoK term definitions included non-visible HTML head and JSON-LD Article metadata, adding null and empty fields to MCP grounding context. | SIE | fixed | Phase 4.5 fix | Commit `ce7e3cd`, nine focused tests, 81 full tests, CAR build, normal CAR lint, and the successful provider-backed `P45-20260715-014` verification rerun |
 
 ## Regression Evidence
 
@@ -181,6 +181,11 @@ use `smoke-session-template.md` or linked dated notes.
 - `SMOKE-007` focused checks: all 9 `BokTermRetrievalSpec` tests passed,
   including exact grounding, evidence-summary, and Vector-document exclusion of
   non-visible style and JSON-LD metadata, on 2026-07-15.
+- `SMOKE-007` provider-backed rerun: ready Fuseki and Chroma providers returned
+  the same exact `technology:embedding` visible-body definition through
+  `searchTerms` and `explainTerm`; compact and enriched query responses also
+  excluded JSON-LD, `headline`, `null`, and page-style metadata. Final actual
+  BoK, CBD handoff, store, process, state-file, and port checks passed.
 - Local in-memory lifecycle:
 - Stores-only lifecycle:
 - Packaged-CAR lifecycle:
