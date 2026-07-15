@@ -320,3 +320,19 @@ Evidence recorded on 2026-07-15 JST:
   five required scenario classes meet the count threshold and `P45-22` is
   checked. These observations use one controlled identity pair and do not claim
   data diversity. Phase 5 has not started.
+- `P45-20260715-009` used provider-backed actual BoK metadata to define an
+  evidence policy for a component that uses Embedding for discovery while
+  requiring RDF or curated evidence for architecture decisions.
+- Fuseki, Chroma, and the knowledge space were ready. Embedding and RDF both
+  matched exact curated identities, and one semantic query returned both as
+  high-similarity chunks with query provenance and `frame_only` state.
+- Codex treated similarity as candidate relevance only. It required an exact
+  curated statement or an explicit provenance-bearing RDF relationship for an
+  architecture claim and left unsupported relationships unverified rather than
+  inventing a predicate.
+- Setup and final actual-BoK, provider, and CBD continuity checks passed. Four
+  read-only SIE MCP calls completed without retries, and owned processes, state,
+  and ports were cleaned successfully.
+- The aggregate ledger now contains nine accepted-with-debt sessions on one
+  calendar day. Duration, total-session, five-business-day stability, and final
+  closure gates remain open. Phase 5 has not started.
