@@ -2,7 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 5.2 Textus product composition, starting with `P5-24`.
+- Current step: Subphase 5.3 Runtime and provider hardening, starting with
+  `P5-30`.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -388,3 +389,35 @@ Live component-design flow evidence recorded on 2026-07-15 JST:
 - This evidence completes `P5-23`. The next item is `P5-24`, proving that SIE
   remains reference-only for CAR/SAR data while CBD Support remains usable
   without copying SIE internal storage.
+
+Reference-only and independent-CBD evidence recorded on 2026-07-15 JST:
+
+- The live SIE-to-CBD design probe now treats the CML component-reference
+  handoff fields as an allowlist. Both `searchComponentReferences` results and
+  `getComponentReference` responses fail the gate if they contain a field
+  outside source/catalog identity, component coordinates/title, or evidence
+  URI; operation, dependency, runtime, usage, and other CBD-owned detail cannot
+  pass unnoticed.
+- The strengthened two-main-component baseline rebuilt both CARs against the
+  isolated CNCF `0.5.1-SNAPSHOT` runtime and emitted
+  `CBD_SIE_DESIGN_FLOW_OK`. It retained the exact
+  `org.textus:textus-runtime:car@1.0.0` handoff and obtained
+  `RuntimeInspection.inspectRuntime` detail only from CBD Support.
+- CBD Support's `scripts/check-cbd-standalone.sh` built a separate
+  one-main-component SAR containing only the CBD CAR. The lifecycle explicitly
+  removed SIE BoK route and general BoK environment, supplied empty temporary
+  development/local/cache roots, and did not load an SIE CAR or provider.
+- The standalone live `/mcp` route exposed exactly six CBD retrieval tools and
+  zero SIE tools. Its source list contained the authorized `fixture-catalog`
+  and no `sie-bok` source; catalog detail and attributable usage resolved
+  without SIE storage, and a SIE tool invocation failed closed with JSON-RPC
+  `-32602`.
+- The executable markers were
+  `component_archives=textus-cbd-support sie_archives=0`,
+  `mcp_tools=6 components=CbdSupport sie_components=0`,
+  `information_sources=fixture-catalog sie_bok_sources=0`,
+  `detail=textus-runtime:car@1.0.0 usage=RuntimeInspection.inspectRuntime`,
+  `CBD_STANDALONE_INDEPENDENCE_OK`, and `CBD_STANDALONE_SAR_OK`.
+- This evidence completes `P5-24` and Subphase 5.2. The next implementation
+  boundary is Subphase 5.3 `P5-30`, deterministic bounded provider timeout,
+  retry, backoff, and circuit-breaker policy.

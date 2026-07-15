@@ -260,9 +260,13 @@ import, and legacy-facade operations remain denied, completing `P5-21` and
 `P5-22`. The representative SAR now also executes the complete design handoff:
 SIE grounds the term and proves an exact existence-only CAR reference, then CBD
 Support resolves catalog detail, operation metadata, and attributable usage
-guidance, completing `P5-23`. The next boundary is Subphase 5.2 `P5-24`: prove
-SIE remains reference-only and CBD Support remains independently usable without
-copying SIE internal storage.
+guidance, completing `P5-23`. SIE search and exact-lookup responses are now
+checked against the reference handoff field allowlist, while a separate
+one-main-component CBD Support SAR proves exact detail and attributable usage
+without an SIE CAR, SIE route, or copied SIE storage. This completes `P5-24`
+and Subphase 5.2. The next boundary is Subphase 5.3 `P5-30`: define bounded,
+configurable provider timeout, retry, backoff, and circuit-breaker policy with
+deterministic executable specifications.
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:

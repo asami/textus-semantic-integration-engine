@@ -262,7 +262,14 @@ rejects all 13 non-public administration, ingestion, rebuild, import, and
 legacy-facade operations through the shared MCP invocation route. The baseline
 also grounds a BoK term through SIE, verifies an exact existence-only CAR
 reference, and hands that identity to CBD Support for catalog detail, observed
-operation metadata, and attributable usage guidance.
+operation metadata, and attributable usage guidance. The design-flow probe
+allows only the CML reference handoff fields in SIE search and exact-lookup
+responses.
+
+CBD Support also owns `scripts/check-cbd-standalone.sh` in its repository. That
+one-main-component SAR loads no SIE CAR, route, provider, or copied storage and
+proves that an authorized component catalog alone supplies exact component
+detail and attributable usage guidance through CBD Support `/mcp`.
 
 Detailed KS-14 prerequisites, provider endpoints, diagnostics, and maintenance
 commands are documented in `docker/ks-14/README.md`.

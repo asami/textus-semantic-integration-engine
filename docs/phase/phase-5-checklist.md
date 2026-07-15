@@ -55,7 +55,7 @@ Closure condition:
   publication but cannot expose denied administration or ingestion operations.
 - [x] `P5-23` A live design flow grounds terminology in SIE, discovers a
   reference, and obtains component details and usage evidence from CBD Support.
-- [ ] `P5-24` SIE MCP responses remain reference-only for CAR/SAR components and
+- [x] `P5-24` SIE MCP responses remain reference-only for CAR/SAR components and
   CBD Support remains usable without copying SIE internal storage.
 
 ## Runtime and Provider Hardening
