@@ -49,7 +49,7 @@ Closure condition:
 
 - [x] `P5-20` One SAR loads SIE and `textus-cbd-support` as distinct main
   components without merging their knowledge ownership.
-- [ ] `P5-21` CNCF exposes both components' MCP-ready tools through shared
+- [x] `P5-21` CNCF exposes both components' MCP-ready tools through shared
   `/mcp` with stable identities and deterministic collision handling.
 - [ ] `P5-22` Service/operation policy and CAR/SAR disable controls can narrow
   publication but cannot expose denied administration or ingestion operations.

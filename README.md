@@ -252,10 +252,12 @@ scripts/phase5/check-cbd-sie-composition.sh
 Use this focused Phase 5 gate to build the current SIE and
 `textus-cbd-support` CARs, load both as distinct main components in one SAR,
 and verify their shared `/mcp` route. The check expects six CBD Support tools
-and seven SIE tools, rejects administration tools, and proves that catalog and
-development-directory evidence remains CBD-owned while semantic evidence
-remains SIE-owned. The complete publication-policy profile matrix remains
-owned by the representative SAR check in the `textus-cbd-support` repository.
+and seven SIE tools with stable `component.service.operation` identities in
+lexical order, rejects duplicates and administration tools, and proves that
+catalog and development-directory evidence remains CBD-owned while semantic
+evidence remains SIE-owned. The complete publication-policy profile matrix
+remains owned by the representative SAR check in the `textus-cbd-support`
+repository.
 
 Detailed KS-14 prerequisites, provider endpoints, diagnostics, and maintenance
 commands are documented in `docker/ks-14/README.md`.

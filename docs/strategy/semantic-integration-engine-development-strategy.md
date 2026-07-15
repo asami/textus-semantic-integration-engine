@@ -252,8 +252,10 @@ byte-equivalent sbt-cozy/CAR transport, non-skeletal current ABI lint, and
 qualifier-aware released-baseline comparison all have executable evidence. The
 representative SAR now loads SIE and `textus-cbd-support` as distinct main
 components while preserving their knowledge ownership, completing `P5-20`.
-The next boundary is Subphase 5.2 `P5-21`: make shared `/mcp` tool identities
-stable and define deterministic collision handling.
+Shared `/mcp` tool identities are now stable, lexically ordered, and protected
+by deterministic fail-closed collision handling, completing `P5-21`. The next
+boundary is Subphase 5.2 `P5-22`: complete the service/operation and CAR/SAR
+publication-policy narrowing matrix without broadening denied operations.
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:

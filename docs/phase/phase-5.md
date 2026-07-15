@@ -2,7 +2,7 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 5.2 Textus product composition, starting with `P5-21`.
+- Current step: Subphase 5.2 Textus product composition, starting with `P5-22`.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -318,3 +318,25 @@ Textus product composition evidence recorded on 2026-07-15 JST:
   collision handling remain `P5-21`. The complete policy matrix, including the
   currently failing `global-disabled` runtime profile, remains `P5-22` and is
   not hidden by the focused composition gate.
+
+MCP tool identity evidence recorded on 2026-07-15 JST:
+
+- CNCF defines the stable identity as the exact
+  `<component>.<service>.<operation>` tuple, sorts the aggregate primary-
+  participant catalog lexically, and validates duplicate identities through
+  `Consequence.stateConflict` before publication.
+- A collision between two named primary instances does not select a hidden
+  winner or synthesize a suffix. JSON-RPC `tools/list` and `tools/call` both
+  fail closed with `-32603` until the conflict is removed.
+- CNCF focused executable specifications for `McpToolCatalogSpec`,
+  `McpJsonRpcAdapterSpec`, and `McpProjectorSpec` passed 14 tests across three
+  suites. They cover declaration-order independence, deterministic conflict
+  reporting, discovery/invocation failure, and existing projection behavior.
+- The representative SAR gate ran against the current CNCF development runtime
+  from revision `39d4d56f809f4f7b1f090c4aae7296c6a50eada0` with the P5-21
+  worktree changes. It rebuilt both CARs and exposed exactly six CBD Support
+  and seven SIE tools in lexical order with no duplicate identity, emitting
+  `tool_identity_order=stable collisions=none`, `CBD_SIE_SAR_MCP_OK`, and
+  `CBD_SIE_SOURCE_AWARE_OK`.
+- This evidence completes `P5-21`. Publication narrowing and the outstanding
+  `global-disabled` profile startup failure remain `P5-22`.
