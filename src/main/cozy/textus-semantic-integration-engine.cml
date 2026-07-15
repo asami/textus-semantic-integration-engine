@@ -54,7 +54,8 @@ The component exposes five provider-neutral behaviors:
 2. `indexDocument`: split and index a document for retrieval.
 3. `query`: retrieve ranked semantic context for natural-language text.
 4. `explain`: retrieve context for a specific entity identity.
-5. `status` / `rebuild`: operate and inspect runtime readiness.
+5. `status` / rebuild lifecycle: operate and inspect runtime readiness and
+   bounded index maintenance jobs.
 
 ### EXTENSION POINT
 
@@ -208,6 +209,72 @@ JobResultResponse
 ##### DESCRIPTION
 
 Rebuild the semantic index for all sources or a scoped source.
+
+#### getRebuildStatus
+
+##### TYPE
+
+QUERY
+
+##### INPUT
+
+###### TYPE
+
+RebuildJobStatusRequest
+
+##### OUTPUT
+
+###### TYPE
+
+JobResultResponse
+
+##### DESCRIPTION
+
+Observe the latest provider-neutral state of a rebuild job.
+
+#### cancelRebuild
+
+##### TYPE
+
+COMMAND
+
+##### INPUT
+
+###### TYPE
+
+CancelRebuildRequest
+
+##### OUTPUT
+
+###### TYPE
+
+JobResultResponse
+
+##### DESCRIPTION
+
+Request cooperative cancellation of an active rebuild job.
+
+#### retryRebuild
+
+##### TYPE
+
+COMMAND
+
+##### INPUT
+
+###### TYPE
+
+RetryRebuildRequest
+
+##### OUTPUT
+
+###### TYPE
+
+JobResultResponse
+
+##### DESCRIPTION
+
+Start a new rebuild attempt from a previously recorded job configuration.
 
 #### status
 
@@ -896,6 +963,31 @@ Input command for scoped or full index rebuild.
 | chunkSize | int | ? |
 | overlap | int | ? |
 
+## CancelRebuildRequest
+
+### DESCRIPTION
+
+Input command identifying one previously submitted rebuild job.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| jobId | string | 1 |
+
+## RetryRebuildRequest
+
+### DESCRIPTION
+
+Input command identifying one rebuild job whose recorded configuration should
+be retried as a new attempt.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| jobId | string | 1 |
+
 ## McpToolCallRequest
 
 ### DESCRIPTION
@@ -1053,6 +1145,18 @@ Input query for runtime status.
 | name | type | multiplicity |
 |------|------|--------------|
 | detail | string | ? |
+
+## RebuildJobStatusRequest
+
+### DESCRIPTION
+
+Input query identifying one previously submitted rebuild job.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| jobId | string | 1 |
 
 ## BokTermSearchRequest
 

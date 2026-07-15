@@ -1,6 +1,8 @@
 package org.simplemodeling.textus.semanticintegration.runtime.spi
 
-import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong}
+import scala.util.boundary
 import org.goldenport.Consequence
 import org.simplemodeling.textus.semanticintegration.runtime.{
   IndexDocumentResult,
@@ -8,6 +10,13 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
   SemanticChunk,
   SemanticSource
 }
+
+private final case class InMemoryRebuildRequest(
+  sourceId: Option[String],
+  indexing: SemanticIndexingParameters,
+  providerCapacity: SemanticProviderCapacityParameters,
+  execution: SemanticRebuildExecutionParameters
+)
 
 /*
  * @since   May. 15, 2026
@@ -139,7 +148,10 @@ final class InMemoryRdfDbProvider(
       .distinct
 }
 
-final class InMemoryVectorDbProvider extends VectorDbProvider {
+final class InMemoryVectorDbProvider private[semanticintegration] (
+  rebuildbatchaction: () => Unit
+) extends VectorDbProvider {
+  def this() = this(() => ())
   override val name: String = "in-memory-vector"
 
   private var _sources: Map[String, SemanticSource] = Map.empty
@@ -149,6 +161,9 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
   private var _dataset_chunks: Map[String, Vector[SemanticChunk]] = Map.empty
   private val _rebuild_sequence = new AtomicLong(0L)
   private val _rebuild_gate = new SemanticRebuildExecutionGate()
+  private val _rebuild_requests = new ConcurrentHashMap[String, InMemoryRebuildRequest]()
+  private val _rebuild_results = new ConcurrentHashMap[String, JobResult]()
+  private val _rebuild_cancellations = new ConcurrentHashMap[String, AtomicBoolean]()
 
   override def status(detail: Option[String]): ProviderStatus = synchronized {
     ProviderStatus(
@@ -374,7 +389,7 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
     chunksize: Option[Int],
     overlap: Option[Int]
   ): JobResult =
-    _rebuild(_next_rebuild_job_id(), sourceid, chunksize, overlap, None, None, None)
+    _rebuild(_next_rebuild_job_id(), sourceid, chunksize, overlap, None, None, None, None)
 
   private[semanticintegration] override def rebuild(
     invocation: ProviderInvocation,
@@ -387,6 +402,7 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       sourceid,
       chunksize,
       overlap,
+      None,
       None,
       None,
       None
@@ -404,6 +420,7 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       Some(indexing.overlap),
       Some(indexing),
       Some(providercapacity),
+      None,
       None
     )
 
@@ -420,6 +437,7 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       Some(indexing.overlap),
       Some(indexing),
       Some(providercapacity),
+      None,
       None
     )
 
@@ -430,17 +448,12 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
     rebuildexecution: SemanticRebuildExecutionParameters
   ): JobResult = {
     val jobid = _next_rebuild_job_id()
-    _rebuild_gate.execute(jobid, rebuildexecution) {
-      _rebuild(
-        jobid,
-        sourceid,
-        Some(indexing.chunkSize),
-        Some(indexing.overlap),
-        Some(indexing),
-        Some(providercapacity),
-        Some(rebuildexecution)
-      )
-    }
+    _execute_rebuild(jobid, InMemoryRebuildRequest(
+      sourceid,
+      indexing,
+      providercapacity,
+      rebuildexecution
+    ))
   }
 
   private[semanticintegration] override def rebuild(
@@ -452,18 +465,80 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
   ): JobResult = {
     val jobid =
       s"semantic-index-${invocation.executioncontext.idGeneration.opaqueId("semantic-index-rebuild")}"
-    _rebuild_gate.execute(jobid, rebuildexecution) {
-      _rebuild(
-        jobid,
-        sourceid,
-        Some(indexing.chunkSize),
-        Some(indexing.overlap),
-        Some(indexing),
-        Some(providercapacity),
-        Some(rebuildexecution)
-      )
+    _execute_rebuild(jobid, InMemoryRebuildRequest(
+      sourceid,
+      indexing,
+      providercapacity,
+      rebuildexecution
+    ))
+  }
+
+  override def getRebuildStatus(jobid: String): JobResult =
+    Option(_rebuild_results.get(jobid)).getOrElse(JobResult(jobid, "not-found", 0))
+
+  override def cancelRebuild(jobid: String): JobResult = {
+    Option(_rebuild_cancellations.get(jobid)) match {
+      case Some(token) =>
+        token.set(true)
+        val current = Option(_rebuild_results.get(jobid))
+          .getOrElse(JobResult(jobid, "running", 0))
+        val result = JobResult(jobid, "cancelling", current.processedCount)
+        _rebuild_results.put(jobid, result)
+        result
+      case None => getRebuildStatus(jobid)
     }
   }
+
+  override def retryRebuild(jobid: String): JobResult =
+    _retry_rebuild(_next_rebuild_job_id(), jobid)
+
+  private[semanticintegration] override def retryRebuild(
+    invocation: ProviderInvocation,
+    jobid: String
+  ): JobResult =
+    _retry_rebuild(
+      s"semantic-index-${invocation.executioncontext.idGeneration.opaqueId("semantic-index-rebuild-retry")}",
+      jobid
+    )
+
+  private def _retry_rebuild(
+    nextjobid: String,
+    jobid: String
+  ): JobResult =
+    Option(_rebuild_requests.get(jobid)) match {
+      case Some(request) if !_is_active_status(getRebuildStatus(jobid).status) =>
+        _execute_rebuild(nextjobid, request)
+      case Some(_) => JobResult(jobid, "active", 0)
+      case None => JobResult(jobid, "not-found", 0)
+    }
+
+  private def _execute_rebuild(
+    jobid: String,
+    request: InMemoryRebuildRequest
+  ): JobResult = {
+    val cancellation = new AtomicBoolean(false)
+    _rebuild_requests.put(jobid, request)
+    _rebuild_cancellations.put(jobid, cancellation)
+    _rebuild_results.put(jobid, JobResult(jobid, "running", 0))
+    val result = _rebuild_gate.execute(jobid, request.execution) {
+      _rebuild(
+        jobid,
+        request.sourceId,
+        Some(request.indexing.chunkSize),
+        Some(request.indexing.overlap),
+        Some(request.indexing),
+        Some(request.providerCapacity),
+        Some(request.execution),
+        Some(cancellation)
+      )
+    }
+    _rebuild_cancellations.remove(jobid)
+    _rebuild_results.put(jobid, result)
+    result
+  }
+
+  private def _is_active_status(status: String): Boolean =
+    status == "accepted" || status == "running" || status == "cancelling"
 
   private def _rebuild(
     jobid: String,
@@ -472,16 +547,22 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
     overlap: Option[Int],
     indexing: Option[SemanticIndexingParameters],
     providercapacity: Option[SemanticProviderCapacityParameters],
-    rebuildexecution: Option[SemanticRebuildExecutionParameters]
+    rebuildexecution: Option[SemanticRebuildExecutionParameters],
+    cancellation: Option[AtomicBoolean]
   ): JobResult = synchronized {
+    boundary {
     val targets = sourceid match {
       case Some(id) => _sources.get(id).toVector
       case None => _sources.values.toVector
     }
     val batchsize = rebuildexecution.map(_.batchSize).getOrElse(targets.size.max(1))
-    val rebuilt = targets.grouped(batchsize).flatMap(_.flatMap { source =>
-      _chunk(source, source.sourceId, chunksize.getOrElse(800), overlap.getOrElse(100))
-    }).toVector
+    val rebuilt = _rebuild_source_chunks(
+      targets,
+      chunksize.getOrElse(800),
+      overlap.getOrElse(100),
+      batchsize,
+      cancellation
+    ).getOrElse(boundary.break(JobResult(jobid, "cancelled", 0)))
     val targetids = targets.map(_.sourceId).toSet
     val nextchunks =
       if (sourceid.isDefined)
@@ -501,14 +582,13 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       case Some(id) => _datasets.get(id).toVector
       case None => _datasets.values.toVector
     }
-    val datasetchunks = datasets.grouped(batchsize).flatMap(_.map { dataset =>
-      dataset.datasetId -> _chunks_for_dataset(
-        dataset,
-        chunksize.getOrElse(800),
-        overlap.getOrElse(100),
-        batchsize
-      )
-    }).toVector
+    val datasetchunks = _rebuild_dataset_chunks(
+      datasets,
+      chunksize.getOrElse(800),
+      overlap.getOrElse(100),
+      batchsize,
+      cancellation
+    ).getOrElse(boundary.break(JobResult(jobid, "cancelled", 0)))
     val nextdatasetchunks =
       if (sourceid.isDefined)
         _dataset_chunks ++ datasetchunks
@@ -537,7 +617,9 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
         providercapacity
       )
     } yield ()
-    validation match {
+    if (_is_cancelled(cancellation))
+      JobResult(jobid, "cancelled", 0)
+    else validation match {
       case Consequence.Success(_) =>
         _chunks = nextchunks
         _indexed_documents = nextdocuments
@@ -545,6 +627,7 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
         JobResult(jobid, "rebuilt", rebuilt.size + datasetchunks.map(_._2.size).sum)
       case Consequence.Failure(_) =>
         JobResult(jobid, "invalid", 0)
+    }
     }
   }
 
@@ -599,21 +682,88 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
     overlap: Int,
     batchsize: Int = Int.MaxValue
   ): Vector[SemanticChunk] =
-    dataset.documents.grouped(batchsize).flatMap(_.flatMap { document =>
-      _chunk(
-        SemanticSource(
-          sourceId = dataset.datasetId,
-          title = document.title,
-          uri = document.uri,
-          content = document.content,
-          mediaType = Some("text/plain"),
-          metadata = document.metadata
-        ),
-        document.documentId,
-        chunksize,
-        overlap
-      )
-    }).toVector
+    _chunks_for_dataset_cancellable(
+      dataset,
+      chunksize,
+      overlap,
+      batchsize,
+      None
+    ).getOrElse(Vector.empty)
+
+  private def _rebuild_source_chunks(
+    sources: Vector[SemanticSource],
+    chunksize: Int,
+    overlap: Int,
+    batchsize: Int,
+    cancellation: Option[AtomicBoolean]
+  ): Option[Vector[SemanticChunk]] = {
+    val builder = Vector.newBuilder[SemanticChunk]
+    val batches = sources.grouped(batchsize)
+    while (batches.hasNext && !_is_cancelled(cancellation)) {
+      rebuildbatchaction()
+      builder ++= batches.next().flatMap { source =>
+        _chunk(source, source.sourceId, chunksize, overlap)
+      }
+    }
+    Option.unless(_is_cancelled(cancellation))(builder.result())
+  }
+
+  private def _rebuild_dataset_chunks(
+    datasets: Vector[VectorDataset],
+    chunksize: Int,
+    overlap: Int,
+    batchsize: Int,
+    cancellation: Option[AtomicBoolean]
+  ): Option[Vector[(String, Vector[SemanticChunk])]] = {
+    val builder = Vector.newBuilder[(String, Vector[SemanticChunk])]
+    val batches = datasets.grouped(batchsize)
+    while (batches.hasNext && !_is_cancelled(cancellation)) {
+      rebuildbatchaction()
+      batches.next().foreach { dataset =>
+        _chunks_for_dataset_cancellable(
+          dataset,
+          chunksize,
+          overlap,
+          batchsize,
+          cancellation
+        ).foreach(chunks => builder += dataset.datasetId -> chunks)
+      }
+    }
+    Option.unless(_is_cancelled(cancellation))(builder.result())
+  }
+
+  private def _chunks_for_dataset_cancellable(
+    dataset: VectorDataset,
+    chunksize: Int,
+    overlap: Int,
+    batchsize: Int,
+    cancellation: Option[AtomicBoolean]
+  ): Option[Vector[SemanticChunk]] = {
+    val builder = Vector.newBuilder[SemanticChunk]
+    val batches = dataset.documents.grouped(batchsize)
+    while (batches.hasNext && !_is_cancelled(cancellation)) {
+      rebuildbatchaction()
+      builder ++= batches.next().flatMap { document =>
+        _chunk(
+          SemanticSource(
+            sourceId = dataset.datasetId,
+            title = document.title,
+            uri = document.uri,
+            content = document.content,
+            mediaType = Some("text/plain"),
+            metadata = document.metadata
+          ),
+          document.documentId,
+          chunksize,
+          overlap
+        )
+      }
+    }
+    Option.unless(_is_cancelled(cancellation))(builder.result())
+  }
+
+  private def _is_cancelled(cancellation: Option[AtomicBoolean]): Boolean =
+    cancellation.exists(_.get())
 
   private def _chunk(
     source: SemanticSource,

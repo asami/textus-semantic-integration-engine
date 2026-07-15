@@ -983,6 +983,60 @@ final class ChromaVectorDbProvider private[semanticintegration] (
         JobResult(fallbackjobid.getOrElse(_rebuild_job_id(invocation)), "unavailable", 0)
     }
 
+  override def getRebuildStatus(jobid: String): JobResult =
+    _rebuild_job_operation(None, "rebuild/status", jobid, jobid)
+
+  private[semanticintegration] override def getRebuildStatus(
+    invocation: ProviderInvocation,
+    jobid: String
+  ): JobResult =
+    _rebuild_job_operation(Some(invocation), "rebuild/status", jobid, jobid)
+
+  override def cancelRebuild(jobid: String): JobResult =
+    _rebuild_job_operation(None, "rebuild/cancel", jobid, jobid)
+
+  private[semanticintegration] override def cancelRebuild(
+    invocation: ProviderInvocation,
+    jobid: String
+  ): JobResult =
+    _rebuild_job_operation(Some(invocation), "rebuild/cancel", jobid, jobid)
+
+  override def retryRebuild(jobid: String): JobResult =
+    _rebuild_job_operation(None, "rebuild/retry", jobid, _rebuild_job_id(None))
+
+  private[semanticintegration] override def retryRebuild(
+    invocation: ProviderInvocation,
+    jobid: String
+  ): JobResult =
+    _rebuild_job_operation(
+      Some(invocation),
+      "rebuild/retry",
+      jobid,
+      _rebuild_job_id(Some(invocation))
+    )
+
+  private def _rebuild_job_operation(
+    invocation: Option[ProviderInvocation],
+    path: String,
+    jobid: String,
+    fallbackjobid: String
+  ): JobResult =
+    _post_json(
+      invocation,
+      path,
+      Json.obj("jobId" -> Json.fromString(jobid))
+    ) match {
+      case Consequence.Success(json) =>
+        val cursor = json.hcursor
+        JobResult(
+          cursor.downField("jobId").as[String].getOrElse(fallbackjobid),
+          cursor.downField("status").as[String].getOrElse("unknown"),
+          cursor.downField("processedCount").as[Int].getOrElse(0)
+        )
+      case Consequence.Failure(_) =>
+        JobResult(fallbackjobid, "unavailable", 0)
+    }
+
   private def _validate_dataset_capacity(
     dataset: VectorDataset,
     indexing: Option[SemanticIndexingParameters],

@@ -8,8 +8,8 @@ Stage Status:
   has provider and retrieval CallTree correlation but awaits CNCF structured
   event attributes and generic component metrics. The `P5-35` query-limit,
   chunk-size/overlap, per-document indexing-capacity, and aggregate provider-
-  capacity and rebuild batch/admission slices are complete; rebuild job
-  observation/cancellation/recovery and production embedding bounds remain.
+  capacity and complete rebuild lifecycle slices are complete; production
+  embedding bounds remain.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -925,3 +925,27 @@ Rebuild batch/admission progress recorded on 2026-07-16 JST:
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`, and completed
   normal CAR lint without failures. The same 13 documented ambient-boundary,
   missing ABI baseline, and SNAPSHOT sbt-cozy warnings remain.
+
+Rebuild job lifecycle progress recorded on 2026-07-16 JST:
+
+- CML now generates provider-neutral `getRebuildStatus`, `cancelRebuild`, and
+  `retryRebuild` operations with category-correct query/command request values
+  and the existing `JobResultResponse`. The operations remain outside the
+  MCP-ready allowlist.
+- Runtime and Vector DB SPI expose observation, cooperative cancellation, and
+  retry recovery. Unknown providers return `unsupported`; unknown jobs remain
+  explicit `not-found` states rather than synthetic job records.
+- The in-memory provider records request/result state for its process lifetime,
+  checks cancellation between batches, preserves the previous index on
+  cancellation, and retries terminal jobs as distinct attempts using the
+  original bounded policies. It does not claim restart-durable job history.
+- Chroma maps lifecycle calls to collection-scoped `POST rebuild/status`,
+  `POST rebuild/cancel`, and `POST rebuild/retry` endpoints through the existing
+  CNCF-controlled provider invocation and resilience path. Unknown jobs are
+  provider result states; transport failures remain `unavailable`.
+- `sbt --batch cozyGenerate` generated 60 Scala sources and
+  `sbt --batch Test/compile` passed. `SemanticRebuildJobLifecycleSpec`,
+  `SemanticRebuildExecutionPolicySpec`, `SemanticProviderSpec`,
+  `SemanticIntegrationRuntimeSpec`, and `ComponentFactorySpec` passed 63
+  focused tests across five suites. `P5-35` remains open only for production
+  embedding bounds.

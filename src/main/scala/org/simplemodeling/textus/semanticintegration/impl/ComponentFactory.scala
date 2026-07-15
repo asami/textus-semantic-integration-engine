@@ -325,6 +325,24 @@ final class ComponentFactory private[semanticintegration] (
     ): RebuildActionCall =
       RebuildActionCallImpl(core, action)
 
+    override def createGetRebuildStatusActionCall(
+      core: ActionCall.Core,
+      action: RebuildJobStatusRequest
+    ): GetRebuildStatusActionCall =
+      GetRebuildStatusActionCallImpl(core, action)
+
+    override def createCancelRebuildActionCall(
+      core: ActionCall.Core,
+      action: CancelRebuildRequest
+    ): CancelRebuildActionCall =
+      CancelRebuildActionCallImpl(core, action)
+
+    override def createRetryRebuildActionCall(
+      core: ActionCall.Core,
+      action: RetryRebuildRequest
+    ): RetryRebuildActionCall =
+      RetryRebuildActionCallImpl(core, action)
+
     override def createStatusActionCall(
       core: ActionCall.Core,
       action: RuntimeStatusRequest
@@ -552,6 +570,48 @@ final class ComponentFactory private[semanticintegration] (
           "status" -> result.status,
           "processedCount" -> result.processedCount
         )))
+      }
+  }
+
+  private final case class GetRebuildStatusActionCallImpl(
+    core: ActionCall.Core,
+    override val action: SemanticRetrievalService.RebuildJobStatusRequest
+  ) extends SemanticRetrievalService.GetRebuildStatusActionCall with ProviderActionCallSupport {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        val result = _runtime.getRebuildStatus(
+          provider_invocation,
+          _required_string(action.record, "jobId")
+        )
+        Consequence.success(OperationResponse(_job_result_record(result)))
+      }
+  }
+
+  private final case class CancelRebuildActionCallImpl(
+    core: ActionCall.Core,
+    override val action: SemanticRetrievalService.CancelRebuildRequest
+  ) extends SemanticRetrievalService.CancelRebuildActionCall with ProviderActionCallSupport {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        val result = _runtime.cancelRebuild(
+          provider_invocation,
+          _required_string(action.record, "jobId")
+        )
+        Consequence.success(OperationResponse(_job_result_record(result)))
+      }
+  }
+
+  private final case class RetryRebuildActionCallImpl(
+    core: ActionCall.Core,
+    override val action: SemanticRetrievalService.RetryRebuildRequest
+  ) extends SemanticRetrievalService.RetryRebuildActionCall with ProviderActionCallSupport {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        val result = _runtime.retryRebuild(
+          provider_invocation,
+          _required_string(action.record, "jobId")
+        )
+        Consequence.success(OperationResponse(_job_result_record(result)))
       }
   }
 

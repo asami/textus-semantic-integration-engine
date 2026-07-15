@@ -160,6 +160,9 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
       var providerchunkcount = 1
       var datasetbody = ""
       var rebuildbody = ""
+      var rebuildstatusbody = ""
+      var rebuildcancelbody = ""
+      var rebuildretrybody = ""
       val server = _server { exchange =>
         exchange.getRequestURI.getPath match {
           case "/api/v1/heartbeat" =>
@@ -180,6 +183,15 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
           case "/api/v1/collections/simplemodeling/rebuild" =>
             rebuildbody = _request_body(exchange)
             _send(exchange, 200, s"""{"jobId":"job-1","status":"accepted","processedCount":1,"providerDocumentCount":$providerdocumentcount,"providerChunkCount":$providerchunkcount}""")
+          case "/api/v1/collections/simplemodeling/rebuild/status" =>
+            rebuildstatusbody = _request_body(exchange)
+            _send(exchange, 200, """{"jobId":"job-1","status":"running","processedCount":1}""")
+          case "/api/v1/collections/simplemodeling/rebuild/cancel" =>
+            rebuildcancelbody = _request_body(exchange)
+            _send(exchange, 200, """{"jobId":"job-1","status":"cancelled","processedCount":1}""")
+          case "/api/v1/collections/simplemodeling/rebuild/retry" =>
+            rebuildretrybody = _request_body(exchange)
+            _send(exchange, 200, """{"jobId":"job-2","status":"accepted","processedCount":0}""")
           case _ =>
             _send(exchange, 404, "not found")
         }
@@ -248,6 +260,12 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
         rebuildbody should include("\"maximumProviderDocuments\":3")
         rebuildbody should include("\"batchSize\":7")
         rebuildbody should include("\"maximumConcurrentJobs\":2")
+        provider.getRebuildStatus("job-1").status shouldBe "running"
+        provider.cancelRebuild("job-1").status shouldBe "cancelled"
+        provider.retryRebuild("job-1").jobId shouldBe "job-2"
+        rebuildstatusbody should include("\"jobId\":\"job-1\"")
+        rebuildcancelbody should include("\"jobId\":\"job-1\"")
+        rebuildretrybody should include("\"jobId\":\"job-1\"")
       } finally {
         server.close()
       }

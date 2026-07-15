@@ -71,13 +71,32 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         val termready = component.isMcpReady("SemanticRetrieval", "searchTerms")
         val referenceready = component.isMcpReady("SemanticRetrieval", "searchComponentReferences")
         val mutationready = component.isMcpReady("SemanticRetrieval", "registerSource")
+        val lifecyclereadiness = Vector(
+          "getRebuildStatus",
+          "cancelRebuild",
+          "retryRebuild"
+        ).map(component.isMcpReady("SemanticRetrieval", _))
         val facadeready = component.isMcpReady("Mcp", "callTool")
 
         Then("knowledge reads are published while mutation and the legacy facade stay private")
         termready shouldBe true
         referenceready shouldBe true
         mutationready shouldBe false
+        all(lifecyclereadiness) shouldBe false
         facadeready shouldBe false
+      }
+
+      "publish provider-neutral rebuild lifecycle definitions" in {
+        Given("the generated SemanticRetrieval service")
+        val component = SemanticIntegrationEngineComponent()
+
+        When("operation definitions are inspected")
+        val names = component.operationDefinitions.map(_.name).toSet
+
+        Then("status cancellation and retry are generated from CML")
+        names should contain_operation("getRebuildStatus")
+        names should contain_operation("cancelRebuild")
+        names should contain_operation("retryRebuild")
       }
 
       "project SIE knowledge tools separately from CBD detail tools" in {

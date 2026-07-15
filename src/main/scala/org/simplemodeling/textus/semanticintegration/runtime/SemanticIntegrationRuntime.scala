@@ -464,6 +464,57 @@ final class SemanticIntegrationRuntime(
         JobResult(_invalid_rebuild_job_id, "invalid", 0)
     }
 
+  def getRebuildStatus(jobid: String): JobResult =
+    _get_rebuild_status(None, jobid)
+
+  private[semanticintegration] def getRebuildStatus(
+    invocation: ProviderInvocation,
+    jobid: String
+  ): JobResult =
+    _get_rebuild_status(Some(invocation), jobid)
+
+  private def _get_rebuild_status(
+    invocation: Option[ProviderInvocation],
+    jobid: String
+  ): JobResult =
+    _provider_call(invocation)(
+      vectordb.getRebuildStatus(jobid)
+    )(x => vectordb.getRebuildStatus(x, jobid))
+
+  def cancelRebuild(jobid: String): JobResult =
+    _cancel_rebuild(None, jobid)
+
+  private[semanticintegration] def cancelRebuild(
+    invocation: ProviderInvocation,
+    jobid: String
+  ): JobResult =
+    _cancel_rebuild(Some(invocation), jobid)
+
+  private def _cancel_rebuild(
+    invocation: Option[ProviderInvocation],
+    jobid: String
+  ): JobResult =
+    _provider_call(invocation)(
+      vectordb.cancelRebuild(jobid)
+    )(x => vectordb.cancelRebuild(x, jobid))
+
+  def retryRebuild(jobid: String): JobResult =
+    _retry_rebuild(None, jobid)
+
+  private[semanticintegration] def retryRebuild(
+    invocation: ProviderInvocation,
+    jobid: String
+  ): JobResult =
+    _retry_rebuild(Some(invocation), jobid)
+
+  private def _retry_rebuild(
+    invocation: Option[ProviderInvocation],
+    jobid: String
+  ): JobResult =
+    _provider_call(invocation)(
+      vectordb.retryRebuild(jobid)
+    )(x => vectordb.retryRebuild(x, jobid))
+
   def status(detail: Option[String]): RuntimeStatus =
     _status(None, detail)
 

@@ -392,6 +392,33 @@ trait VectorDbProvider {
   ): JobResult =
     rebuild(sourceid, indexing, providercapacity, rebuildexecution)
 
+  def getRebuildStatus(jobid: String): JobResult =
+    JobResult(jobid, "unsupported", 0)
+
+  private[semanticintegration] def getRebuildStatus(
+    invocation: ProviderInvocation,
+    jobid: String
+  ): JobResult =
+    getRebuildStatus(jobid)
+
+  def cancelRebuild(jobid: String): JobResult =
+    JobResult(jobid, "unsupported", 0)
+
+  private[semanticintegration] def cancelRebuild(
+    invocation: ProviderInvocation,
+    jobid: String
+  ): JobResult =
+    cancelRebuild(jobid)
+
+  def retryRebuild(jobid: String): JobResult =
+    JobResult(jobid, "unsupported", 0)
+
+  private[semanticintegration] def retryRebuild(
+    invocation: ProviderInvocation,
+    jobid: String
+  ): JobResult =
+    retryRebuild(jobid)
+
   private def _validate_vector_documents(
     dataset: VectorDataset,
     indexing: SemanticIndexingParameters

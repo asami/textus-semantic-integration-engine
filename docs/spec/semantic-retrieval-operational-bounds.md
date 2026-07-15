@@ -4,8 +4,9 @@
 
 This document defines the Phase 5 query-limit, chunk-size/overlap, and
 per-document, aggregate provider-capacity, and rebuild batch/admission portions
-of `P5-35`. It does not yet define rebuild job observation/cancellation or
-production embedding bounds, so `P5-35` remains open.
+of `P5-35`. It also defines rebuild job observation, cooperative cancellation,
+and retry recovery. Production embedding bounds remain undefined, so `P5-35`
+remains open.
 
 ## Query Limit Contract
 
@@ -191,8 +192,50 @@ The Chroma provider applies the same local concurrent-submit gate around HTTP
 submission and sends `batchSize` and `maximumConcurrentJobs` to the provider.
 Because a successful Chroma response may represent an asynchronous accepted
 job, the endpoint remains responsible for enforcing the maximum across active
-remote jobs after submission returns. This contract does not yet expose job
-status or cancellation through the SIE CML surface.
+remote jobs after submission returns.
+
+## Rebuild Job Lifecycle
+
+The provider-neutral CML surface adds three SemanticRetrieval operations:
+
+- `getRebuildStatus` observes one job without mutation;
+- `cancelRebuild` requests cooperative cancellation;
+- `retryRebuild` starts a distinct attempt from the recorded source, chunking,
+  per-document capacity, aggregate capacity, and rebuild execution policy.
+
+The query uses `RebuildJobStatusRequest`; cancellation and retry use distinct
+`CancelRebuildRequest` and `RetryRebuildRequest` command values. This preserves
+Cozy's QUERY/COMMAND input categories and generated request wrapper identities.
+All three return the existing `JobResultResponse`. They remain administration
+operations and are not added to SIE's MCP-ready allowlist.
+
+Known lifecycle states include `running`, `cancelling`, `cancelled`, `rebuilt`,
+`busy`, `active`, `not-found`, `unsupported`, and `unavailable`, in addition to
+provider-returned asynchronous states such as `accepted`. Retry rejects an
+active original job and returns a new job identity for an admitted terminal
+job. Unknown providers fail closed with `unsupported`.
+
+The in-memory provider records job requests and latest results for the lifetime
+of that provider instance. It checks an atomic cancellation token between
+source and dataset-document batches and never publishes partially rebuilt
+state. Its ordinary rebuild call is synchronous and usually returns the
+terminal result; cooperative cancellation is meaningful when another internal
+caller already knows and manages the active job identity. A cancelled job can
+be retried from its in-memory request record. This development provider does
+not claim durable job history across process restart.
+
+Chroma delegates durable asynchronous state to provider endpoints under the
+collection boundary:
+
+- `POST rebuild/status`;
+- `POST rebuild/cancel`;
+- `POST rebuild/retry`.
+
+Each request carries `jobId`. Retry must return the new attempt identity. These
+calls use the same CNCF-controlled provider invocation, authentication,
+timeout, retry, circuit, and diagnostic path as rebuild submission. The remote
+endpoint reports an unknown job as a successful JSON `JobResultResponse` with
+`status=not-found`; a transport-level HTTP failure remains `unavailable`.
 
 ## Observability
 
@@ -251,11 +294,14 @@ concurrent busy rejection, and admission recovery after completion.
 `ComponentFactorySpec` proves CNCF ActionCall values reach the Chroma request,
 and `SemanticProviderSpec` proves direct provider transmission.
 
+`SemanticRebuildJobLifecycleSpec` deterministically holds an in-memory batch,
+proves running/cancelling/cancelled transitions without partial publication,
+then proves retry with a distinct observable job identity and explicit
+not-found results. `SemanticProviderSpec` proves the three Chroma lifecycle
+endpoint contracts. `ComponentFactorySpec` proves all three operations are
+generated from CML and remain outside MCP-ready publication.
+
 ## Remaining `P5-35` Boundary
 
-`P5-35` closure still requires documented and executable bounds for:
-
-- rebuild job observation, cancellation, and recovery across asynchronous
-  provider completion;
-- production embedding dimensions, request batch, timeout, and provider
-  compatibility.
+`P5-35` closure still requires documented and executable bounds for production
+embedding dimensions, request batch, timeout, and provider compatibility.

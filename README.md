@@ -39,7 +39,8 @@ Set `CNCF_SERVER_PORT` when the default `19532` is occupied.
 The `SemanticIntegrationEngine` component exposes these services:
 
 - `SemanticRetrieval`: register sources, index documents, query semantic
-  context, explain entities, rebuild index state, and report runtime status.
+  context, explain entities, rebuild index state, observe/cancel/retry rebuild
+  jobs, and report runtime status.
 - `Mcp`: compatibility initialize, tool-listing, and tool-call facade backed by
   the same retrieval runtime. CNCF `/mcp` publishes the selected typed
   `SemanticRetrieval` operations instead of this facade.
