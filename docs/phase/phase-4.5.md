@@ -2,9 +2,9 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Resume sustained provider-backed component-design sessions and
-  accumulate the remaining duration, session-count, and stability evidence
-  without entering Phase 5.
+- Current step: Continue sustained provider-backed component-design sessions
+  across the remaining calendar period and accumulate five-business-day
+  stability evidence without entering Phase 5.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active smoke step changes, when an
   item in `phase-4.5-checklist.md` changes, or when smoke evidence is added.
