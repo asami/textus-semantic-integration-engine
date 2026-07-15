@@ -5,8 +5,9 @@
 This document defines the Phase 5 provider connection security contract under
 `P5-33`. Endpoint transport, outbound-origin enforcement, opaque credential
 resolution, execution-aware authenticated header injection, and ActionCall
-invocation are implemented. Operator configuration binding remains open, so
-`P5-33` is not complete yet.
+invocation are implemented. Non-secret operator authentication metadata is
+validated and bound to both external provider descriptors. This completes the
+defined `P5-33` contract.
 
 ## Endpoint Policy
 
@@ -68,13 +69,39 @@ for the selected provider origin.
 - Missing, unavailable, invalid, and cross-origin outcomes do not disclose the
   credential reference or value.
 
-The remaining `P5-33` slice must bind non-secret provider authentication metadata
-through operator configuration. ActionCalls already construct the provider
-invocation and resolve an opaque credential through CNCF internal DSL, but
-`SemanticRuntimeConfig` cannot yet select the authentication scheme and
-credential reference. Until that metadata binding is implemented, authenticated
-Fuseki or Chroma endpoints are not claimed as operational through the public CAR
-surface.
+## Operator Configuration
+
+Authentication is disabled when both properties for a provider are absent. If
+authentication is enabled, its scheme and credential reference must both be
+present and valid.
+
+| Provider | Scheme property | Credential-reference property |
+| --- | --- | --- |
+| Fuseki | `textus.sie.fuseki.authentication.scheme` | `textus.sie.fuseki.authentication.credential-reference` |
+| Chroma | `textus.sie.chroma.authentication.scheme` | `textus.sie.chroma.authentication.credential-reference` |
+
+Supported scheme values are `bearer`, `basic`, and `api-key`. Credential
+references must use the fixed
+`config-key/textus.sie.provider-secret.<provider>` namespace.
+
+For CAR/SAR execution, the four metadata properties above and the referenced
+credential key are CNCF resolved configuration. The ActionCall internal DSL
+resolves the scheme/reference pair for each call and treats that result as
+authoritative; it does not fall back to ambient JVM properties or environment
+variables. The referenced credential value is resolved separately immediately
+before each provider attempt.
+
+Direct standalone runtime construction retains system-property and equivalent
+uppercase-underscore environment compatibility. That loader can construct the
+same typed provider metadata, but its result is not the CAR/SAR ActionCall
+configuration source.
+
+For CAR/SAR execution, an incomplete pair, unsupported scheme, empty value, or
+invalid reference fails the provider call before credential resolution or
+transport. The standalone loader rejects the same invalid metadata during
+runtime construction. Neither failure reflects the submitted scheme or
+reference. The resulting typed metadata is carried separately for Fuseki and
+Chroma and never enters provider diagnostics.
 
 ## Evidence
 
@@ -104,4 +131,10 @@ response and performs no target request when `http.follow-redirects=false`.
 `ComponentFactorySpec` verifies that the generated SemanticRetrieval rebuild
 ActionCall selects the execution-aware external-provider path. Its controlled
 CNCF fallback identifier is observable when Chroma omits `jobId`; the direct
-compatibility path would produce the distinct `chroma-legacy-*` identifier.
+compatibility path would produce the distinct `chroma-legacy-*` identifier. The
+same scenario resolves a Chroma API key from CNCF execution configuration and
+observes it only on the intended outbound request.
+
+`SemanticIntegrationRuntimeSpec` verifies that explicit standalone properties
+for both providers load into typed configuration and descriptor fields, while
+incomplete or unsupported metadata fails without reflecting submitted values.

@@ -4,9 +4,9 @@ Stage Status:
 - Current status: IN_PROGRESS
 - Current step: Subphase 5.3 Runtime and provider hardening. `P5-30` retains
   the CNCF bounded-delay DSL binding after ActionCall execution-context
-  propagation; `P5-31` and `P5-32` are complete. `P5-33` retains operator
-  configuration of non-secret authentication metadata after credential
-  resolution and authenticated header injection.
+  propagation; `P5-31`, `P5-32`, and `P5-33` are complete. The next independent
+  hardening boundary is `P5-34` observability while CNCF delay support remains
+  a dependency for `P5-30`.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -700,3 +700,26 @@ ActionCall provider-invocation progress recorded on 2026-07-16 JST:
   non-secret provider authentication scheme and opaque credential reference,
   so authenticated operator configuration is not claimed through the public
   CAR surface.
+
+Provider authentication configuration closure recorded on 2026-07-16 JST:
+
+- `SemanticRuntimeConfig` accepts separate Fuseki and Chroma authentication
+  scheme/reference pairs and carries the validated typed values through
+  `SemanticProviderDescriptor` to standalone selected provider instances.
+- CAR/SAR ActionCalls resolve the same metadata from CNCF resolved configuration
+  through the internal config DSL. That per-call binding is authoritative and
+  does not fall back to the standalone JVM/environment loader.
+- Supported schemes are bearer, Basic, and API key. Each opaque reference must
+  use `config-key/textus.sie.provider-secret.<provider>`; incomplete, empty,
+  unsupported, or invalid metadata fails before CAR/SAR provider transport or
+  during standalone runtime construction without reflecting submitted values.
+- Credential values remain outside runtime configuration. The public
+  SemanticRetrieval ActionCall test injects Chroma scheme, reference, and
+  credential through CNCF resolved execution parameters, observes the value on
+  the intended API-key request, and verifies the exact provider path and
+  accepted response.
+- Focused authentication configuration, public ActionCall, provider transport,
+  runtime, and adapter validation passed 48 tests across four suites.
+- Together with the previously verified HTTPS requirement, exact-origin
+  authorization, non-following redirects, per-attempt credential resolution,
+  retry rotation, and redacted failures, this evidence completes `P5-33`.

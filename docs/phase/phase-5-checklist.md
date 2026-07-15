@@ -66,7 +66,7 @@ Closure condition:
   runtime availability and expose actionable diagnostics.
 - [x] `P5-32` RDF/Vector dataset replacement remains source-owned and
   idempotent across partial failures, retries, rebuilds, and cleanup.
-- [ ] `P5-33` Credential, secret, TLS, and outbound-origin policy is documented
+- [x] `P5-33` Credential, secret, TLS, and outbound-origin policy is documented
   and validated without leaking sensitive values.
 - [ ] `P5-34` Structured logs, metrics, and CallTree/diagnostic correlation make
   provider and retrieval failures observable with sensitive-data controls.

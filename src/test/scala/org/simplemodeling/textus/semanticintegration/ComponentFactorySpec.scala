@@ -10,6 +10,7 @@ import cats.~>
 import org.goldenport.Consequence
 import org.goldenport.cncf.action.ActionCall
 import org.goldenport.cncf.component.{Component, ComponentCreate, ComponentOrigin}
+import org.goldenport.cncf.config.ResolvedParameters
 import org.goldenport.cncf.context.{ExecutionContext, RuntimeContext}
 import org.goldenport.cncf.http.HttpDriverFactory
 import org.goldenport.cncf.mcp.{McpJsonRpcAdapter, McpToolCatalog}
@@ -18,6 +19,7 @@ import org.goldenport.cncf.unitofwork.{UnitOfWork, UnitOfWorkInterpreter, UnitOf
 import org.goldenport.record.Record
 import org.goldenport.record.io.RecordEncoder
 import org.goldenport.protocol.operation.OperationResponse
+import org.goldenport.protocol.Property
 import io.circe.{Json, JsonObject}
 import io.circe.parser.parse
 import org.scalatest.GivenWhenThen
@@ -138,8 +140,10 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         Given("a Chroma-compatible endpoint that omits its rebuild job identifier")
         val requestedpath = new AtomicReference[String]()
+        val requestapikey = new AtomicReference[String]()
         val server = _server { exchange =>
           requestedpath.set(exchange.getRequestURI.getPath)
+          requestapikey.set(exchange.getRequestHeaders.getFirst("X-Api-Key"))
           _send(exchange, 200, """{"status":"accepted","processedCount":0}""")
         }
         val config = SemanticRuntimeConfig(
@@ -151,13 +155,31 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         try {
           val factory = new impl.ComponentFactory(config)
           val component = SemanticIntegrationEngineComponent()
+          val execution = new HttpExecution().context
+          execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+            List(Property(
+              "textus.sie.chroma.authentication.scheme",
+              "api-key",
+              None
+            ), Property(
+              "textus.sie.chroma.authentication.credential-reference",
+              "config-key/textus.sie.provider-secret.chroma",
+              None
+            ), Property(
+              "textus.sie.provider-secret.chroma",
+              "action-call-secret",
+              None
+            )),
+            "provider",
+            None
+          ))
           val action = RebuildIndexRequest.unsafeForTest(
             null,
             Record.dataAuto()
           )
           val core = ActionCall.Core(
             action,
-            new HttpExecution().context,
+            execution,
             Some(component),
             None
           )
@@ -174,6 +196,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           record.getString("jobId").get should fullyMatch regex "chroma-[0-9a-f]{32}"
           record.getString("status") shouldBe Some("accepted")
           requestedpath.get shouldBe "/api/v1/collections/action-call-spec/rebuild"
+          requestapikey.get shouldBe "action-call-secret"
         } finally {
           server.close()
         }

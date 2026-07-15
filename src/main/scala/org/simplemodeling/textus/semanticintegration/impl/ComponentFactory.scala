@@ -64,6 +64,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 }
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderExecutionControl,
+  ProviderAuthentication,
   ProviderInvocation,
   RdfConcept
 }
@@ -83,6 +84,7 @@ final class ComponentFactory private[semanticintegration] (
   private val _runtime = SemanticIntegrationRuntime.create(_config)
   private val _component_catalog = new BokComponentCatalog()
   private val _term_catalog = new BokTermCatalog()
+  private val _missing_provider_config = "\u0000"
 
   private trait ProviderActionCallSupport extends ProviderBehaviorFeaturePart {
     self: ActionCall.Core.Holder =>
@@ -97,6 +99,17 @@ final class ComponentFactory private[semanticintegration] (
               "CNCF provider retry delay is not available through the component DSL"
             )
 
+          override def resolveAuthentication(
+            providername: String,
+            configured: Option[ProviderAuthentication]
+          ): Consequence[Option[ProviderAuthentication]] = {
+            val prefix = s"textus.sie.$providername.authentication"
+            ProviderAuthentication.createOptional(
+              _provider_config(s"$prefix.scheme"),
+              _provider_config(s"$prefix.credential-reference")
+            )
+          }
+
           override def resolveCredential(configkey: String): Consequence[String] =
             Consequence.fromOption(
               Option(provider_config_string(configkey, "")).filter(_.nonEmpty),
@@ -105,6 +118,10 @@ final class ComponentFactory private[semanticintegration] (
         },
         execution_context
       )
+
+    private def _provider_config(key: String): Option[String] =
+      Option(provider_config_string(key, _missing_provider_config))
+        .filterNot(_ == _missing_provider_config)
   }
 
   override val SemanticRetrieval: SemanticIntegrationEngineComponent.SemanticRetrievalServiceFactory =

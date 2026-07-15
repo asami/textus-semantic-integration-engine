@@ -263,6 +263,12 @@ private[semanticintegration] trait ProviderExecutionControl {
 
   def awaitDelay(duration: Duration): Consequence[Unit]
 
+  def resolveAuthentication(
+    providername: String,
+    configured: Option[ProviderAuthentication]
+  ): Consequence[Option[ProviderAuthentication]] =
+    Consequence.success(configured)
+
   def resolveCredential(configkey: String): Consequence[String] =
     Consequence.securityAuthenticationRequired(
       "Provider authentication credential resolution is unavailable"

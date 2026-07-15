@@ -10,11 +10,12 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
   SemanticRuntimeConfig,
   SemanticSource
 }
+import org.simplemodeling.textus.semanticintegration.runtime.spi.ProviderAuthenticationScheme
 
 /*
  * @since   May. 15, 2026
  *  version May. 18, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final class SemanticIntegrationRuntimeSpec
@@ -24,44 +25,72 @@ final class SemanticIntegrationRuntimeSpec
 
   "Semantic integration runtime" should {
     "bind provider configuration" which {
-      "loads provider selection from system properties" in {
+      "loads provider selection from explicit standalone properties" in {
         Given("explicit RDF, Vector, endpoint, dataset, collection, and timeout properties")
-        val keys = Vector(
-          "textus.sie.rdf-db",
-          "textus.sie.vector-db",
-          "textus.sie.fuseki.endpoint",
-          "textus.sie.fuseki.dataset",
-          "textus.sie.chroma.endpoint",
-          "textus.sie.chroma.collection",
-          "textus.sie.provider.timeout-seconds"
+        val properties = Map(
+          "textus.sie.rdf-db" -> "fuseki",
+          "textus.sie.vector-db" -> "chroma",
+          "textus.sie.fuseki.endpoint" -> "http://127.0.0.1:19030",
+          "textus.sie.fuseki.dataset" -> "testds",
+          "textus.sie.chroma.endpoint" -> "http://127.0.0.1:18081",
+          "textus.sie.chroma.collection" -> "testcollection",
+          "textus.sie.fuseki.authentication.scheme" -> "bearer",
+          "textus.sie.fuseki.authentication.credential-reference" ->
+            "config-key/textus.sie.provider-secret.fuseki",
+          "textus.sie.chroma.authentication.scheme" -> "api-key",
+          "textus.sie.chroma.authentication.credential-reference" ->
+            "config-key/textus.sie.provider-secret.chroma",
+          "textus.sie.provider.timeout-seconds" -> "1"
         )
-        val previous = keys.map(x => x -> sys.props.get(x)).toMap
-        try {
-          sys.props.update("textus.sie.rdf-db", "fuseki")
-          sys.props.update("textus.sie.vector-db", "chroma")
-          sys.props.update("textus.sie.fuseki.endpoint", "http://127.0.0.1:19030")
-          sys.props.update("textus.sie.fuseki.dataset", "testds")
-          sys.props.update("textus.sie.chroma.endpoint", "http://127.0.0.1:18081")
-          sys.props.update("textus.sie.chroma.collection", "testcollection")
-          sys.props.update("textus.sie.provider.timeout-seconds", "1")
 
-          When("runtime configuration is loaded")
-          val config = SemanticRuntimeConfig.load()
+        When("runtime configuration is loaded")
+        val config = SemanticRuntimeConfig.load(properties)
 
-          Then("every provider selection value reaches the typed configuration")
-          config.rdfDb shouldBe "fuseki"
-          config.vectorDb shouldBe "chroma"
-          config.fusekiEndpoint shouldBe "http://127.0.0.1:19030"
-          config.fusekiDataset shouldBe "testds"
-          config.chromaEndpoint shouldBe "http://127.0.0.1:18081"
-          config.chromaCollection shouldBe "testcollection"
-          config.timeoutSeconds shouldBe 1
-        } finally {
-          previous.foreach {
-            case (key, Some(value)) => sys.props.update(key, value)
-            case (key, None) => sys.props.remove(key)
-          }
-        }
+        Then("every provider selection value reaches the typed configuration")
+        config.rdfDb shouldBe "fuseki"
+        config.vectorDb shouldBe "chroma"
+        config.fusekiEndpoint shouldBe "http://127.0.0.1:19030"
+        config.fusekiDataset shouldBe "testds"
+        config.chromaEndpoint shouldBe "http://127.0.0.1:18081"
+        config.chromaCollection shouldBe "testcollection"
+        config.timeoutSeconds shouldBe 1
+        config.fusekiAuthentication.map(_.scheme) shouldBe Some(
+          ProviderAuthenticationScheme.Bearer
+        )
+        config.chromaAuthentication.map(_.scheme) shouldBe Some(
+          ProviderAuthenticationScheme.ApiKey
+        )
+        config.toDescriptor.fusekiAuthentication shouldBe config.fusekiAuthentication
+        config.toDescriptor.chromaAuthentication shouldBe config.chromaAuthentication
+      }
+
+      "rejects incomplete and unsupported authentication metadata without reflecting values" in {
+        Given("an authentication scheme without its credential reference")
+        val incompleteproperties = Map(
+          "textus.sie.fuseki.authentication.scheme" -> "private-scheme"
+        )
+
+        When("runtime authentication configuration is loaded")
+        val incomplete = the[IllegalArgumentException] thrownBy
+          SemanticRuntimeConfig.load(incompleteproperties)
+
+        Then("the incomplete binding fails without reflecting the submitted scheme")
+        incomplete.getMessage should include("fuseki authentication configuration is invalid")
+        incomplete.getMessage should not include "private-scheme"
+
+        Given("an unsupported scheme paired with an opaque credential reference")
+        val unsupportedproperties = incompleteproperties + (
+          "textus.sie.fuseki.authentication.credential-reference" ->
+            "config-key/textus.sie.provider-secret.fuseki"
+        )
+
+        When("the unsupported pair is loaded")
+        val unsupported = the[IllegalArgumentException] thrownBy
+          SemanticRuntimeConfig.load(unsupportedproperties)
+
+        Then("the rejected binding reflects neither scheme nor credential reference")
+        unsupported.getMessage should not include "private-scheme"
+        unsupported.getMessage should not include "provider-secret"
       }
     }
 

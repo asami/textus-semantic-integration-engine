@@ -15,6 +15,16 @@ enum ProviderAuthenticationScheme {
   case ApiKey
 }
 
+object ProviderAuthenticationScheme {
+  def create(value: String): Consequence[ProviderAuthenticationScheme] =
+    value.trim.toLowerCase match {
+      case "bearer" => Consequence.success(ProviderAuthenticationScheme.Bearer)
+      case "basic" => Consequence.success(ProviderAuthenticationScheme.Basic)
+      case "api-key" => Consequence.success(ProviderAuthenticationScheme.ApiKey)
+      case _ => Consequence.argumentInvalid("Provider authentication scheme is invalid")
+    }
+}
+
 final case class ProviderCredentialReference private (
   configKey: String
 )
@@ -44,6 +54,29 @@ final case class ProviderAuthentication(
   credentialReference: ProviderCredentialReference
 )
 
+object ProviderAuthentication {
+  def create(
+    scheme: String,
+    credentialreference: String
+  ): Consequence[ProviderAuthentication] =
+    for {
+      s <- ProviderAuthenticationScheme.create(scheme)
+      r <- ProviderCredentialReference.create(credentialreference)
+    } yield ProviderAuthentication(s, r)
+
+  def createOptional(
+    scheme: Option[String],
+    credentialreference: Option[String]
+  ): Consequence[Option[ProviderAuthentication]] =
+    (scheme, credentialreference) match {
+      case (None, None) => Consequence.success(None)
+      case (Some(s), Some(r)) if s.nonEmpty && r.nonEmpty =>
+        create(s, r).map(Some(_))
+      case _ =>
+        Consequence.argumentInvalid("Provider authentication configuration is invalid")
+    }
+}
+
 private[semanticintegration] object ProviderAuthenticationHeaders {
   val AUTHORIZATION = "Authorization"
   val API_KEY = "X-Api-Key"
@@ -55,7 +88,7 @@ private[semanticintegration] object ProviderAuthenticationHeaders {
     providername: String,
     invocation: Option[ProviderInvocation]
   ): Consequence[Map[String, String]] =
-    authentication match {
+    _authentication(authentication, providername, invocation).flatMap {
       case None => Consequence.success(Map.empty)
       case Some(_) if !endpoint.authorizes(requesturl) =>
         Consequence.securityPermissionDenied(
@@ -70,6 +103,18 @@ private[semanticintegration] object ProviderAuthenticationHeaders {
           case Some(x) =>
             _resolve(value, providername, x)
         }
+    }
+
+  private def _authentication(
+    configured: Option[ProviderAuthentication],
+    providername: String,
+    invocation: Option[ProviderInvocation]
+  ): Consequence[Option[ProviderAuthentication]] =
+    invocation match {
+      case Some(value) =>
+        value.control.resolveAuthentication(providername, configured)
+      case None =>
+        Consequence.success(configured)
     }
 
   private def _resolve(
