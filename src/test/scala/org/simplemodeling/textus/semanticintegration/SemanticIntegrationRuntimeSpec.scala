@@ -13,7 +13,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderAuthenticationScheme,
   SemanticChunkingPolicy,
-  SemanticIndexingCapacityPolicy
+  SemanticIndexingCapacityPolicy,
+  SemanticProviderCapacityPolicy
 }
 
 /*
@@ -52,7 +53,11 @@ final class SemanticIntegrationRuntimeSpec
           "textus.sie.chunking.maximum-size" -> "1000",
           "textus.sie.chunking.maximum-overlap" -> "200",
           "textus.sie.indexing.maximum-document-characters" -> "20000",
-          "textus.sie.indexing.maximum-chunks-per-document" -> "200"
+          "textus.sie.indexing.maximum-chunks-per-document" -> "200",
+          "textus.sie.indexing.maximum-documents-per-dataset" -> "20",
+          "textus.sie.indexing.maximum-chunks-per-dataset" -> "2000",
+          "textus.sie.indexing.maximum-provider-documents" -> "200",
+          "textus.sie.indexing.maximum-provider-chunks" -> "20000"
         )
 
         When("runtime configuration is loaded")
@@ -74,6 +79,10 @@ final class SemanticIntegrationRuntimeSpec
         config.chunkingMaximumOverlap shouldBe 200
         config.indexingMaximumDocumentCharacters shouldBe 20000
         config.indexingMaximumChunksPerDocument shouldBe 200
+        config.indexingMaximumDocumentsPerDataset shouldBe 20
+        config.indexingMaximumChunksPerDataset shouldBe 2000
+        config.indexingMaximumProviderDocuments shouldBe 200
+        config.indexingMaximumProviderChunks shouldBe 20000
         config.fusekiAuthentication.map(_.scheme) shouldBe Some(
           ProviderAuthenticationScheme.Bearer
         )
@@ -337,6 +346,69 @@ final class SemanticIntegrationRuntimeSpec
         chunkexcess.isSuccess shouldBe false
         datasetexcess.isSuccess shouldBe false
         runtime.status(Some("summary")).detail.get should include("chunks=0, datasets=0")
+      }
+
+      "rejects projected aggregate provider capacity before index replace and rebuild mutation" in {
+        import org.simplemodeling.textus.semanticintegration.runtime.spi.{
+          InMemoryRdfDbProvider,
+          InMemoryVectorDbProvider,
+          VectorDataset,
+          VectorDocument
+        }
+
+        Given("an in-memory runtime with two provider documents and ten chunks of capacity")
+        val runtime = new SemanticIntegrationRuntime(
+          new InMemoryRdfDbProvider(),
+          new InMemoryVectorDbProvider(),
+          chunkingpolicy = SemanticChunkingPolicy.create(80, 0, 80, 79).TAKE,
+          indexingcapacitypolicy = SemanticIndexingCapacityPolicy.create(100, 20).TAKE,
+          providercapacitypolicy = SemanticProviderCapacityPolicy.create(2, 10, 2, 10).TAKE
+        )
+        (1 to 3).foreach { index =>
+          runtime.registerSource(SemanticSource(
+            s"aggregate-source-$index",
+            None,
+            None,
+            "x" * 10,
+            Some("text/plain"),
+            None
+          )).TAKE
+        }
+
+        When("two documents are indexed and a third would exceed provider documents")
+        val first = runtime.indexDocument(
+          "aggregate-source-1", None, None, None, None, None, None, None
+        )
+        val second = runtime.indexDocument(
+          "aggregate-source-2", None, None, None, None, None, None, None
+        )
+        val third = runtime.indexDocument(
+          "aggregate-source-3", None, None, None, None, None, None, None
+        )
+
+        Then("only the two admitted documents are retained")
+        first.isSuccess shouldBe true
+        second.isSuccess shouldBe true
+        third.isSuccess shouldBe false
+        runtime.status(Some("summary")).detail.get should include("documents=2")
+
+        When("a dataset replacement would add another provider document")
+        val datasetexcess = runtime.replaceVectorDataset(VectorDataset(
+          "aggregate-dataset",
+          Vector(VectorDocument("aggregate-document", None, None, "x", None))
+        ))
+
+        Then("the entire dataset mutation is rejected")
+        datasetexcess.isSuccess shouldBe false
+        runtime.status(Some("summary")).detail.get should include("datasets=0")
+
+        When("rebuild chunking would project more than ten provider chunks")
+        val rebuild = runtime.rebuild(Some("aggregate-source-1"), Some(80), Some(79))
+
+        Then("rebuild remains atomic and leaves the previous chunks available")
+        rebuild.status shouldBe "invalid"
+        rebuild.processedCount shouldBe 0
+        runtime.status(Some("summary")).detail.get should include("chunks=2")
       }
 
       "materializes query results without provider-specific payloads" in {

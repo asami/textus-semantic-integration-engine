@@ -277,6 +277,11 @@ private[semanticintegration] trait ProviderExecutionControl {
   ): Consequence[SemanticIndexingParameters] =
     configured.resolve(chunking, content)
 
+  def resolveProviderCapacity(
+    configured: SemanticProviderCapacityPolicy
+  ): Consequence[SemanticProviderCapacityParameters] =
+    Consequence.success(configured.parameters)
+
   def resolveRetrievalLimit(
     requested: Option[Int],
     configured: SemanticRetrievalPolicy

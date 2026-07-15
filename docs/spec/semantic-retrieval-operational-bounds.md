@@ -3,9 +3,9 @@
 ## Status
 
 This document defines the Phase 5 query-limit, chunk-size/overlap, and
-per-document indexing-capacity portions of `P5-35`. It does not yet define
-aggregate provider capacity, rebuild execution, or production embedding
-bounds, so `P5-35` remains open.
+per-document and aggregate provider-capacity portions of `P5-35`. It does not
+yet define rebuild execution or production embedding bounds, so `P5-35`
+remains open.
 
 ## Query Limit Contract
 
@@ -121,6 +121,47 @@ mutation. SIE also rejects a returned `chunkCount` above the requested maximum;
 that response check detects a provider contract violation but cannot undo a
 remote mutation that ignored the request.
 
+## Aggregate Provider Capacity
+
+`SemanticProviderCapacityPolicy` bounds the projected document and chunk state
+of each source-owned dataset and of the complete Vector DB provider. The
+built-in policy uses:
+
+- maximum 10,000 documents and 100,000 chunks per dataset;
+- maximum 100,000 documents and 1,000,000 chunks per provider;
+- absolute configurable maximum 1,000,000 documents and 10,000,000 chunks per
+  dataset;
+- absolute configurable maximum 10,000,000 documents and 100,000,000 chunks
+  per provider.
+
+Every maximum must be positive. A dataset maximum must not exceed its matching
+provider maximum. Standalone runtime configuration uses:
+
+- `textus.sie.indexing.maximum-documents-per-dataset`;
+- `textus.sie.indexing.maximum-chunks-per-dataset`;
+- `textus.sie.indexing.maximum-provider-documents`;
+- `textus.sie.indexing.maximum-provider-chunks`.
+
+CAR/SAR ActionCalls resolve the same keys through CNCF parameters and use fixed
+component defaults when absent. Indexing, complete dataset replacement, and
+rebuild all pass the resolved policy through the Vector DB SPI. A provider
+which does not implement this bounded mutation contract fails closed instead
+of silently accepting unbounded aggregate state.
+
+The in-memory provider tracks successfully indexed documents and source-owned
+datasets. Before a mutation, it computes the complete projected provider state
+and validates both the affected dataset and provider totals. An invalid index,
+dataset replacement, or rebuild leaves all existing documents and chunks
+unchanged. Source registration alone does not count as an indexed document.
+
+The Chroma provider sends all four effective maxima with index, dataset
+replacement, and rebuild requests. The endpoint must validate its projected
+state before mutation. When the endpoint returns `providerDocumentCount` and
+`providerChunkCount`, SIE validates them against the requested provider maxima.
+The fields remain optional for protocol compatibility; a response-side
+violation is observable but cannot undo a remote mutation that ignored the
+request contract.
+
 ## Observability
 
 Execution-aware retrieval records the effective, already-bounded value as the
@@ -164,11 +205,18 @@ proves inline, registered-source, and Vector dataset replacement rejection
 before in-memory mutation. `SemanticProviderSpec` proves Chroma receives both
 limits and rejects an excessive provider-reported chunk count.
 
+`SemanticProviderCapacityPolicySpec` proves exact dataset/provider boundaries,
+independent document/chunk rejection, nested-limit validation, and absolute
+configuration maxima. `SemanticIntegrationRuntimeSpec` proves that projected
+index, dataset replacement, and rebuild excess is rejected atomically by the
+in-memory provider. `ComponentFactorySpec` proves CNCF ActionCall parameters
+bound provider state. `SemanticProviderSpec` proves that Chroma receives all
+four limits and rejects excessive provider-reported aggregate counts.
+
 ## Remaining `P5-35` Boundary
 
 `P5-35` closure still requires documented and executable bounds for:
 
-- aggregate in-memory and external provider document/chunk capacity;
 - rebuild concurrency, batch size, cancellation, and recovery beyond the
   parameter validation defined above;
 - production embedding dimensions, request batch, timeout, and provider

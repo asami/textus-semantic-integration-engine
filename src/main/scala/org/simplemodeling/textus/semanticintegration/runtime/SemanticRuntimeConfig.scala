@@ -7,6 +7,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderResiliencePolicy,
   SemanticChunkingPolicy,
   SemanticIndexingCapacityPolicy,
+  SemanticProviderCapacityPolicy,
   SemanticRetrievalPolicy,
   SemanticProviderDescriptor
 }
@@ -37,6 +38,10 @@ final case class SemanticRuntimeConfig(
   chunkingMaximumOverlap: Int = 2048,
   indexingMaximumDocumentCharacters: Int = 1048576,
   indexingMaximumChunksPerDocument: Int = 4096,
+  indexingMaximumDocumentsPerDataset: Int = 10000,
+  indexingMaximumChunksPerDataset: Int = 100000,
+  indexingMaximumProviderDocuments: Int = 100000,
+  indexingMaximumProviderChunks: Int = 1000000,
   fusekiAuthentication: Option[ProviderAuthentication] = None,
   chromaAuthentication: Option[ProviderAuthentication] = None
 ) {
@@ -68,6 +73,14 @@ final case class SemanticRuntimeConfig(
     SemanticIndexingCapacityPolicy.create(
       maximumDocumentCharacters = indexingMaximumDocumentCharacters,
       maximumChunksPerDocument = indexingMaximumChunksPerDocument
+    )
+
+  def providerCapacityPolicy: Consequence[SemanticProviderCapacityPolicy] =
+    SemanticProviderCapacityPolicy.create(
+      maximumDocumentsPerDataset = indexingMaximumDocumentsPerDataset,
+      maximumChunksPerDataset = indexingMaximumChunksPerDataset,
+      maximumProviderDocuments = indexingMaximumProviderDocuments,
+      maximumProviderChunks = indexingMaximumProviderChunks
     )
 
   def toDescriptor: SemanticProviderDescriptor =
@@ -132,6 +145,26 @@ object SemanticRuntimeConfig {
         "textus.sie.indexing.maximum-chunks-per-document",
         4096
       ),
+      indexingMaximumDocumentsPerDataset = _int(
+        lookup,
+        "textus.sie.indexing.maximum-documents-per-dataset",
+        10000
+      ),
+      indexingMaximumChunksPerDataset = _int(
+        lookup,
+        "textus.sie.indexing.maximum-chunks-per-dataset",
+        100000
+      ),
+      indexingMaximumProviderDocuments = _int(
+        lookup,
+        "textus.sie.indexing.maximum-provider-documents",
+        100000
+      ),
+      indexingMaximumProviderChunks = _int(
+        lookup,
+        "textus.sie.indexing.maximum-provider-chunks",
+        1000000
+      ),
       fusekiAuthentication = _authentication(lookup, "fuseki"),
       chromaAuthentication = _authentication(lookup, "chroma")
     )
@@ -151,6 +184,11 @@ object SemanticRuntimeConfig {
         throw new IllegalArgumentException(conclusion.show)
     }
     config.indexingCapacityPolicy match {
+      case Consequence.Success(_) => config
+      case Consequence.Failure(conclusion) =>
+        throw new IllegalArgumentException(conclusion.show)
+    }
+    config.providerCapacityPolicy match {
       case Consequence.Success(_) => config
       case Consequence.Failure(conclusion) =>
         throw new IllegalArgumentException(conclusion.show)

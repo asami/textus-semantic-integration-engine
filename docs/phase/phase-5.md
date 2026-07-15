@@ -6,9 +6,9 @@ Stage Status:
   the CNCF bounded-delay DSL binding after ActionCall execution-context
   propagation; `P5-31`, `P5-32`, and `P5-33` are complete. `P5-34`
   has provider and retrieval CallTree correlation but awaits CNCF structured
-  event attributes and generic component metrics. The `P5-35` query-limit
-  chunk-size/overlap, and per-document indexing-capacity slices are complete;
-  aggregate provider capacity, rebuild execution, and production embedding
+  event attributes and generic component metrics. The `P5-35` query-limit,
+  chunk-size/overlap, per-document indexing-capacity, and aggregate provider-
+  capacity slices are complete; rebuild execution and production embedding
   bounds remain.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
@@ -860,6 +860,37 @@ Per-document indexing-capacity progress recorded on 2026-07-16 JST:
   provider capacity, rebuild execution control, and production embedding
   bounds.
 - Release-checkpoint verification passed 148 tests across 23 suites with
+  `sbt --batch test cozyBuildCAR`, rebuilt
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`, and completed
+  normal CAR lint without failures. The same 13 documented ambient-boundary,
+  missing ABI baseline, and SNAPSHOT sbt-cozy warnings remain.
+
+Aggregate provider-capacity progress recorded on 2026-07-16 JST:
+
+- `SemanticProviderCapacityPolicy` now bounds each source-owned dataset at
+  10,000 documents and 100,000 chunks by default, and the complete Vector DB
+  provider at 100,000 documents and 1,000,000 chunks by default. Configurable
+  absolute maxima are 1,000,000/10,000,000 per dataset and
+  10,000,000/100,000,000 per provider.
+- Standalone runtime configuration owns four
+  `textus.sie.indexing.maximum-*-per-dataset` and
+  `textus.sie.indexing.maximum-provider-*` keys. CAR/SAR ActionCalls resolve
+  the same keys from CNCF execution parameters and use fixed component
+  defaults when absent.
+- Index, complete Vector dataset replacement, and rebuild carry one resolved
+  aggregate policy through the Vector DB SPI. Providers without the bounded
+  mutation overloads fail closed. The in-memory provider validates projected
+  dataset and complete-provider state before mutation, so rejection is atomic.
+- Chroma requests carry all four maxima. Optional provider document/chunk
+  counts in responses are validated; response validation detects but cannot
+  undo a remote provider that ignored its pre-mutation contract.
+- `SemanticProviderCapacityPolicySpec`, `SemanticIntegrationRuntimeSpec`,
+  `SemanticProviderSpec`, `ComponentFactorySpec`,
+  `BokComponentKnowledgeSpec`, `ProviderDatasetLifecycleCoordinationSpec`, and
+  `ProviderDatasetLifecycleSpec` passed 70 focused tests across seven suites.
+  `P5-35` remains open only for rebuild execution control and production
+  embedding bounds.
+- Release-checkpoint verification passed 153 tests across 24 suites with
   `sbt --batch test cozyBuildCAR`, rebuilt
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`, and completed
   normal CAR lint without failures. The same 13 documented ambient-boundary,

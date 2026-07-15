@@ -17,6 +17,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   SemanticProviderDescriptor,
   SemanticProviderFactory,
   SemanticIndexingParameters,
+  SemanticProviderCapacityParameters,
   VectorDataset,
   VectorDocument
 }
@@ -154,7 +155,10 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
       var sourcebody = ""
       var documentbody = ""
       var documentchunkcount = 1
+      var providerdocumentcount = 1
+      var providerchunkcount = 1
       var datasetbody = ""
+      var rebuildbody = ""
       val server = _server { exchange =>
         exchange.getRequestURI.getPath match {
           case "/api/v1/heartbeat" =>
@@ -164,16 +168,17 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
             _send(exchange, 200, """{"status":"registered"}""")
           case "/api/v1/collections/simplemodeling/documents" =>
             documentbody = _request_body(exchange)
-            _send(exchange, 200, s"""{"documentId":"doc-sm","chunkCount":$documentchunkcount,"status":"indexed"}""")
+            _send(exchange, 200, s"""{"documentId":"doc-sm","chunkCount":$documentchunkcount,"status":"indexed","providerDocumentCount":$providerdocumentcount,"providerChunkCount":$providerchunkcount}""")
           case "/api/v1/collections/simplemodeling/query" =>
             _send(exchange, 200,
               """{"results":[{"id":"chunk-1","documentId":"doc-sm","sourceId":"sm","text":"semantic retrieval chunk","score":0.9,"metadata":"provider=chroma"}]}"""
             )
           case "/api/v1/collections/simplemodeling/datasets/replace" =>
             datasetbody = _request_body(exchange)
-            _send(exchange, 200, """{"status":"replaced","recordCount":1}""")
+            _send(exchange, 200, s"""{"status":"replaced","recordCount":1,"providerDocumentCount":$providerdocumentcount,"providerChunkCount":$providerchunkcount}""")
           case "/api/v1/collections/simplemodeling/rebuild" =>
-            _send(exchange, 200, """{"jobId":"job-1","status":"accepted","processedCount":1}""")
+            rebuildbody = _request_body(exchange)
+            _send(exchange, 200, s"""{"jobId":"job-1","status":"accepted","processedCount":1,"providerDocumentCount":$providerdocumentcount,"providerChunkCount":$providerchunkcount}""")
           case _ =>
             _send(exchange, 404, "not found")
         }
@@ -195,17 +200,46 @@ class SemanticProviderSpec extends AnyFunSpec with Matchers {
         provider.indexDocument(
           "sm", Some("doc-sm"), None, None, Some("content"), indexing, None
         ).isSuccess shouldBe false
+        documentchunkcount = 1
+        val providercapacity = SemanticProviderCapacityParameters(2, 10, 3, 20)
+        provider.indexDocument(
+          "sm",
+          Some("doc-sm"),
+          None,
+          None,
+          Some("content"),
+          indexing,
+          providercapacity,
+          None
+        ).isSuccess shouldBe true
+        documentbody should include("\"maximumDocumentsPerDataset\":2")
+        documentbody should include("\"maximumProviderChunks\":20")
+        providerdocumentcount = 4
+        provider.indexDocument(
+          "sm",
+          Some("doc-sm"),
+          None,
+          None,
+          Some("content"),
+          indexing,
+          providercapacity,
+          None
+        ).isSuccess shouldBe false
+        providerdocumentcount = 1
         provider.replaceDataset(
           VectorDataset(
             "dataset-sm",
             Vector(VectorDocument("doc-sm", None, None, "content", None))
           ),
-          indexing
+          indexing,
+          providercapacity
         ).isSuccess shouldBe true
         datasetbody should include("\"maximumDocumentCharacters\":1000")
         datasetbody should include("\"maximumChunksPerDocument\":1")
+        datasetbody should include("\"maximumChunksPerDataset\":10")
         provider.search("semantic", None, Some(1)).map(_.map(_.id)).toOption shouldBe Some(Vector("chunk-1"))
-        provider.rebuild(None, Some(120), Some(0)).processedCount shouldBe 1
+        provider.rebuild(None, indexing, providercapacity).processedCount shouldBe 1
+        rebuildbody should include("\"maximumProviderDocuments\":3")
       } finally {
         server.close()
       }

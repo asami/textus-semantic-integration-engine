@@ -561,6 +561,55 @@ final class ChromaVectorDbProvider private[semanticintegration] (
     )
 
   private[semanticintegration] override def indexDocument(
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters,
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] =
+    _index_document(
+      None,
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      Some(indexing.chunkSize),
+      Some(indexing.overlap),
+      metadata,
+      Some(indexing),
+      Some(providercapacity)
+    )
+
+  private[semanticintegration] override def indexDocument(
+    invocation: ProviderInvocation,
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters,
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] =
+    _index_document(
+      Some(invocation),
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      Some(indexing.chunkSize),
+      Some(indexing.overlap),
+      metadata,
+      Some(indexing),
+      Some(providercapacity)
+    )
+
+  private[semanticintegration] override def indexDocument(
     invocation: ProviderInvocation,
     sourceid: String,
     documentid: Option[String],
@@ -593,7 +642,8 @@ final class ChromaVectorDbProvider private[semanticintegration] (
     chunksize: Option[Int],
     overlap: Option[Int],
     metadata: Option[String],
-    indexing: Option[SemanticIndexingParameters] = None
+    indexing: Option[SemanticIndexingParameters] = None,
+    providercapacity: Option[SemanticProviderCapacityParameters] = None
   ): Consequence[IndexDocumentResult] =
     content.fold(Consequence.success(()))(text =>
       indexing.fold(Consequence.success(()))(_.validateContent(text))
@@ -615,6 +665,18 @@ final class ChromaVectorDbProvider private[semanticintegration] (
           "maximumChunksPerDocument" -> indexing
             .map(x => Json.fromInt(x.maximumChunksPerDocument))
             .getOrElse(Json.Null),
+          "maximumDocumentsPerDataset" -> providercapacity
+            .map(x => Json.fromInt(x.maximumDocumentsPerDataset))
+            .getOrElse(Json.Null),
+          "maximumChunksPerDataset" -> providercapacity
+            .map(x => Json.fromInt(x.maximumChunksPerDataset))
+            .getOrElse(Json.Null),
+          "maximumProviderDocuments" -> providercapacity
+            .map(x => Json.fromInt(x.maximumProviderDocuments))
+            .getOrElse(Json.Null),
+          "maximumProviderChunks" -> providercapacity
+            .map(x => Json.fromInt(x.maximumProviderChunks))
+            .getOrElse(Json.Null),
           "metadata" -> metadata.map(Json.fromString).getOrElse(Json.Null)
         )
       ).map { json =>
@@ -624,7 +686,11 @@ final class ChromaVectorDbProvider private[semanticintegration] (
           chunkCount = cursor.downField("chunkCount").as[Int].getOrElse(0),
           status = cursor.downField("status").as[String].getOrElse("indexed")
         )
-        (result, indexing.fold(Consequence.success(()))(_.validateChunkCount(result.chunkCount)))
+        val validation = for {
+          _ <- indexing.fold(Consequence.success(()))(_.validateChunkCount(result.chunkCount))
+          _ <- _validate_provider_counts(json, providercapacity)
+        } yield ()
+        (result, validation)
       }.flatMap { case (result, validation) => validation.map(_ => result) }
     }
 
@@ -650,14 +716,35 @@ final class ChromaVectorDbProvider private[semanticintegration] (
   ): Consequence[ProviderMutationResult] =
     _replace_dataset(Some(invocation), dataset, Some(indexing))
 
+  private[semanticintegration] override def replaceDataset(
+    dataset: VectorDataset,
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters
+  ): Consequence[ProviderMutationResult] =
+    _replace_dataset(None, dataset, Some(indexing), Some(providercapacity))
+
+  private[semanticintegration] override def replaceDataset(
+    invocation: ProviderInvocation,
+    dataset: VectorDataset,
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters
+  ): Consequence[ProviderMutationResult] =
+    _replace_dataset(
+      Some(invocation),
+      dataset,
+      Some(indexing),
+      Some(providercapacity)
+    )
+
   private def _replace_dataset(
     invocation: Option[ProviderInvocation],
     dataset: VectorDataset,
-    indexing: Option[SemanticIndexingParameters] = None
+    indexing: Option[SemanticIndexingParameters] = None,
+    providercapacity: Option[SemanticProviderCapacityParameters] = None
   ): Consequence[ProviderMutationResult] =
     dataset.documents.foldLeft(Consequence.success(())) { (z, document) =>
       z.flatMap(_ => indexing.fold(Consequence.success(()))(_.validateContent(document.content)))
-    }.flatMap { _ =>
+    }.flatMap(_ => _validate_dataset_capacity(dataset, indexing, providercapacity)).flatMap { _ =>
       _post_json(
         invocation,
         "datasets/replace",
@@ -671,6 +758,18 @@ final class ChromaVectorDbProvider private[semanticintegration] (
           "maximumChunksPerDocument" -> indexing
             .map(x => Json.fromInt(x.maximumChunksPerDocument))
             .getOrElse(Json.Null),
+          "maximumDocumentsPerDataset" -> providercapacity
+            .map(x => Json.fromInt(x.maximumDocumentsPerDataset))
+            .getOrElse(Json.Null),
+          "maximumChunksPerDataset" -> providercapacity
+            .map(x => Json.fromInt(x.maximumChunksPerDataset))
+            .getOrElse(Json.Null),
+          "maximumProviderDocuments" -> providercapacity
+            .map(x => Json.fromInt(x.maximumProviderDocuments))
+            .getOrElse(Json.Null),
+          "maximumProviderChunks" -> providercapacity
+            .map(x => Json.fromInt(x.maximumProviderChunks))
+            .getOrElse(Json.Null),
           "documents" -> Json.fromValues(dataset.documents.map { document =>
             Json.obj(
               "documentId" -> Json.fromString(document.documentId),
@@ -681,12 +780,13 @@ final class ChromaVectorDbProvider private[semanticintegration] (
             )
           })
         )
-      ).map { json =>
-        ProviderMutationResult(
+      ).flatMap { json =>
+        val result = ProviderMutationResult(
           dataset.datasetId,
           json.hcursor.downField("status").as[String].getOrElse("replaced"),
           json.hcursor.downField("recordCount").as[Int].getOrElse(dataset.documents.size)
         )
+        _validate_provider_counts(json, providercapacity).map(_ => result)
       }
     }
 
@@ -761,11 +861,39 @@ final class ChromaVectorDbProvider private[semanticintegration] (
   ): JobResult =
     _rebuild(Some(invocation), sourceid, chunksize, overlap)
 
+  private[semanticintegration] override def rebuild(
+    sourceid: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters
+  ): JobResult =
+    _rebuild(
+      None,
+      sourceid,
+      Some(indexing.chunkSize),
+      Some(indexing.overlap),
+      Some(providercapacity)
+    )
+
+  private[semanticintegration] override def rebuild(
+    invocation: ProviderInvocation,
+    sourceid: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters
+  ): JobResult =
+    _rebuild(
+      Some(invocation),
+      sourceid,
+      Some(indexing.chunkSize),
+      Some(indexing.overlap),
+      Some(providercapacity)
+    )
+
   private def _rebuild(
     invocation: Option[ProviderInvocation],
     sourceid: Option[String],
     chunksize: Option[Int],
-    overlap: Option[Int]
+    overlap: Option[Int],
+    providercapacity: Option[SemanticProviderCapacityParameters] = None
   ): JobResult =
     _post_json(
       invocation,
@@ -773,18 +901,62 @@ final class ChromaVectorDbProvider private[semanticintegration] (
       Json.obj(
         "sourceId" -> sourceid.map(Json.fromString).getOrElse(Json.Null),
         "chunkSize" -> chunksize.map(Json.fromInt).getOrElse(Json.Null),
-        "overlap" -> overlap.map(Json.fromInt).getOrElse(Json.Null)
+        "overlap" -> overlap.map(Json.fromInt).getOrElse(Json.Null),
+        "maximumDocumentsPerDataset" -> providercapacity
+          .map(x => Json.fromInt(x.maximumDocumentsPerDataset))
+          .getOrElse(Json.Null),
+        "maximumChunksPerDataset" -> providercapacity
+          .map(x => Json.fromInt(x.maximumChunksPerDataset))
+          .getOrElse(Json.Null),
+        "maximumProviderDocuments" -> providercapacity
+          .map(x => Json.fromInt(x.maximumProviderDocuments))
+          .getOrElse(Json.Null),
+        "maximumProviderChunks" -> providercapacity
+          .map(x => Json.fromInt(x.maximumProviderChunks))
+          .getOrElse(Json.Null)
       )
     ) match {
       case Consequence.Success(json) =>
         val cursor = json.hcursor
-        JobResult(
+        val result = JobResult(
           cursor.downField("jobId").as[String].getOrElse(_rebuild_job_id(invocation)),
           cursor.downField("status").as[String].getOrElse("accepted"),
           cursor.downField("processedCount").as[Int].getOrElse(0)
         )
+        _validate_provider_counts(json, providercapacity) match {
+          case Consequence.Success(_) => result
+          case Consequence.Failure(_) => JobResult(result.jobId, "invalid", 0)
+        }
       case _ =>
         JobResult(_rebuild_job_id(invocation), "unavailable", 0)
+    }
+
+  private def _validate_dataset_capacity(
+    dataset: VectorDataset,
+    indexing: Option[SemanticIndexingParameters],
+    providercapacity: Option[SemanticProviderCapacityParameters]
+  ): Consequence[Unit] =
+    (indexing, providercapacity) match {
+      case (Some(indexingparameters), Some(providerparameters)) =>
+        val chunks = dataset.documents.foldLeft(0L) { (z, document) =>
+          z + indexingparameters.estimatedChunkCount(document.content).toLong
+        }.min(Int.MaxValue.toLong).toInt
+        providerparameters.validateDataset(dataset.documents.size, chunks)
+      case _ => Consequence.success(())
+    }
+
+  private def _validate_provider_counts(
+    json: Json,
+    providercapacity: Option[SemanticProviderCapacityParameters]
+  ): Consequence[Unit] =
+    providercapacity.fold(Consequence.success(())) { parameters =>
+      val cursor = json.hcursor
+      val documents = cursor.downField("providerDocumentCount").as[Int].toOption
+      val chunks = cursor.downField("providerChunkCount").as[Int].toOption
+      if (documents.isEmpty && chunks.isEmpty)
+        Consequence.success(())
+      else
+        parameters.validateProvider(documents.getOrElse(0), chunks.getOrElse(0))
     }
 
   private def _post_json(

@@ -13,6 +13,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   SemanticChunkingPolicy,
   SemanticIndexingCapacityPolicy,
   SemanticIndexingParameters,
+  SemanticProviderCapacityParameters,
+  SemanticProviderCapacityPolicy,
   SemanticRetrievalPolicy,
   SemanticProviderFactory,
   SemanticProviderSet,
@@ -76,7 +78,8 @@ final class SemanticIntegrationRuntime(
   embeddingname: String = "lexical",
   retrievalpolicy: SemanticRetrievalPolicy = SemanticRetrievalPolicy.default,
   chunkingpolicy: SemanticChunkingPolicy = SemanticChunkingPolicy.default,
-  indexingcapacitypolicy: SemanticIndexingCapacityPolicy = SemanticIndexingCapacityPolicy.default
+  indexingcapacitypolicy: SemanticIndexingCapacityPolicy = SemanticIndexingCapacityPolicy.default,
+  providercapacitypolicy: SemanticProviderCapacityPolicy = SemanticProviderCapacityPolicy.default
 ) {
   private val _invalid_rebuild_job_id = "semantic-index-not-started"
 
@@ -170,7 +173,10 @@ final class SemanticIntegrationRuntime(
     overlap: Option[Int],
     metadata: Option[String]
   ): Consequence[IndexDocumentResult] =
-    _resolve_indexing(invocation, content, chunksize, overlap).flatMap { indexing =>
+    for {
+      indexing <- _resolve_indexing(invocation, content, chunksize, overlap)
+      providercapacity <- _resolve_provider_capacity(invocation)
+      result <-
       _provider_call(invocation)(vectordb.indexDocument(
         sourceid = sourceid,
         documentid = documentid,
@@ -178,6 +184,7 @@ final class SemanticIntegrationRuntime(
         uri = uri,
         content = content,
         indexing = indexing,
+        providercapacity = providercapacity,
         metadata = metadata
       ))(x => vectordb.indexDocument(
         x,
@@ -187,9 +194,10 @@ final class SemanticIntegrationRuntime(
         uri,
         content,
         indexing,
+        providercapacity,
         metadata
       ))
-    }
+    } yield result
 
   def query(
     text: String,
@@ -333,11 +341,13 @@ final class SemanticIntegrationRuntime(
     invocation: Option[ProviderInvocation],
     dataset: VectorDataset
   ): Consequence[ProviderMutationResult] =
-    _resolve_indexing(invocation, None, None, None).flatMap { indexing =>
-      _provider_call(invocation)(
-        vectordb.replaceDataset(dataset, indexing)
-      )(x => vectordb.replaceDataset(x, dataset, indexing))
-    }
+    for {
+      indexing <- _resolve_indexing(invocation, None, None, None)
+      providercapacity <- _resolve_provider_capacity(invocation)
+      result <- _provider_call(invocation)(
+        vectordb.replaceDataset(dataset, indexing, providercapacity)
+      )(x => vectordb.replaceDataset(x, dataset, indexing, providercapacity))
+    } yield result
 
   def removeVectorDataset(datasetid: String): Consequence[ProviderMutationResult] =
     _remove_vector_dataset(None, datasetid)
@@ -427,19 +437,22 @@ final class SemanticIntegrationRuntime(
     chunksize: Option[Int],
     overlap: Option[Int]
   ): JobResult =
-    _resolve_chunking(invocation, chunksize, overlap) match {
-      case Consequence.Success(chunking) =>
+    (for {
+      indexing <- _resolve_indexing(invocation, None, chunksize, overlap)
+      providercapacity <- _resolve_provider_capacity(invocation)
+    } yield (indexing, providercapacity)) match {
+      case Consequence.Success((indexing, providercapacity)) =>
         _provider_call(invocation)(
           vectordb.rebuild(
             sourceid,
-            Some(chunking.chunkSize),
-            Some(chunking.overlap)
+            indexing,
+            providercapacity
           )
         )(x => vectordb.rebuild(
           x,
           sourceid,
-          Some(chunking.chunkSize),
-          Some(chunking.overlap)
+          indexing,
+          providercapacity
         ))
       case Consequence.Failure(_) =>
         JobResult(_invalid_rebuild_job_id, "invalid", 0)
@@ -680,6 +693,14 @@ final class SemanticIntegrationRuntime(
       ).flatMap(_.validateDocument(content))
       case None => indexingcapacitypolicy.validateDocument(content)
     }
+
+  private def _resolve_provider_capacity(
+    invocation: Option[ProviderInvocation]
+  ): Consequence[SemanticProviderCapacityParameters] =
+    invocation match {
+      case Some(x) => x.control.resolveProviderCapacity(providercapacitypolicy)
+      case None => Consequence.success(providercapacitypolicy.parameters)
+    }
 }
 
 object SemanticIntegrationRuntime {
@@ -691,15 +712,29 @@ object SemanticIntegrationRuntime {
       retrievalpolicy <- config.retrievalPolicy
       chunkingpolicy <- config.chunkingPolicy
       indexingcapacitypolicy <- config.indexingCapacityPolicy
+      providercapacitypolicy <- config.providerCapacityPolicy
       providers <- SemanticProviderFactory.create(config.toDescriptor)
-    } yield (providers, retrievalpolicy, chunkingpolicy, indexingcapacitypolicy)) match {
-      case Consequence.Success((providers, retrievalpolicy, chunkingpolicy, indexingcapacitypolicy)) =>
+    } yield (
+      providers,
+      retrievalpolicy,
+      chunkingpolicy,
+      indexingcapacitypolicy,
+      providercapacitypolicy
+    )) match {
+      case Consequence.Success((
+        providers,
+        retrievalpolicy,
+        chunkingpolicy,
+        indexingcapacitypolicy,
+        providercapacitypolicy
+      )) =>
         new SemanticIntegrationRuntime(
           providers.rdfDb,
           providers.vectorDb,
           retrievalpolicy = retrievalpolicy,
           chunkingpolicy = chunkingpolicy,
-          indexingcapacitypolicy = indexingcapacitypolicy
+          indexingcapacitypolicy = indexingcapacitypolicy,
+          providercapacitypolicy = providercapacitypolicy
         )
       case Consequence.Failure(conclusion) => throw new IllegalArgumentException(conclusion.show)
     }

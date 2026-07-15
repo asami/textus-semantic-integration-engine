@@ -196,6 +196,20 @@ trait VectorDbProvider {
       }
     }
 
+  private[semanticintegration] def indexDocument(
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters,
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] =
+    Consequence.operationInvalid(
+      s"Vector provider $name does not implement aggregate index capacity"
+    )
+
   def replaceDataset(dataset: VectorDataset): Consequence[ProviderMutationResult]
 
   private[semanticintegration] def replaceDataset(
@@ -203,6 +217,15 @@ trait VectorDbProvider {
     indexing: SemanticIndexingParameters
   ): Consequence[ProviderMutationResult] =
     _validate_vector_documents(dataset, indexing).flatMap(_ => replaceDataset(dataset))
+
+  private[semanticintegration] def replaceDataset(
+    dataset: VectorDataset,
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters
+  ): Consequence[ProviderMutationResult] =
+    Consequence.operationInvalid(
+      s"Vector provider $name does not implement aggregate dataset capacity"
+    )
 
   def removeDataset(datasetid: String): Consequence[ProviderMutationResult]
 
@@ -260,6 +283,28 @@ trait VectorDbProvider {
     uri: Option[String],
     content: Option[String],
     indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters,
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] =
+    indexDocument(
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      indexing,
+      providercapacity,
+      metadata
+    )
+
+  private[semanticintegration] def indexDocument(
+    invocation: ProviderInvocation,
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    indexing: SemanticIndexingParameters,
     metadata: Option[String]
   ): Consequence[IndexDocumentResult] =
     indexDocument(
@@ -285,6 +330,14 @@ trait VectorDbProvider {
   ): Consequence[ProviderMutationResult] =
     replaceDataset(dataset, indexing)
 
+  private[semanticintegration] def replaceDataset(
+    invocation: ProviderInvocation,
+    dataset: VectorDataset,
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters
+  ): Consequence[ProviderMutationResult] =
+    replaceDataset(dataset, indexing, providercapacity)
+
   private[semanticintegration] def removeDataset(
     invocation: ProviderInvocation,
     datasetid: String
@@ -307,6 +360,21 @@ trait VectorDbProvider {
   ): JobResult =
     rebuild(sourceid, chunksize, overlap)
 
+  private[semanticintegration] def rebuild(
+    sourceid: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters
+  ): JobResult =
+    JobResult("semantic-index-not-started", "invalid", 0)
+
+  private[semanticintegration] def rebuild(
+    invocation: ProviderInvocation,
+    sourceid: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters
+  ): JobResult =
+    rebuild(sourceid, indexing, providercapacity)
+
   private def _validate_vector_documents(
     dataset: VectorDataset,
     indexing: SemanticIndexingParameters
@@ -314,4 +382,5 @@ trait VectorDbProvider {
     dataset.documents.foldLeft(Consequence.success(())) { (z, document) =>
       z.flatMap(_ => indexing.validateContent(document.content))
     }
+
 }

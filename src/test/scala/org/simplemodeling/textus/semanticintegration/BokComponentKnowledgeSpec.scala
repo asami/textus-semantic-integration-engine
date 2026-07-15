@@ -29,13 +29,15 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   InMemoryVectorDbProvider,
   ProviderMutationResult,
   ProviderStatus,
+  SemanticIndexingParameters,
+  SemanticProviderCapacityParameters,
   VectorDataset,
   VectorDbProvider
 }
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 class BokComponentKnowledgeSpec
@@ -279,6 +281,19 @@ class BokComponentKnowledgeSpec
         Consequence.failure("simulated vector replace failure")
       } else {
         delegate.replaceDataset(dataset)
+      }
+    }
+
+    private[semanticintegration] override def replaceDataset(
+      dataset: VectorDataset,
+      indexing: SemanticIndexingParameters,
+      providercapacity: SemanticProviderCapacityParameters
+    ): Consequence[ProviderMutationResult] = synchronized {
+      if (_replace_failures > 0) {
+        _replace_failures -= 1
+        Consequence.failure("simulated vector replace failure")
+      } else {
+        delegate.replaceDataset(dataset, indexing, providercapacity)
       }
     }
 

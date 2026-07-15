@@ -144,6 +144,7 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
 
   private var _sources: Map[String, SemanticSource] = Map.empty
   private var _chunks: Vector[SemanticChunk] = Vector.empty
+  private var _indexed_documents: Map[String, (String, Int)] = Map.empty
   private var _datasets: Map[String, VectorDataset] = Map.empty
   private var _dataset_chunks: Map[String, Vector[SemanticChunk]] = Map.empty
   private val _rebuild_sequence = new AtomicLong(0L)
@@ -154,7 +155,7 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       kind = "vector",
       readiness = ProviderStatus.READY,
       detail = detail.map(_ =>
-        s"sources=${_sources.size}, chunks=${_all_chunks.size}, datasets=${_datasets.size}"
+        s"sources=${_sources.size}, chunks=${_all_chunks.size}, datasets=${_datasets.size}, documents=${_provider_document_count(_indexed_documents, _datasets)}"
       )
     )
   }
@@ -183,6 +184,7 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       chunksize.getOrElse(800),
       overlap.getOrElse(100),
       metadata,
+      None,
       None
     )
   }
@@ -205,7 +207,32 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       indexing.chunkSize,
       indexing.overlap,
       metadata,
-      Some(indexing)
+      Some(indexing),
+      None
+    )
+  }
+
+  private[semanticintegration] override def indexDocument(
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters,
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] = synchronized {
+    _index_document(
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      indexing.chunkSize,
+      indexing.overlap,
+      metadata,
+      Some(indexing),
+      Some(providercapacity)
     )
   }
 
@@ -218,7 +245,8 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
     chunksize: Int,
     overlap: Int,
     metadata: Option[String],
-    indexing: Option[SemanticIndexingParameters]
+    indexing: Option[SemanticIndexingParameters],
+    providercapacity: Option[SemanticProviderCapacityParameters]
   ): Consequence[IndexDocumentResult] = {
     val resolved = content
       .filter(_.trim.nonEmpty)
@@ -229,12 +257,30 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
 
     resolved match {
       case Some(source) =>
-        indexing.fold(Consequence.success(()))(_.validateContent(source.content)).map { _ =>
+        indexing.fold(Consequence.success(()))(_.validateContent(source.content)).flatMap { _ =>
           val docid = documentid.filter(_.nonEmpty).getOrElse(source.sourceId)
           val nextchunks = _chunk(source, docid, chunksize, overlap)
-          _chunks = _chunks.filterNot(c => c.documentId == docid || c.sourceId == source.sourceId) ++ nextchunks
-          _sources = _sources.updated(source.sourceId, source)
-          IndexDocumentResult(docid, nextchunks.size, "indexed")
+          val retainedchunks = _chunks.filterNot(c =>
+            c.documentId == docid || c.sourceId == source.sourceId
+          )
+          val retaineddocuments = _indexed_documents.filterNot { case (id, (sourceid, _)) =>
+            id == docid || sourceid == source.sourceId
+          }
+          val nextdocuments = retaineddocuments.updated(
+            docid,
+            source.sourceId -> nextchunks.size
+          )
+          _validate_provider_capacity(
+            nextdocuments,
+            _datasets,
+            _dataset_chunks,
+            providercapacity
+          ).map { _ =>
+            _chunks = retainedchunks ++ nextchunks
+            _indexed_documents = nextdocuments
+            _sources = _sources.updated(source.sourceId, source)
+            IndexDocumentResult(docid, nextchunks.size, "indexed")
+          }
         }
       case None =>
         Consequence.failure(s"Source not found: $sourceid")
@@ -251,18 +297,49 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
   ): Consequence[ProviderMutationResult] = synchronized {
     dataset.documents.foldLeft(Consequence.success(())) { (z, document) =>
       z.flatMap(_ => indexing.validateContent(document.content))
-    }.flatMap(_ => _replace_dataset(dataset, indexing.chunkSize, indexing.overlap))
+    }.flatMap(_ => _replace_dataset(dataset, indexing.chunkSize, indexing.overlap, None))
+  }
+
+  private[semanticintegration] override def replaceDataset(
+    dataset: VectorDataset,
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters
+  ): Consequence[ProviderMutationResult] = synchronized {
+    dataset.documents.foldLeft(Consequence.success(())) { (z, document) =>
+      z.flatMap(_ => indexing.validateContent(document.content))
+    }.flatMap(_ => _replace_dataset(
+      dataset,
+      indexing.chunkSize,
+      indexing.overlap,
+      Some(providercapacity)
+    ))
   }
 
   private def _replace_dataset(
     dataset: VectorDataset,
     chunksize: Int,
-    overlap: Int
+    overlap: Int,
+    providercapacity: Option[SemanticProviderCapacityParameters] = None
   ): Consequence[ProviderMutationResult] = {
     val chunks = _chunks_for_dataset(dataset, chunksize, overlap)
-    _datasets = _datasets.updated(dataset.datasetId, dataset)
-    _dataset_chunks = _dataset_chunks.updated(dataset.datasetId, chunks)
-    Consequence.success(ProviderMutationResult(dataset.datasetId, "replaced", dataset.documents.size))
+    val nextdatasets = _datasets.updated(dataset.datasetId, dataset)
+    val nextdatasetchunks = _dataset_chunks.updated(dataset.datasetId, chunks)
+    val datasetvalidation = providercapacity.fold(Consequence.success(()))(
+      _.validateDataset(dataset.documents.size, chunks.size)
+    )
+    for {
+      _ <- datasetvalidation
+      _ <- _validate_provider_capacity(
+        _indexed_documents,
+        nextdatasets,
+        nextdatasetchunks,
+        providercapacity
+      )
+    } yield {
+      _datasets = nextdatasets
+      _dataset_chunks = nextdatasetchunks
+      ProviderMutationResult(dataset.datasetId, "replaced", dataset.documents.size)
+    }
   }
 
   override def removeDataset(datasetid: String): Consequence[ProviderMutationResult] = synchronized {
@@ -296,7 +373,7 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
     chunksize: Option[Int],
     overlap: Option[Int]
   ): JobResult =
-    _rebuild(_next_rebuild_job_id(), sourceid, chunksize, overlap)
+    _rebuild(_next_rebuild_job_id(), sourceid, chunksize, overlap, None, None)
 
   private[semanticintegration] override def rebuild(
     invocation: ProviderInvocation,
@@ -308,14 +385,47 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       s"semantic-index-${invocation.executioncontext.idGeneration.opaqueId("semantic-index-rebuild")}",
       sourceid,
       chunksize,
-      overlap
+      overlap,
+      None,
+      None
+    )
+
+  private[semanticintegration] override def rebuild(
+    sourceid: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters
+  ): JobResult =
+    _rebuild(
+      _next_rebuild_job_id(),
+      sourceid,
+      Some(indexing.chunkSize),
+      Some(indexing.overlap),
+      Some(indexing),
+      Some(providercapacity)
+    )
+
+  private[semanticintegration] override def rebuild(
+    invocation: ProviderInvocation,
+    sourceid: Option[String],
+    indexing: SemanticIndexingParameters,
+    providercapacity: SemanticProviderCapacityParameters
+  ): JobResult =
+    _rebuild(
+      s"semantic-index-${invocation.executioncontext.idGeneration.opaqueId("semantic-index-rebuild")}",
+      sourceid,
+      Some(indexing.chunkSize),
+      Some(indexing.overlap),
+      Some(indexing),
+      Some(providercapacity)
     )
 
   private def _rebuild(
     jobid: String,
     sourceid: Option[String],
     chunksize: Option[Int],
-    overlap: Option[Int]
+    overlap: Option[Int],
+    indexing: Option[SemanticIndexingParameters],
+    providercapacity: Option[SemanticProviderCapacityParameters]
   ): JobResult = synchronized {
     val targets = sourceid match {
       case Some(id) => _sources.get(id).toVector
@@ -325,11 +435,20 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       _chunk(source, source.sourceId, chunksize.getOrElse(800), overlap.getOrElse(100))
     }
     val targetids = targets.map(_.sourceId).toSet
-    _chunks =
+    val nextchunks =
       if (sourceid.isDefined)
         _chunks.filterNot(c => targetids.contains(c.sourceId)) ++ rebuilt
       else
         rebuilt
+    val rebuiltcounts = rebuilt.groupMapReduce(_.sourceId)(_ => 1)(_ + _)
+    val rebuiltdocuments = targets.map { source =>
+      source.sourceId -> (source.sourceId -> rebuiltcounts.getOrElse(source.sourceId, 0))
+    }.toMap
+    val nextdocuments =
+      if (sourceid.isDefined)
+        _indexed_documents.filterNot { case (_, (id, _)) => targetids.contains(id) } ++ rebuiltdocuments
+      else
+        rebuiltdocuments
     val datasets = sourceid match {
       case Some(id) => _datasets.get(id).toVector
       case None => _datasets.values.toVector
@@ -339,12 +458,43 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
       chunksize.getOrElse(800),
       overlap.getOrElse(100)
     ))
-    _dataset_chunks =
+    val nextdatasetchunks =
       if (sourceid.isDefined)
         _dataset_chunks ++ datasetchunks
       else
         datasetchunks.toMap
-    JobResult(jobid, "rebuilt", rebuilt.size + datasetchunks.map(_._2.size).sum)
+    val documentvalidation = indexing.fold(Consequence.success(())) { parameters =>
+      (targets.map(_.content) ++ datasets.flatMap(_.documents.map(_.content))).foldLeft(
+        Consequence.success(())
+      ) { (z, content) => z.flatMap(_ => parameters.validateContent(content)) }
+    }
+    val datasetvalidation = providercapacity.fold(Consequence.success(())) { capacity =>
+      datasets.foldLeft(Consequence.success(())) { (z, dataset) =>
+        z.flatMap(_ => capacity.validateDataset(
+          dataset.documents.size,
+          nextdatasetchunks.getOrElse(dataset.datasetId, Vector.empty).size
+        ))
+      }
+    }
+    val validation = for {
+      _ <- documentvalidation
+      _ <- datasetvalidation
+      _ <- _validate_provider_capacity(
+        nextdocuments,
+        _datasets,
+        nextdatasetchunks,
+        providercapacity
+      )
+    } yield ()
+    validation match {
+      case Consequence.Success(_) =>
+        _chunks = nextchunks
+        _indexed_documents = nextdocuments
+        _dataset_chunks = nextdatasetchunks
+        JobResult(jobid, "rebuilt", rebuilt.size + datasetchunks.map(_._2.size).sum)
+      case Consequence.Failure(_) =>
+        JobResult(jobid, "invalid", 0)
+    }
   }
 
   private def _next_rebuild_job_id(): String =
@@ -352,6 +502,45 @@ final class InMemoryVectorDbProvider extends VectorDbProvider {
 
   private def _all_chunks: Vector[SemanticChunk] =
     _chunks ++ _dataset_chunks.valuesIterator.flatten.toVector
+
+  private def _validate_provider_capacity(
+    indexeddocuments: Map[String, (String, Int)],
+    datasets: Map[String, VectorDataset],
+    datasetchunks: Map[String, Vector[SemanticChunk]],
+    capacity: Option[SemanticProviderCapacityParameters]
+  ): Consequence[Unit] =
+    capacity.fold(Consequence.success(())) { parameters =>
+      datasets.foldLeft(Consequence.success(())) { case (z, (datasetid, dataset)) =>
+        z.flatMap(_ => parameters.validateDataset(
+          dataset.documents.size,
+          datasetchunks.getOrElse(datasetid, Vector.empty).size
+        ))
+      }.flatMap(_ => parameters.validateProvider(
+        _provider_document_count(indexeddocuments, datasets),
+        _provider_chunk_count(indexeddocuments, datasetchunks)
+      ))
+    }
+
+  private def _provider_document_count(
+    indexeddocuments: Map[String, (String, Int)],
+    datasets: Map[String, VectorDataset]
+  ): Int =
+    _bounded_count(
+      indexeddocuments.size.toLong +
+        datasets.valuesIterator.map(_.documents.size.toLong).sum
+    )
+
+  private def _provider_chunk_count(
+    indexeddocuments: Map[String, (String, Int)],
+    datasetchunks: Map[String, Vector[SemanticChunk]]
+  ): Int =
+    _bounded_count(
+      indexeddocuments.valuesIterator.map(_._2.toLong).sum +
+        datasetchunks.valuesIterator.map(_.size.toLong).sum
+    )
+
+  private def _bounded_count(count: Long): Int =
+    count.min(Int.MaxValue.toLong).toInt
 
   private def _chunks_for_dataset(
     dataset: VectorDataset,

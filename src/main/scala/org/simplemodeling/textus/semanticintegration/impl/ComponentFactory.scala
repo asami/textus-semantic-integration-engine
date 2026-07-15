@@ -71,6 +71,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   SemanticChunkingPolicy,
   SemanticIndexingCapacityPolicy,
   SemanticIndexingParameters,
+  SemanticProviderCapacityParameters,
+  SemanticProviderCapacityPolicy,
   SemanticRetrievalPolicy
 }
 
@@ -157,6 +159,34 @@ final class ComponentFactory private[semanticintegration] (
               )
               indexing <- policy.resolve(chunking, content)
             } yield indexing
+
+          override def resolveProviderCapacity(
+            configured: SemanticProviderCapacityPolicy
+          ): Consequence[SemanticProviderCapacityParameters] =
+            for {
+              maximumdocumentsperdataset <- _provider_config_int(
+                "textus.sie.indexing.maximum-documents-per-dataset",
+                SemanticProviderCapacityPolicy.default.maximumDocumentsPerDataset
+              )
+              maximumchunksperdataset <- _provider_config_int(
+                "textus.sie.indexing.maximum-chunks-per-dataset",
+                SemanticProviderCapacityPolicy.default.maximumChunksPerDataset
+              )
+              maximumproviderdocuments <- _provider_config_int(
+                "textus.sie.indexing.maximum-provider-documents",
+                SemanticProviderCapacityPolicy.default.maximumProviderDocuments
+              )
+              maximumproviderchunks <- _provider_config_int(
+                "textus.sie.indexing.maximum-provider-chunks",
+                SemanticProviderCapacityPolicy.default.maximumProviderChunks
+              )
+              policy <- SemanticProviderCapacityPolicy.create(
+                maximumdocumentsperdataset,
+                maximumchunksperdataset,
+                maximumproviderdocuments,
+                maximumproviderchunks
+              )
+            } yield policy.parameters
 
           override def resolveRetrievalLimit(
             requested: Option[Int],

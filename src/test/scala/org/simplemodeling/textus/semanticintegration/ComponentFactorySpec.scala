@@ -493,6 +493,48 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         Then("the Vector provider revalidates the resolved source before mutation")
         response.isSuccess shouldBe false
       }
+
+      "reject provider document capacity through the ActionCall execution policy" in {
+        import SemanticIntegrationEngineComponent.SemanticRetrievalService.*
+
+        Given("two source documents and an execution policy admitting only one")
+        val factory = new impl.ComponentFactory()
+        val execution = new HttpExecution().context
+        execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+          List(
+            Property("textus.sie.indexing.maximum-documents-per-dataset", "1", None),
+            Property("textus.sie.indexing.maximum-chunks-per-dataset", "10", None),
+            Property("textus.sie.indexing.maximum-provider-documents", "1", None),
+            Property("textus.sie.indexing.maximum-provider-chunks", "10", None)
+          ),
+          "provider",
+          None
+        ))
+        val component = SemanticIntegrationEngineComponent()
+
+        def _index_(sourceid: String): Boolean = {
+          val action = IndexDocumentRequest.unsafeForTest(
+            null,
+            Record.dataAuto(
+              "sourceId" -> sourceid,
+              "content" -> "bounded provider document"
+            )
+          )
+          val core = ActionCall.Core(action, execution, Some(component), None)
+          factory.SemanticRetrieval
+            .createIndexDocumentActionCall(core, action)
+            .execute()
+            .isSuccess
+        }
+
+        When("both documents are indexed through generated ActionCalls")
+        val first = _index_("provider-capacity-1")
+        val second = _index_("provider-capacity-2")
+
+        Then("the second mutation is rejected by the CNCF-resolved provider maximum")
+        first shouldBe true
+        second shouldBe false
+      }
     }
   }
 

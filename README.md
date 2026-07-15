@@ -88,9 +88,17 @@ environment variables:
   `TEXTUS_SIE_INDEXING_MAXIMUM_DOCUMENT_CHARACTERS`
 - `textus.sie.indexing.maximum-chunks-per-document` /
   `TEXTUS_SIE_INDEXING_MAXIMUM_CHUNKS_PER_DOCUMENT`
+- `textus.sie.indexing.maximum-documents-per-dataset` /
+  `TEXTUS_SIE_INDEXING_MAXIMUM_DOCUMENTS_PER_DATASET`
+- `textus.sie.indexing.maximum-chunks-per-dataset` /
+  `TEXTUS_SIE_INDEXING_MAXIMUM_CHUNKS_PER_DATASET`
+- `textus.sie.indexing.maximum-provider-documents` /
+  `TEXTUS_SIE_INDEXING_MAXIMUM_PROVIDER_DOCUMENTS`
+- `textus.sie.indexing.maximum-provider-chunks` /
+  `TEXTUS_SIE_INDEXING_MAXIMUM_PROVIDER_CHUNKS`
 
-The retrieval, chunking, and per-document indexing defaults and supported
-bounds are defined in
+The retrieval, chunking, per-document indexing, and aggregate provider-capacity
+defaults and supported bounds are defined in
 `docs/spec/semantic-retrieval-operational-bounds.md`. CAR/SAR ActionCalls use
 CNCF resolved parameters for these values; the standalone property/environment
 loader is not consulted during an ActionCall.
