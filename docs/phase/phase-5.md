@@ -652,6 +652,27 @@ Provider connection security progress recorded on 2026-07-16 JST:
   passed 1,754 tests across 240 suites. The CNCF redirect specification also
   passed independently before the updated `0.5.1-SNAPSHOT` was published
   locally for downstream SIE validation.
-- `P5-33` remains open until opaque credential references are resolved from the
-  CNCF execution environment and provider-specific authentication headers are
-  injected without entering diagnostics.
+- At this checkpoint, opaque credential resolution and authenticated header
+  injection remained the next `P5-33` slice.
+
+Provider authentication progress recorded on 2026-07-16 JST:
+
+- `ProviderCredentialReference` accepts bounded
+  `config-key/textus.sie.provider-secret.<provider>` references;
+  `ProviderAuthentication` supports bearer, Basic, and API-key schemes without
+  carrying raw credential values. The fixed namespace is always covered by CNCF
+  sensitive-key redaction.
+- `ProviderAuthenticationHeaders` authorizes the exact configured provider
+  origin before delegating credential resolution to `ProviderExecutionControl`,
+  then injects the header only into the execution-aware Fuseki or Chroma
+  transport request. Every retry attempt re-resolves its credential.
+- Authenticated direct compatibility calls fail before transport when no
+  `ProviderInvocation` is available. Missing, invalid, and cross-origin failures
+  omit both credential references and values.
+- Focused provider authentication, endpoint security, adapter resilience, and
+  runtime invocation validation passed 20 tests across four suites; complete
+  repository validation passed 120 tests across 20 suites.
+- `P5-33` remains open. Operator configuration must carry the non-secret
+  provider authentication binding, and ActionCall must construct and use the
+  execution-aware provider invocation before authenticated public CAR
+  operations are supported.

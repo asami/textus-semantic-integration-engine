@@ -3,9 +3,10 @@
 ## Status
 
 This document defines the Phase 5 provider connection security contract under
-`P5-33`. Endpoint transport and outbound-origin enforcement are implemented.
-Credential reference resolution and authenticated header injection remain open,
-so `P5-33` is not complete yet.
+`P5-33`. Endpoint transport, outbound-origin enforcement, opaque credential
+resolution, and execution-aware authenticated header injection are implemented.
+ActionCall invocation and operator configuration binding remain open, so
+`P5-33` is not complete yet.
 
 ## Endpoint Policy
 
@@ -51,9 +52,27 @@ by an opaque reference, resolved from the CNCF execution environment at the
 provider call boundary, and converted to an outbound authentication header only
 for the selected provider origin.
 
-The opaque reference model, resolver, and authenticated header injection are the
-next `P5-33` slice. Until that slice is implemented, authenticated Fuseki or
-Chroma endpoints are not claimed as supported by this CAR.
+- Credential references use
+  `config-key/textus.sie.provider-secret.<provider>` and never carry the
+  credential value. The fixed secret namespace also makes CNCF diagnostic
+  redaction independent of an operator-chosen key name.
+- Bearer, Basic, and API-key schemes map to `Authorization: Bearer`,
+  `Authorization: Basic`, and `X-Api-Key` respectively.
+- SIE delegates resolution to `ProviderExecutionControl`; it does not read CNCF
+  resolved parameters, ambient JVM properties, or environment variables. The
+  ActionCall binding must construct this control through CNCF internal DSL.
+- Resolution happens after exact-origin authorization and immediately before
+  each provider transport attempt, including retries. Direct compatibility calls
+  with authentication configured fail closed when no provider invocation is
+  available.
+- Missing, unavailable, invalid, and cross-origin outcomes do not disclose the
+  credential reference or value.
+
+The remaining `P5-33` slice must bind non-secret provider authentication metadata
+through operator configuration and make ActionCall construct the provider
+invocation used by CAR operations. Until that slice is implemented,
+authenticated Fuseki or Chroma endpoints are not claimed as operational through
+the public CAR surface.
 
 ## Evidence
 
@@ -69,3 +88,13 @@ Chroma endpoints are not claimed as supported by this CAR.
 
 `HttpDriverSpec` verifies that the CNCF URL-connection driver preserves a 307
 response and performs no target request when `http.follow-redirects=false`.
+
+`ProviderAuthenticationSpec` verifies:
+
+- all three supported schemes from an opaque execution-control resolver;
+- rejection of credential references outside the fixed secret namespace;
+- exact-origin authorization before credential resolution;
+- missing and invalid credential redaction;
+- provider-owned Fuseki and Chroma header injection on execution-aware calls;
+- credential re-resolution for every retry attempt;
+- fail-closed compatibility calls without an execution context.

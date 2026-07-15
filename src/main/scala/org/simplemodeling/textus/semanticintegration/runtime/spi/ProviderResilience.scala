@@ -5,7 +5,7 @@ import org.goldenport.{Conclusion, Consequence}
 
 /*
  * @since   Jul. 15, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ProviderResiliencePolicy private (
@@ -262,6 +262,11 @@ private[semanticintegration] trait ProviderExecutionControl {
   def currentInstant: Instant
 
   def awaitDelay(duration: Duration): Consequence[Unit]
+
+  def resolveCredential(configkey: String): Consequence[String] =
+    Consequence.securityAuthenticationRequired(
+      "Provider authentication credential resolution is unavailable"
+    )
 }
 
 private[semanticintegration] enum ProviderExecutionOutcome {

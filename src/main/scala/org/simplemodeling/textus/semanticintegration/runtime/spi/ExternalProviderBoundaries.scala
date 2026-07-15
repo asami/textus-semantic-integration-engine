@@ -26,7 +26,8 @@ final case class FusekiRdfDbConfig(
   dataset: String = "ds",
   timeoutSeconds: Int = 5,
   resiliencePolicy: ProviderResiliencePolicy = ProviderResiliencePolicy.default,
-  endpointSecurityPolicy: ProviderEndpointSecurityPolicy = ProviderEndpointSecurityPolicy.default
+  endpointSecurityPolicy: ProviderEndpointSecurityPolicy = ProviderEndpointSecurityPolicy.default,
+  authentication: Option[ProviderAuthentication] = None
 ) {
   def effectiveResiliencePolicy: ProviderResiliencePolicy =
     resiliencePolicy.withTimeoutSeconds(timeoutSeconds).TAKE
@@ -64,13 +65,14 @@ final class FusekiRdfDbProvider private[semanticintegration] (
     val providerdetail = s"endpoint=${_endpoint.origin}, dataset=${config.dataset}"
     invocation match {
       case Some(x) =>
-        _http_executor.healthStatus(
+        _http_executor.healthStatusResolving(
           x.control,
           x.executioncontext,
           _dataset_url,
           name,
           "rdf",
-          providerdetail
+          providerdetail,
+          () => _authentication_headers(invocation, _dataset_url)
         )
       case None =>
         ProviderAvailability.directStatus(
@@ -348,10 +350,17 @@ final class FusekiRdfDbProvider private[semanticintegration] (
   ): Consequence[String] =
     invocation match {
       case Some(x) =>
-        _http_executor.get(x.control, x.executioncontext, url)
+        _http_executor.getResolving(
+          x.control,
+          x.executioncontext,
+          url,
+          () => _authentication_headers(invocation, url)
+        )
       case None =>
-        SemanticHttp.get(url, timeoutseconds = config.timeoutSeconds)
-          .flatMap(_.requireSuccess(url))
+        _authentication_headers(invocation, url).flatMap { headers =>
+          SemanticHttp.get(url, headers, config.timeoutSeconds)
+            .flatMap(_.requireSuccess(url))
+        }
     }
 
   private def _http_post(
@@ -361,15 +370,36 @@ final class FusekiRdfDbProvider private[semanticintegration] (
     contenttype: String,
     accept: String
   ): Consequence[String] = {
-    val headers = Map("Content-Type" -> contenttype, "Accept" -> accept)
+    val baseheaders = Map("Content-Type" -> contenttype, "Accept" -> accept)
     invocation match {
       case Some(x) =>
-        _http_executor.post(x.control, x.executioncontext, url, body, headers)
+        _http_executor.postResolving(
+          x.control,
+          x.executioncontext,
+          url,
+          body,
+          () => _authentication_headers(invocation, url).map(baseheaders ++ _)
+        )
       case None =>
-        SemanticHttp.post(url, body, headers, config.timeoutSeconds)
-          .flatMap(_.requireSuccess(url))
+        _authentication_headers(invocation, url).flatMap { authenticationheaders =>
+          val headers = baseheaders ++ authenticationheaders
+          SemanticHttp.post(url, body, headers, config.timeoutSeconds)
+            .flatMap(_.requireSuccess(url))
+        }
     }
   }
+
+  private def _authentication_headers(
+    invocation: Option[ProviderInvocation],
+    url: String
+  ): Consequence[Map[String, String]] =
+    ProviderAuthenticationHeaders.forRequest(
+      config.authentication,
+      _endpoint,
+      url,
+      name,
+      invocation
+    )
 }
 
 final case class ChromaVectorDbConfig(
@@ -377,7 +407,8 @@ final case class ChromaVectorDbConfig(
   collection: String = "simplemodeling",
   timeoutSeconds: Int = 5,
   resiliencePolicy: ProviderResiliencePolicy = ProviderResiliencePolicy.default,
-  endpointSecurityPolicy: ProviderEndpointSecurityPolicy = ProviderEndpointSecurityPolicy.default
+  endpointSecurityPolicy: ProviderEndpointSecurityPolicy = ProviderEndpointSecurityPolicy.default,
+  authentication: Option[ProviderAuthentication] = None
 ) {
   def effectiveResiliencePolicy: ProviderResiliencePolicy =
     resiliencePolicy.withTimeoutSeconds(timeoutSeconds).TAKE
@@ -417,13 +448,14 @@ final class ChromaVectorDbProvider private[semanticintegration] (
     val providerdetail = s"endpoint=${_endpoint.origin}, collection=${config.collection}"
     invocation match {
       case Some(x) =>
-        _http_executor.healthStatus(
+        _http_executor.healthStatusResolving(
           x.control,
           x.executioncontext,
           url,
           name,
           "vector",
-          providerdetail
+          providerdetail,
+          () => _authentication_headers(invocation, url)
         )
       case None =>
         ProviderAvailability.directStatus(
@@ -719,10 +751,17 @@ final class ChromaVectorDbProvider private[semanticintegration] (
   ): Consequence[String] =
     invocation match {
       case Some(x) =>
-        _http_executor.get(x.control, x.executioncontext, url)
+        _http_executor.getResolving(
+          x.control,
+          x.executioncontext,
+          url,
+          () => _authentication_headers(invocation, url)
+        )
       case None =>
-        SemanticHttp.get(url, timeoutseconds = config.timeoutSeconds)
-          .flatMap(_.requireSuccess(url))
+        _authentication_headers(invocation, url).flatMap { headers =>
+          SemanticHttp.get(url, headers, config.timeoutSeconds)
+            .flatMap(_.requireSuccess(url))
+        }
     }
 
   private def _http_post(
@@ -732,15 +771,36 @@ final class ChromaVectorDbProvider private[semanticintegration] (
     contenttype: String,
     accept: String
   ): Consequence[String] = {
-    val headers = Map("Content-Type" -> contenttype, "Accept" -> accept)
+    val baseheaders = Map("Content-Type" -> contenttype, "Accept" -> accept)
     invocation match {
       case Some(x) =>
-        _http_executor.post(x.control, x.executioncontext, url, body, headers)
+        _http_executor.postResolving(
+          x.control,
+          x.executioncontext,
+          url,
+          body,
+          () => _authentication_headers(invocation, url).map(baseheaders ++ _)
+        )
       case None =>
-        SemanticHttp.post(url, body, headers, config.timeoutSeconds)
-          .flatMap(_.requireSuccess(url))
+        _authentication_headers(invocation, url).flatMap { authenticationheaders =>
+          val headers = baseheaders ++ authenticationheaders
+          SemanticHttp.post(url, body, headers, config.timeoutSeconds)
+            .flatMap(_.requireSuccess(url))
+        }
     }
   }
+
+  private def _authentication_headers(
+    invocation: Option[ProviderInvocation],
+    url: String
+  ): Consequence[Map[String, String]] =
+    ProviderAuthenticationHeaders.forRequest(
+      config.authentication,
+      _endpoint,
+      url,
+      name,
+      invocation
+    )
 }
 
 final case class SemanticProviderDescriptor(
@@ -752,7 +812,9 @@ final case class SemanticProviderDescriptor(
   chromaCollection: String = "simplemodeling",
   timeoutSeconds: Int = 5,
   resiliencePolicy: ProviderResiliencePolicy = ProviderResiliencePolicy.default,
-  endpointSecurityPolicy: ProviderEndpointSecurityPolicy = ProviderEndpointSecurityPolicy.default
+  endpointSecurityPolicy: ProviderEndpointSecurityPolicy = ProviderEndpointSecurityPolicy.default,
+  fusekiAuthentication: Option[ProviderAuthentication] = None,
+  chromaAuthentication: Option[ProviderAuthentication] = None
 ) {
   def effectiveResiliencePolicy: ProviderResiliencePolicy =
     resiliencePolicy.withTimeoutSeconds(timeoutSeconds).TAKE
@@ -783,7 +845,8 @@ object SemanticProviderFactory {
           dataset = descriptor.fusekiDataset,
           timeoutSeconds = descriptor.timeoutSeconds,
           resiliencePolicy = descriptor.effectiveResiliencePolicy,
-          endpointSecurityPolicy = descriptor.endpointSecurityPolicy
+          endpointSecurityPolicy = descriptor.endpointSecurityPolicy,
+          authentication = descriptor.fusekiAuthentication
         )
         config.validatedEndpoint.map(_ => new FusekiRdfDbProvider(config): RdfDbProvider)
       case other =>
@@ -800,7 +863,8 @@ object SemanticProviderFactory {
           collection = descriptor.chromaCollection,
           timeoutSeconds = descriptor.timeoutSeconds,
           resiliencePolicy = descriptor.effectiveResiliencePolicy,
-          endpointSecurityPolicy = descriptor.endpointSecurityPolicy
+          endpointSecurityPolicy = descriptor.endpointSecurityPolicy,
+          authentication = descriptor.chromaAuthentication
         )
         config.validatedEndpoint.map(_ => new ChromaVectorDbProvider(config): VectorDbProvider)
       case other =>

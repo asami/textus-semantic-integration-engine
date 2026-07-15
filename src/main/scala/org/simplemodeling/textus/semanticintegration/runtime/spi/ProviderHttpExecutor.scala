@@ -9,7 +9,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 
 /*
  * @since   Jul. 15, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 private[semanticintegration] enum ProviderHttpMethod {
@@ -69,7 +69,27 @@ private[semanticintegration] final class ProviderHttpExecutor(
     url: String,
     name: String,
     kind: String,
-    detail: String
+    detail: String,
+    headers: Map[String, String] = Map.empty
+  ): ProviderStatus =
+    healthStatusResolving(
+      control,
+      executioncontext,
+      url,
+      name,
+      kind,
+      detail,
+      () => Consequence.success(headers)
+    )
+
+  def healthStatusResolving(
+    control: ProviderExecutionControl,
+    executioncontext: ExecutionContext,
+    url: String,
+    name: String,
+    kind: String,
+    detail: String,
+    headers: () => Consequence[Map[String, String]]
   ): ProviderStatus = {
     _execute(
       control,
@@ -77,7 +97,7 @@ private[semanticintegration] final class ProviderHttpExecutor(
       ProviderHttpMethod.Get,
       url,
       None,
-      Map.empty
+      headers
     ) match {
       case Consequence.Success(_) =>
         ()
@@ -96,6 +116,14 @@ private[semanticintegration] final class ProviderHttpExecutor(
     url: String,
     headers: Map[String, String] = Map.empty
   ): Consequence[String] =
+    getResolving(control, executioncontext, url, () => Consequence.success(headers))
+
+  def getResolving(
+    control: ProviderExecutionControl,
+    executioncontext: ExecutionContext,
+    url: String,
+    headers: () => Consequence[Map[String, String]]
+  ): Consequence[String] =
     _execute(
       control,
       executioncontext,
@@ -112,6 +140,21 @@ private[semanticintegration] final class ProviderHttpExecutor(
     body: String,
     headers: Map[String, String]
   ): Consequence[String] =
+    postResolving(
+      control,
+      executioncontext,
+      url,
+      body,
+      () => Consequence.success(headers)
+    )
+
+  def postResolving(
+    control: ProviderExecutionControl,
+    executioncontext: ExecutionContext,
+    url: String,
+    body: String,
+    headers: () => Consequence[Map[String, String]]
+  ): Consequence[String] =
     _execute(
       control,
       executioncontext,
@@ -127,21 +170,23 @@ private[semanticintegration] final class ProviderHttpExecutor(
     method: ProviderHttpMethod,
     url: String,
     body: Option[String],
-    headers: Map[String, String]
+    headers: () => Consequence[Map[String, String]]
   ): Consequence[String] =
     _executor.executeObserved(
       control,
       ProviderFailureDisposition.classify,
       _availability.observe
     ) { (_, timeout) =>
-      val request = ProviderHttpRequest(
-        method,
-        url,
-        body,
-        headers,
-        Math.toIntExact(timeout.toSeconds),
-        executioncontext
-      )
-      transport.execute(request).flatMap(_.requireSuccess(url))
+      headers().flatMap { resolvedheaders =>
+        val request = ProviderHttpRequest(
+          method,
+          url,
+          body,
+          resolvedheaders,
+          Math.toIntExact(timeout.toSeconds),
+          executioncontext
+        )
+        transport.execute(request).flatMap(_.requireSuccess(url))
+      }
     }
 }

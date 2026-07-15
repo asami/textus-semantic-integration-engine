@@ -14,7 +14,10 @@ final case class ProviderEndpoint(
   baseUrl: String,
   origin: String,
   isLoopback: Boolean
-)
+) {
+  def authorizes(requesturl: String): Boolean =
+    ProviderEndpointSecurityPolicy.canonicalOrigin(requesturl).contains(origin)
+}
 
 final case class ProviderEndpointSecurityPolicy(
   allowedOrigins: Set[String] = Set.empty,
@@ -142,6 +145,15 @@ final case class ProviderEndpointSecurityPolicy(
 
 object ProviderEndpointSecurityPolicy {
   val default: ProviderEndpointSecurityPolicy = ProviderEndpointSecurityPolicy()
+
+  private[semanticintegration] def canonicalOrigin(
+    value: String
+  ): Option[String] = {
+    val policy = default
+    Try(new URI(value.trim)).toOption
+      .filter(x => policy._is_http_scheme(x.getScheme) && x.getHost != null)
+      .map(policy._canonical_origin)
+  }
 
   def forConfiguredEndpoints(
     endpoints: Vector[String]
