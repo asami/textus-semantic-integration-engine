@@ -421,3 +421,18 @@ Evidence recorded on 2026-07-15 JST:
 - The aggregate is twelve accepted-with-debt sessions on one calendar day.
   Duration, total-session, five-business-day stability, and final closure gates
   remain open. Phase 5 has not started.
+- `P45-20260715-013` tested whether a provenance UI could render a direct graph
+  edge between the exact Embedding and RDF term identities.
+- Exact definitions described complementary roles, and semantic query
+  co-retrieved both terms. The query and both entity explanation frames had
+  `rdf_concept_count=0`; every visible structured relationship was a
+  document-to-chunk `has-part` link with retrieval provenance.
+- Codex required an explicit provenance-bearing term source, predicate, and
+  target before drawing an edge. It chose separate exact-term evidence panels
+  and a co-retrieved-evidence section without inventing a relationship.
+- Six read-only SIE calls completed. Large frame display was partially
+  truncated, but required counts, relationship types, evidence, and provenance
+  remained visible. Final probes and owned-process cleanup passed.
+- The aggregate is thirteen accepted-with-debt sessions on one calendar day.
+  Duration, total-session, five-business-day stability, and final closure gates
+  remain open. Phase 5 has not started.
