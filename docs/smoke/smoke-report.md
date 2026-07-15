@@ -242,15 +242,24 @@ use `smoke-session-template.md` or linked dated notes.
   `searchTerms` and `explainTerm`; compact and enriched query responses also
   excluded JSON-LD, `headline`, `null`, and page-style metadata. Final actual
   BoK, CBD handoff, store, process, state-file, and port checks passed.
-- Local in-memory lifecycle:
-- Stores-only lifecycle:
-- Packaged-CAR lifecycle:
-- Latest `sbt test cozyBuildCar`: 81 tests passed and
-  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car` was built on
-  2026-07-15.
+- Interim local in-memory lifecycle: `SIE_BOK_FIXTURE_PROBE_OK` and
+  `SIE_MCP_DEMO_OK` passed on 2026-07-15 after the latest accepted smoke fix.
+- Interim stores-only lifecycle: `SIE_BOK_FIXTURE_PROBE_OK`,
+  `SIE_HTML_INDEX_BOUNDARY_OK`, and `KI10_SMOKE_OK` passed against reachable
+  Fuseki and Chroma-compatible stores on 2026-07-15.
+- Interim packaged-CAR lifecycle: canonical Help, Manual, OpenAPI, MCP, shared
+  fixture, and provider cleanup passed with `SIE_PACKAGED_CAR_ROUTES_OK` and
+  `SIE_PACKAGED_CAR_MCP_OK` on 2026-07-15.
+- Latest `sbt --batch test cozyBuildCAR`: 81 tests in 11 suites passed and
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car` was rebuilt on
+  2026-07-15. The CAR is 3,594,527 bytes with SHA-256
+  `c5855e6182a67ce7dc8e7c1e018d835275738f55f30c1aa914fc147e11bd56f8`.
 - Normal CAR lint: passed without failures; the source-tree
   `abi.manifest.missing` warning remains and the generated CAR descriptor
   contract passed.
+- The three-mode, full-test, build, and lint results are interim closure-grade
+  evidence. They must be rerun after the final accepted smoke activity before
+  `P45-40` and `P45-41` close.
 
 ## Setup Verification
 

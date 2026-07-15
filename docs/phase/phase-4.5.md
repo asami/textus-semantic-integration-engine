@@ -578,3 +578,35 @@ Evidence recorded on 2026-07-15 JST:
 - The aggregate is twenty accepted-with-debt sessions on one calendar day.
   The session-count minimum is met. Duration, five-business-day stability, and
   final closure gates remain open. Phase 5 has not started.
+
+## Interim Closure Validation Evidence
+
+Evidence recorded on 2026-07-15 JST after the latest accepted smoke fix:
+
+- Shell syntax passed for every script under `scripts/` and `docker/ks-14/`;
+  Python AST parsing passed for all 14 Python files in those trees.
+- The Phase 4 BoK fixture, component metadata, provider projection, retrieval,
+  and public MCP focused set passed 52 tests in five suites.
+- `scripts/demo/run-local-mcp-demo.sh` completed the in-memory lifecycle with
+  `SIE_BOK_FIXTURE_PROBE_OK` and `SIE_MCP_DEMO_OK`.
+- `docker/ks-14/scripts/run-ki10-smoke.sh` completed the stores-only lifecycle
+  with `SIE_BOK_FIXTURE_PROBE_OK`, `SIE_HTML_INDEX_BOUNDARY_OK`, and
+  `KI10_SMOKE_OK`.
+- `docker/ks-14/scripts/run-packaged-car-mcp-demo.sh` loaded the exact local
+  `textus-semantic-integration-engine:0.2.0-SNAPSHOT` CAR and completed Help,
+  Manual, OpenAPI, MCP, fixture, and provider-cleanup checks with
+  `SIE_PACKAGED_CAR_ROUTES_OK` and `SIE_PACKAGED_CAR_MCP_OK`.
+- `sbt --batch test cozyBuildCAR` passed 81 tests in 11 suites and rebuilt
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`. The artifact
+  is 3,594,527 bytes with SHA-256
+  `c5855e6182a67ce7dc8e7c1e018d835275738f55f30c1aa914fc147e11bd56f8`.
+- Normal CAR lint passed without failures. The documented project-root
+  `abi.manifest.missing` warning remains; the generated CAR descriptor contract
+  passed.
+- Lifecycle cleanup left no local CNCF listener, KS-14 CNCF container, smoke
+  state file, local-demo directory, or packaged runtime bundle. Fuseki and the
+  Chroma-compatible store remained reachable by design.
+- This is closure-grade interim evidence, not final closure evidence. `P45-40`
+  and `P45-41` remain open until the duration and stability gates close and the
+  same validation is rerun after the final accepted smoke activity. Phase 5
+  has not started.
