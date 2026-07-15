@@ -40,7 +40,9 @@ final class SemanticIntegrationRuntimeSpec
           "textus.sie.chroma.authentication.scheme" -> "api-key",
           "textus.sie.chroma.authentication.credential-reference" ->
             "config-key/textus.sie.provider-secret.chroma",
-          "textus.sie.provider.timeout-seconds" -> "1"
+          "textus.sie.provider.timeout-seconds" -> "1",
+          "textus.sie.retrieval.default-limit" -> "7",
+          "textus.sie.retrieval.maximum-limit" -> "25"
         )
 
         When("runtime configuration is loaded")
@@ -54,6 +56,8 @@ final class SemanticIntegrationRuntimeSpec
         config.chromaEndpoint shouldBe "http://127.0.0.1:18081"
         config.chromaCollection shouldBe "testcollection"
         config.timeoutSeconds shouldBe 1
+        config.retrievalDefaultLimit shouldBe 7
+        config.retrievalMaximumLimit shouldBe 25
         config.fusekiAuthentication.map(_.scheme) shouldBe Some(
           ProviderAuthenticationScheme.Bearer
         )
@@ -91,6 +95,21 @@ final class SemanticIntegrationRuntimeSpec
         Then("the rejected binding reflects neither scheme nor credential reference")
         unsupported.getMessage should not include "private-scheme"
         unsupported.getMessage should not include "provider-secret"
+      }
+
+      "rejects retrieval limits that cannot form a bounded policy" in {
+        Given("a default retrieval limit above the configured maximum")
+        val properties = Map(
+          "textus.sie.retrieval.default-limit" -> "11",
+          "textus.sie.retrieval.maximum-limit" -> "10"
+        )
+
+        When("standalone runtime configuration is loaded")
+        val failure = the[IllegalArgumentException] thrownBy
+          SemanticRuntimeConfig.load(properties)
+
+        Then("the invalid relationship fails before runtime construction")
+        failure.getMessage should include("defaultLimit must be less than or equal to maximumLimit")
       }
     }
 
@@ -172,6 +191,40 @@ final class SemanticIntegrationRuntimeSpec
         result.toOption.flatMap(_.results.headOption).map(_.text).getOrElse("") should
           include("Semantic Integration Engine")
         result.map(_.rdfResults.map(_.id)).toOption shouldBe Some(Vector("concept:sie"))
+      }
+
+      "caps provider results with the standalone retrieval policy" in {
+        import org.simplemodeling.textus.semanticintegration.runtime.spi.{
+          InMemoryRdfDbProvider,
+          InMemoryVectorDbProvider,
+          RdfConcept
+        }
+
+        Given("three RDF concepts and a standalone maximum of two results")
+        val concepts = (1 to 3).toVector.map { index =>
+          RdfConcept(
+            id = s"concept:$index",
+            label = s"Semantic Concept $index",
+            description = Some("bounded semantic retrieval"),
+            entityType = Some("Concept"),
+            metadata = None
+          )
+        }
+        val runtime = new SemanticIntegrationRuntime(
+          new InMemoryRdfDbProvider(concepts),
+          new InMemoryVectorDbProvider(),
+          retrievalpolicy = SemanticRuntimeConfig(
+            retrievalDefaultLimit = 1,
+            retrievalMaximumLimit = 2
+          ).retrievalPolicy.TAKE
+        )
+
+        When("a request exceeds the configured maximum")
+        val result = runtime.query("semantic", None, Some(50)).TAKE
+
+        Then("provider enrichment and the aggregate result remain capped")
+        result.rdfResults.size shouldBe 2
+        result.results.size shouldBe 2
       }
 
       "materializes query results without provider-specific payloads" in {

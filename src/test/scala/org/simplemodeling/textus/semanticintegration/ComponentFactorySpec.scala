@@ -201,6 +201,135 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           server.close()
         }
       }
+
+      "cap an oversized retrieval request with the ActionCall execution context" in {
+        import SemanticIntegrationEngineComponent.SemanticRetrievalService.*
+
+        Given("an ActionCall maximum below its requested limit")
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+        val execution = ExecutionContext.withFrameworkCallTreeEnabled(
+          new HttpExecution().context,
+          enabled = true
+        )
+        execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+          List(Property(
+            "textus.sie.retrieval.default-limit",
+            "0",
+            None
+          ), Property(
+            "textus.sie.retrieval.maximum-limit",
+            "1",
+            None
+          )),
+          "provider",
+          None
+        ))
+        val action = ExplainEntityRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "entityType" -> "Component",
+            "id" -> "SemanticIntegrationEngine",
+            "limit" -> 50
+          )
+        )
+        val core = ActionCall.Core(
+          action,
+          execution,
+          Some(component),
+          None
+        )
+
+        When("the generated explanation ActionCall exceeds the execution maximum")
+        val response = factory.SemanticRetrieval
+          .createExplainActionCall(core, action)
+          .execute()
+          .toOption
+          .get
+        val calltree = execution.observability.callTreeContext.build()
+          .getOrElse(fail("calltree missing"))
+          .toRecord
+          .print
+        val responsejson = parse(RecordEncoder.json(
+          response.asInstanceOf[OperationResponse.RecordResponse].record
+        )).toOption.get
+
+        Then("the CNCF maximum caps both provider work and the public result")
+        calltree should include("operation=explain")
+        calltree should include("limit=1")
+        calltree should include("result_count=1")
+        responsejson.hcursor.downField("results").focus.flatMap(_.asArray).map(_.size) shouldBe Some(1)
+      }
+
+      "use fixed component retrieval defaults when ActionCall configuration is absent" in {
+        import SemanticIntegrationEngineComponent.SemanticRetrievalService.*
+
+        Given("standalone runtime limits that differ from the component defaults")
+        val factory = new impl.ComponentFactory(SemanticRuntimeConfig(
+          retrievalDefaultLimit = 7,
+          retrievalMaximumLimit = 8
+        ))
+        val component = SemanticIntegrationEngineComponent()
+        val execution = ExecutionContext.withFrameworkCallTreeEnabled(
+          new HttpExecution().context,
+          enabled = true
+        )
+        val action = ExplainEntityRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "entityType" -> "Component",
+            "id" -> "SemanticIntegrationEngine"
+          )
+        )
+        val core = ActionCall.Core(action, execution, Some(component), None)
+
+        When("the ActionCall omits retrieval configuration and request limit")
+        val response = factory.SemanticRetrieval
+          .createExplainActionCall(core, action)
+          .execute()
+        val calltree = execution.observability.callTreeContext.build()
+          .getOrElse(fail("calltree missing"))
+          .toRecord
+          .print
+
+        Then("the component default is independent from standalone configuration")
+        response.isSuccess shouldBe true
+        calltree should include("limit=10")
+      }
+
+      "reject malformed retrieval bounds from the ActionCall execution context" in {
+        import SemanticIntegrationEngineComponent.SemanticRetrievalService.*
+
+        Given("a non-integer execution maximum")
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+        val execution = new HttpExecution().context
+        execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+          List(Property(
+            "textus.sie.retrieval.maximum-limit",
+            "not-an-integer",
+            None
+          )),
+          "provider",
+          None
+        ))
+        val action = ExplainEntityRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "entityType" -> "Component",
+            "id" -> "SemanticIntegrationEngine"
+          )
+        )
+        val core = ActionCall.Core(action, execution, Some(component), None)
+
+        When("the generated explanation ActionCall resolves retrieval policy")
+        val response = factory.SemanticRetrieval
+          .createExplainActionCall(core, action)
+          .execute()
+
+        Then("configuration fails before provider work")
+        response.isSuccess shouldBe false
+      }
     }
   }
 

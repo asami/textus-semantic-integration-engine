@@ -9,6 +9,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   RdfDbProvider,
   RdfConcept,
   RdfDataset,
+  SemanticRetrievalPolicy,
   SemanticProviderFactory,
   SemanticProviderSet,
   VectorDataset,
@@ -68,7 +69,8 @@ final case class SemanticQueryResult(
 final class SemanticIntegrationRuntime(
   rdfdb: RdfDbProvider,
   vectordb: VectorDbProvider,
-  embeddingname: String = "lexical"
+  embeddingname: String = "lexical",
+  retrievalpolicy: SemanticRetrievalPolicy = SemanticRetrievalPolicy.default
 ) {
   def registerSource(source: SemanticSource): Consequence[String] =
     _register_source(None, source)
@@ -184,36 +186,36 @@ final class SemanticIntegrationRuntime(
     text: String,
     sourceid: Option[String],
     limit: Option[Int]
-  ): Consequence[SemanticQueryResult] = {
-    val max = limit.getOrElse(10).max(0)
-    _observe_retrieval(invocation, "query", max, Some(sourceid.isDefined)) {
-      val vectorresult = _provider_call(invocation)(
-        vectordb.search(text, sourceid, Some(max))
-      )(x => vectordb.search(x, text, sourceid, Some(max)))
-      if (sourceid.isDefined) {
-        val result = vectorresult.map(x => SemanticQueryResult(text, x, Vector.empty))
-        (result, _retrieval_attributes(result, None, Some(vectorresult)))
-      } else {
-        val remaining = vectorresult match {
-          case Consequence.Success(vector) => (max - vector.size).max(0)
-          case Consequence.Failure(_) => max
+  ): Consequence[SemanticQueryResult] =
+    _resolve_retrieval_limit(invocation, limit).flatMap { max =>
+      _observe_retrieval(invocation, "query", max, Some(sourceid.isDefined)) {
+        val vectorresult = _provider_call(invocation)(
+          vectordb.search(text, sourceid, Some(max))
+        )(x => vectordb.search(x, text, sourceid, Some(max))).map(_.take(max))
+        if (sourceid.isDefined) {
+          val result = vectorresult.map(x => SemanticQueryResult(text, x, Vector.empty))
+          (result, _retrieval_attributes(result, None, Some(vectorresult)))
+        } else {
+          val remaining = vectorresult match {
+            case Consequence.Success(vector) => (max - vector.size).max(0)
+            case Consequence.Failure(_) => max
+          }
+          val graphresult =
+            if (remaining > 0)
+              Some(_provider_call(invocation)(
+                rdfdb.searchConcepts(text, remaining)
+              )(x => rdfdb.searchConcepts(x, text, remaining)).map(_.take(remaining)))
+            else
+              None
+          val result = _merge_query_results(
+            text,
+            vectorresult,
+            graphresult.getOrElse(Consequence.success(Vector.empty[RdfConcept]))
+          )
+          (result, _retrieval_attributes(result, graphresult, Some(vectorresult)))
         }
-        val graphresult =
-          if (remaining > 0)
-            Some(_provider_call(invocation)(
-              rdfdb.searchConcepts(text, remaining)
-            )(x => rdfdb.searchConcepts(x, text, remaining)))
-          else
-            None
-        val result = _merge_query_results(
-          text,
-          vectorresult,
-          graphresult.getOrElse(Consequence.success(Vector.empty[RdfConcept]))
-        )
-        (result, _retrieval_attributes(result, graphresult, Some(vectorresult)))
       }
     }
-  }
 
   def queryRdf(
     text: String,
@@ -232,15 +234,15 @@ final class SemanticIntegrationRuntime(
     invocation: Option[ProviderInvocation],
     text: String,
     limit: Option[Int]
-  ): Consequence[Vector[RdfConcept]] = {
-    val max = limit.getOrElse(10).max(0)
-    _observe_retrieval(invocation, "query-rdf", max, None) {
-      val graphresult = _provider_call(invocation)(
-        rdfdb.searchConcepts(text, max)
-      )(x => rdfdb.searchConcepts(x, text, max))
-      (graphresult, _retrieval_attributes(graphresult, Some(graphresult), None))
+  ): Consequence[Vector[RdfConcept]] =
+    _resolve_retrieval_limit(invocation, limit).flatMap { max =>
+      _observe_retrieval(invocation, "query-rdf", max, None) {
+        val graphresult = _provider_call(invocation)(
+          rdfdb.searchConcepts(text, max)
+        )(x => rdfdb.searchConcepts(x, text, max)).map(_.take(max))
+        (graphresult, _retrieval_attributes(graphresult, Some(graphresult), None))
+      }
     }
-  }
 
   def publishRdfConcept(concept: RdfConcept): Consequence[String] =
     _publish_rdf_concept(None, concept)
@@ -347,30 +349,35 @@ final class SemanticIntegrationRuntime(
     entitytype: String,
     id: String,
     limit: Option[Int]
-  ): Consequence[Vector[SemanticChunk]] = {
-    val max = limit.getOrElse(10).max(0)
-    _observe_retrieval(invocation, "explain", max, None) {
-      val graphresult = _provider_call(invocation)(
-        rdfdb.explainEntity(entitytype, id, max)
-      )(x => rdfdb.explainEntity(x, entitytype, id, max))
-      val remaining = graphresult match {
-        case Consequence.Success(graph) => (max - graph.size).max(0)
-        case Consequence.Failure(_) => max
+  ): Consequence[Vector[SemanticChunk]] =
+    _resolve_retrieval_limit(invocation, limit).flatMap { max =>
+      _observe_retrieval(invocation, "explain", max, None) {
+        val graphresult = _provider_call(invocation)(
+          rdfdb.explainEntity(entitytype, id, max)
+        )(x => rdfdb.explainEntity(x, entitytype, id, max)).map(_.take(max))
+        val remaining = graphresult match {
+          case Consequence.Success(graph) => (max - graph.size).max(0)
+          case Consequence.Failure(_) => max
+        }
+        val vectorresult =
+          if (remaining == 0)
+            None
+          else
+            Some(_provider_call(invocation)(
+              vectordb.search(s"$entitytype $id", None, Some(remaining))
+            )(x => vectordb.search(
+              x,
+              s"$entitytype $id",
+              None,
+              Some(remaining)
+            )).map(_.take(remaining)))
+        val result = _merge_provider_results(
+          graphresult,
+          vectorresult.getOrElse(Consequence.success(Vector.empty[SemanticChunk]))
+        )
+        (result, _retrieval_attributes(result, Some(graphresult), vectorresult))
       }
-      val vectorresult =
-        if (remaining == 0)
-          None
-        else
-          Some(_provider_call(invocation)(
-            vectordb.search(s"$entitytype $id", None, Some(remaining))
-          )(x => vectordb.search(x, s"$entitytype $id", None, Some(remaining))))
-      val result = _merge_provider_results(
-        graphresult,
-        vectorresult.getOrElse(Consequence.success(Vector.empty[SemanticChunk]))
-      )
-      (result, _retrieval_attributes(result, Some(graphresult), vectorresult))
     }
-  }
 
   def rebuild(
     sourceid: Option[String],
@@ -576,6 +583,15 @@ final class SemanticIntegrationRuntime(
       case Some(x) => controlled(x)
       case None => direct
     }
+
+  private def _resolve_retrieval_limit(
+    invocation: Option[ProviderInvocation],
+    requested: Option[Int]
+  ): Consequence[Int] =
+    invocation match {
+      case Some(x) => x.control.resolveRetrievalLimit(requested, retrievalpolicy)
+      case None => Consequence.success(retrievalpolicy.effectiveLimit(requested))
+    }
 }
 
 object SemanticIntegrationRuntime {
@@ -583,8 +599,16 @@ object SemanticIntegrationRuntime {
     create(SemanticRuntimeConfig.load())
 
   def create(config: SemanticRuntimeConfig): SemanticIntegrationRuntime =
-    SemanticProviderFactory.create(config.toDescriptor) match {
-      case Consequence.Success(providers) => create(providers)
+    (for {
+      retrievalpolicy <- config.retrievalPolicy
+      providers <- SemanticProviderFactory.create(config.toDescriptor)
+    } yield (providers, retrievalpolicy)) match {
+      case Consequence.Success((providers, retrievalpolicy)) =>
+        new SemanticIntegrationRuntime(
+          providers.rdfDb,
+          providers.vectorDb,
+          retrievalpolicy = retrievalpolicy
+        )
       case Consequence.Failure(conclusion) => throw new IllegalArgumentException(conclusion.show)
     }
 

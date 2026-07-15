@@ -263,6 +263,12 @@ private[semanticintegration] trait ProviderExecutionControl {
 
   def awaitDelay(duration: Duration): Consequence[Unit]
 
+  def resolveRetrievalLimit(
+    requested: Option[Int],
+    configured: SemanticRetrievalPolicy
+  ): Consequence[Int] =
+    Consequence.success(configured.effectiveLimit(requested))
+
   def resolveAuthentication(
     providername: String,
     configured: Option[ProviderAuthentication]

@@ -5,6 +5,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderAuthentication,
   ProviderEndpointSecurityPolicy,
   ProviderResiliencePolicy,
+  SemanticRetrievalPolicy,
   SemanticProviderDescriptor
 }
 
@@ -26,6 +27,8 @@ final case class SemanticRuntimeConfig(
   maxBackoffMillis: Long = 1000,
   circuitFailureThreshold: Int = 3,
   circuitOpenMillis: Long = 30000,
+  retrievalDefaultLimit: Int = 10,
+  retrievalMaximumLimit: Int = 100,
   fusekiAuthentication: Option[ProviderAuthentication] = None,
   chromaAuthentication: Option[ProviderAuthentication] = None
 ) {
@@ -37,6 +40,12 @@ final case class SemanticRuntimeConfig(
       maxBackoffMillis = maxBackoffMillis,
       circuitFailureThreshold = circuitFailureThreshold,
       circuitOpenMillis = circuitOpenMillis
+    )
+
+  def retrievalPolicy: Consequence[SemanticRetrievalPolicy] =
+    SemanticRetrievalPolicy.create(
+      defaultLimit = retrievalDefaultLimit,
+      maximumLimit = retrievalMaximumLimit
     )
 
   def toDescriptor: SemanticProviderDescriptor =
@@ -85,10 +94,17 @@ object SemanticRuntimeConfig {
       maxBackoffMillis = _long(lookup, "textus.sie.provider.max-backoff-millis", 1000),
       circuitFailureThreshold = _int(lookup, "textus.sie.provider.circuit-failure-threshold", 3),
       circuitOpenMillis = _long(lookup, "textus.sie.provider.circuit-open-millis", 30000),
+      retrievalDefaultLimit = _int(lookup, "textus.sie.retrieval.default-limit", 10),
+      retrievalMaximumLimit = _int(lookup, "textus.sie.retrieval.maximum-limit", 100),
       fusekiAuthentication = _authentication(lookup, "fuseki"),
       chromaAuthentication = _authentication(lookup, "chroma")
     )
     config.resiliencePolicy match {
+      case Consequence.Success(_) => config
+      case Consequence.Failure(conclusion) =>
+        throw new IllegalArgumentException(conclusion.show)
+    }
+    config.retrievalPolicy match {
       case Consequence.Success(_) => config
       case Consequence.Failure(conclusion) =>
         throw new IllegalArgumentException(conclusion.show)

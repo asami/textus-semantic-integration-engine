@@ -45,7 +45,7 @@ Execution-aware `query`, RDF query, and `explain` calls emit one
 `semantic-retrieval` span around all provider calls. The span carries only:
 
 - `operation`, limited to `query`, `query-rdf`, or `explain`;
-- the effective non-negative requested result limit and fixed RDF/Vector
+- the effective bounded result limit and fixed RDF/Vector
   provider identities;
 - `source_scope`, limited to `all` or `filtered`, for semantic query;
 - complete, partial, or unavailable retrieval outcome;

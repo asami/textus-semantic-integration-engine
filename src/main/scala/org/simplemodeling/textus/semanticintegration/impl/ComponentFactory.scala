@@ -66,7 +66,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderExecutionControl,
   ProviderAuthentication,
   ProviderInvocation,
-  RdfConcept
+  RdfConcept,
+  SemanticRetrievalPolicy
 }
 
 /*
@@ -99,6 +100,24 @@ final class ComponentFactory private[semanticintegration] (
               "CNCF provider retry delay is not available through the component DSL"
             )
 
+          override def resolveRetrievalLimit(
+            requested: Option[Int],
+            configured: SemanticRetrievalPolicy
+          ): Consequence[Int] = {
+            val defaults = SemanticRetrievalPolicy.default
+            for {
+              defaultlimit <- _provider_config_int(
+                "textus.sie.retrieval.default-limit",
+                defaults.defaultLimit
+              )
+              maximumlimit <- _provider_config_int(
+                "textus.sie.retrieval.maximum-limit",
+                defaults.maximumLimit
+              )
+              policy <- SemanticRetrievalPolicy.create(defaultlimit, maximumlimit)
+            } yield policy.effectiveLimit(requested)
+          }
+
           override def resolveAuthentication(
             providername: String,
             configured: Option[ProviderAuthentication]
@@ -122,6 +141,18 @@ final class ComponentFactory private[semanticintegration] (
     private def _provider_config(key: String): Option[String] =
       Option(provider_config_string(key, _missing_provider_config))
         .filterNot(_ == _missing_provider_config)
+
+    private def _provider_config_int(
+      key: String,
+      default: Int
+    ): Consequence[Int] =
+      _provider_config(key) match {
+        case None => Consequence.success(default)
+        case Some(value) => Consequence.fromOption(
+          value.toIntOption,
+          s"$key must be an integer"
+        )
+      }
   }
 
   override val SemanticRetrieval: SemanticIntegrationEngineComponent.SemanticRetrievalServiceFactory =

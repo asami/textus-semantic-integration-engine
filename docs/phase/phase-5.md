@@ -5,9 +5,10 @@ Stage Status:
 - Current step: Subphase 5.3 Runtime and provider hardening. `P5-30` retains
   the CNCF bounded-delay DSL binding after ActionCall execution-context
   propagation; `P5-31`, `P5-32`, and `P5-33` are complete. `P5-34`
-  observability is in progress: provider and retrieval CallTree correlation is
-  present, while structured logging/events, metrics, and export controls
-  remain.
+  has provider and retrieval CallTree correlation but awaits CNCF structured
+  event attributes and generic component metrics. The `P5-35` query-limit
+  slice is complete; chunking, capacity, rebuild, and production embedding
+  bounds remain.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -766,3 +767,40 @@ Semantic retrieval CallTree progress recorded on 2026-07-16 JST:
 - Focused retrieval, runtime, and provider validation passed 17 tests across
   three suites. `P5-34` remains open for structured events, bounded metrics,
   and executable controls over their export paths.
+
+Observability framework dependency recorded on 2026-07-16 JST:
+
+- CNCF `ObservabilityContext.emit*` accepts a structured `Record`, but the
+  current logging backend does not export those attributes. CNCF also has no
+  public generic component-metric registry for SIE-owned provider and
+  retrieval metrics.
+- SIE does not introduce an independent logging or metrics stack because CNCF
+  owns collection and export. `P5-34` remains open until CNCF exposes the
+  required attribute-preserving event and bounded metric surfaces; the
+  existing provider/retrieval CallTree contract remains active meanwhile.
+
+Semantic retrieval query-limit progress recorded on 2026-07-16 JST:
+
+- `SemanticRetrievalPolicy` now resolves one non-negative effective limit for
+  semantic query, RDF query, and explanation. Defaults are 10 results, the
+  default maximum is 100, and an operator-configured maximum is itself bounded
+  at 1000.
+- Standalone runtime configuration binds
+  `textus.sie.retrieval.default-limit` and
+  `textus.sie.retrieval.maximum-limit`. CAR/SAR ActionCalls resolve the same
+  keys from CNCF execution-context parameters through the internal config DSL;
+  per-call values are authoritative, absent values use fixed component
+  defaults, and malformed values fail before provider work without falling
+  back to standalone configuration.
+- Vector-first query enrichment and RDF-first explanation share one combined
+  budget. Oversized requests are capped before either SPI is called, invalid
+  policy relationships fail before provider work, and the existing negative
+  request behavior remains a zero-result query.
+- `SemanticRetrievalPolicySpec`, `SemanticIntegrationRuntimeSpec`,
+  `SemanticIntegrationRuntimeInvocationSpec`, and `ComponentFactorySpec`
+  passed 48 focused tests across four suites. The contract and remaining
+  chunking/capacity/rebuild/embedding boundary are recorded in
+  `docs/spec/semantic-retrieval-operational-bounds.md`; `P5-35` remains open.
+- Release-checkpoint verification passed 133 tests across 21 suites with
+  `sbt --batch test cozyBuildCAR` and rebuilt
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.

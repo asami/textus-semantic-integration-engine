@@ -72,6 +72,15 @@ environment variables:
 - `textus.sie.chroma.collection` / `TEXTUS_SIE_CHROMA_COLLECTION`
 - `textus.sie.provider.timeout-seconds` /
   `TEXTUS_SIE_PROVIDER_TIMEOUT_SECONDS`
+- `textus.sie.retrieval.default-limit` /
+  `TEXTUS_SIE_RETRIEVAL_DEFAULT_LIMIT`
+- `textus.sie.retrieval.maximum-limit` /
+  `TEXTUS_SIE_RETRIEVAL_MAXIMUM_LIMIT`
+
+The retrieval defaults and supported bounds are defined in
+`docs/spec/semantic-retrieval-operational-bounds.md`. CAR/SAR ActionCalls use
+CNCF resolved parameters for these values; the standalone property/environment
+loader is not consulted during an ActionCall.
 
 ## Legacy SIE Boundary
 
