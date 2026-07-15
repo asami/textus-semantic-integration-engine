@@ -6,7 +6,10 @@ credentials, tokens, or sensitive source content.
 ## Identity
 
 - Session ID:
-- Date and timezone:
+- Wall-clock date, time, and timezone:
+- CNCF execution date, time, and timezone:
+- Clock mode: system / advancing offset
+- Configured virtual start, when applicable:
 - Operator:
 - SIE commit/CAR version:
 - CNCF runtime version:

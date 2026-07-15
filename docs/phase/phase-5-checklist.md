@@ -23,9 +23,9 @@ Closure condition:
 
 - [x] `P5-01` Purpose, principles, subphases, repository boundaries, non-goals,
   verification plan, and closure basis are recorded in `phase-5.md`.
-- [ ] `P5-02` Phase 4.5 is DONE with every smoke checklist item checked and no
+- [x] `P5-02` Phase 4.5 is DONE with every smoke checklist item checked and no
   unresolved `P0` or `P1` finding.
-- [ ] `P5-03` Every smoke finding is represented by an existing Phase 5 item,
+- [x] `P5-03` Every smoke finding is represented by an existing Phase 5 item,
   an added item, or an explicit backlog destination.
 - [x] `P5-04` SIE, Cozy, sbt-cozy, CNCF, and CBD Support ownership boundaries
   are explicit before implementation starts.

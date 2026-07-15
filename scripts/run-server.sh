@@ -19,4 +19,5 @@ exec java \
   -cp "$sample_classpath" \
   "$CNCF_MAIN_CLASS" \
   "${CNCF_COMMON_ARGS[@]}" \
-  server
+  server \
+  "$@"

@@ -1,9 +1,9 @@
 # Phase 5: Product Integration and Runtime Hardening
 
 Stage Status:
-- Current status: OPEN
-- Current step: Await Phase 4.5 closure and reconcile the final smoke findings
-  before starting implementation (`P5-02`, `P5-03`).
+- Current status: IN_PROGRESS
+- Current step: Subphase 5.1 canonical full-surface CAR ABI generation,
+  starting with `P5-10`.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -178,3 +178,24 @@ Planning evidence recorded on 2026-07-14 JST:
   array, while sbt-cozy does not pass the CML model as a full ABI input.
 - Phase 4.5 is the active operational smoke trial. No Phase 5 implementation
   item is complete until its final findings are reconciled here.
+
+Entry-gate evidence recorded on 2026-07-15 JST:
+
+- Phase 4.5 is DONE with 20 accepted component-design sessions, audited CNCF
+  execution-calendar evidence through 2026-07-28, five consecutive execution
+  business days without a new P0/P1, and final three-mode/test/build/lint
+  evidence.
+- Open P2 findings remain assigned: `SMOKE-003` to CNCF/P5-22,
+  `SMOKE-004` to the CBD Support backlog, `SMOKE-005` to the Cozy BoK producer
+  backlog and P5-23/P5-24 consumers, and `SMOKE-008` to P5-31/P5-35.
+- The normal CAR lint residual `abi.manifest.missing` warning is the planned
+  Subphase 5.1 driver (`P5-10` through `P5-14`).
+- Phase 5 implementation has not started. Entry completion only establishes
+  that an explicit future instruction may start Subphase 5.1.
+
+Start evidence recorded on 2026-07-15 JST:
+
+- The explicit Phase 5 completion instruction was accepted after the Phase 4.5
+  closure checkpoint passed review, normal CAR lint, and the 81-test SIE suite.
+- Phase 5 is `IN_PROGRESS`. Subphase 5.1 owns the first implementation slice;
+  no `P5-10` through `P5-14` completion is claimed by this status transition.

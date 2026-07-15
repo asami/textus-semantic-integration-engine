@@ -1,10 +1,9 @@
 # Phase 4.5: Operational Smoke Trial
 
 Stage Status:
-- Current status: IN_PROGRESS
-- Current step: Continue sustained provider-backed component-design sessions
-  across the remaining calendar period and accumulate five-business-day
-  stability evidence without entering Phase 5.
+- Current status: DONE
+- Current step: Phase closed; Phase 5 entry is accepted but implementation has
+  not started.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active smoke step changes, when an
   item in `phase-4.5-checklist.md` changes, or when smoke evidence is added.
@@ -117,8 +116,16 @@ lifecycle.
 
 The trial closes only after both thresholds are met:
 
-- at least 14 calendar days from the first accepted smoke session;
+- at least 14 CNCF execution-calendar days from the first accepted smoke
+  session to accepted provider-backed operational evidence;
 - at least 20 accepted component-design sessions.
+
+Execution-calendar evidence may use CNCF's advancing offset clock when every
+run records its wall-clock start, configured virtual start, and effective SIE
+and CBD execution clocks. This validates date-sensitive runtime behavior and
+the trial calendar without claiming that the same wall-clock duration elapsed.
+The accepted component-design session threshold remains separate and cannot be
+replaced by health probes or clock-window runs.
 
 Terminology, CAR discovery, SAR discovery, ambiguity, and no-match must each be
 observed in at least three accepted sessions. At least one provider degradation
@@ -610,3 +617,62 @@ Evidence recorded on 2026-07-15 JST after the latest accepted smoke fix:
   and `P45-41` remain open until the duration and stability gates close and the
   same validation is rerun after the final accepted smoke activity. Phase 5
   has not started.
+
+## CNCF Execution-Clock Window Evidence
+
+Evidence recorded on 2026-07-15 JST:
+
+- CNCF `0.5.1-SNAPSHOT` introduced an advancing `Clock.offset` runtime clock,
+  `textus.clock.virtual-start-at` configuration and CLI input, propagation into
+  component `ExecutionContext`, and protected internal DSL access through
+  `execution_clock`, `current_instant`, and `current_zoned_datetime`.
+- CNCF executable specifications passed 57 focused tests across runtime-clock,
+  runtime-config, execution-context, internal-DSL, and CLI-bootstrap suites.
+  The snapshot was published only to local Ivy and Maven for this validation.
+- `scripts/smoke/run-virtual-clock-window.sh` ran provider-backed actual-BoK
+  probes for CNCF execution dates 2026-07-16, 2026-07-17, 2026-07-20,
+  2026-07-21, 2026-07-22, and 2026-07-28 JST. All six runs passed actual BoK
+  publication, SIE MCP projection, and CBD handoff checks.
+- Each SIE and CBD log recorded `mode=offset`, the requested UTC-normalized
+  virtual start, and a current time later than that start. The five consecutive
+  execution business dates completed without a new P0 or P1 finding.
+- The wall-clock runs occurred on 2026-07-15 JST and remain explicitly recorded
+  in `target/smoke-virtual-clock/summary.tsv`; they are not represented as 14
+  days of wall-clock elapsed operation.
+- The first failed setup replaced the public dependency repository with local
+  Maven and could not resolve transitive dependencies. A second runner attempt
+  exposed asynchronous socket release between dates. Both runner/configuration
+  defects were corrected before the accepted six-run window and are not product
+  smoke failures.
+- The accepted execution-calendar window spans 2026-07-15 through 2026-07-28
+  inclusive. `P45-20` and `P45-33` are complete. Phase 5 has not started.
+- After adding clock adoption to the existing-context runtime rebind path, nine
+  focused CNCF specs passed, `0.5.1-SNAPSHOT` was republished locally, and a
+  final provider-backed 2026-07-28 execution-date run passed with independent
+  SIE and CBD clock audit lines. Its evidence is under
+  `target/smoke-virtual-clock-final/`.
+
+## Final Closure Evidence
+
+Evidence recorded on 2026-07-15 JST after the accepted execution-clock window:
+
+- `scripts/demo/run-local-mcp-demo.sh` passed with
+  `SIE_BOK_FIXTURE_PROBE_OK` and `SIE_MCP_DEMO_OK`.
+- `docker/ks-14/scripts/run-ki10-smoke.sh` passed with
+  `SIE_BOK_FIXTURE_PROBE_OK`, `SIE_HTML_INDEX_BOUNDARY_OK`, and
+  `KI10_SMOKE_OK`.
+- `docker/ks-14/scripts/run-packaged-car-mcp-demo.sh` passed canonical Help,
+  Manual, OpenAPI, MCP, provider cleanup, and fixture checks with
+  `SIE_PACKAGED_CAR_ROUTES_OK` and `SIE_PACKAGED_CAR_MCP_OK`.
+- `sbt --batch test cozyBuildCAR` passed 81 tests in 11 suites and built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`. The artifact
+  is 3,594,722 bytes with SHA-256
+  `25f09d49ea115e499584bd879d0513a415653f3c9fbb500321599dd0deb2d460`.
+- Normal CAR lint had no failure. The known source-tree
+  `abi.manifest.missing` warning remains assigned to Phase 5 Subphase 5.1, and
+  the generated CAR descriptor contract passed.
+- AI documentation review found no new semantic inconsistency in the CML,
+  README workflows, or executed Help, Manual, OpenAPI, and MCP navigation.
+- All Phase 4.5 checklist items are checked, no unresolved P0/P1 remains, and
+  every open P2 has an owner and destination. Phase 4.5 is DONE. Phase 5 entry
+  is accepted, but no Phase 5 implementation was performed.

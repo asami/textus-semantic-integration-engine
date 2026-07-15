@@ -16,4 +16,4 @@ export CNCF_HTTP_BASEURL="${CNCF_HTTP_BASEURL:-http://127.0.0.1:$CNCF_SERVER_POR
 
 "$PROJECT_ROOT/scripts/update-runtime-classpath.sh"
 
-exec "$PROJECT_ROOT/scripts/run-server.sh"
+exec "$PROJECT_ROOT/scripts/run-server.sh" "$@"

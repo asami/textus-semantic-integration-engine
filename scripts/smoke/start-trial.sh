@@ -9,7 +9,13 @@ RUNTIME_DIR="${TEXTUS_SMOKE_RUNTIME_DIR:-$PROJECT_ROOT/target/smoke-trial}"
 BOK_PORT="${TEXTUS_SMOKE_BOK_PORT:-19531}"
 SIE_PORT="${TEXTUS_SMOKE_SIE_PORT:-19532}"
 CBD_PORT="${TEXTUS_SMOKE_CBD_PORT:-19534}"
+VIRTUAL_START_AT="${TEXTUS_SMOKE_VIRTUAL_START_AT:-}"
 STATE_FILE="$RUNTIME_DIR/state.env"
+CLOCK_ARGS=()
+
+if [[ -n "$VIRTUAL_START_AT" ]]; then
+  CLOCK_ARGS+=("--textus.clock.virtual-start-at=$VIRTUAL_START_AT")
+fi
 
 if [[ -z "$BOK_ROOT" ]]; then
   echo "TEXTUS_SMOKE_BOK_ROOT must identify a generated BoK site." >&2
@@ -63,7 +69,7 @@ bok_pid=$!
 nohup env \
   CNCF_SERVER_PORT="$SIE_PORT" \
   CNCF_HTTP_BASEURL="http://127.0.0.1:$SIE_PORT" \
-  "$PROJECT_ROOT/docker/ks-14/scripts/run-server-local.sh" \
+  "$PROJECT_ROOT/docker/ks-14/scripts/run-server-local.sh" "${CLOCK_ARGS[@]}" \
   >"$RUNTIME_DIR/sie.log" 2>&1 </dev/null &
 sie_pid=$!
 
@@ -80,6 +86,7 @@ nohup bash -c '
     TEXTUS_CBD_SIE_ALLOWED_ORIGINS="http://127.0.0.1:$SIE_PORT" \
     TEXTUS_CBD_SIE_BOK_ROUTES="semantic=http://127.0.0.1:$SIE_PORT/mcp" \
     "$CBD_ROOT/scripts/run-server.sh" \
+    "${CLOCK_ARGS[@]}" \
   >"$RUNTIME_DIR/cbd.log" 2>&1 </dev/null &
 cbd_pid=$!
 
@@ -92,6 +99,8 @@ SIE_PORT=$SIE_PORT
 CBD_PORT=$CBD_PORT
 BOK_ROOT=$BOK_ROOT
 CBD_ROOT=$CBD_ROOT
+WALL_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+VIRTUAL_START_AT=$VIRTUAL_START_AT
 EOF
 
 wait_http() {
@@ -125,5 +134,8 @@ wait_http "http://127.0.0.1:$CBD_PORT/openapi.json" "$cbd_pid"
 trap - ERR INT TERM
 echo "SIE MCP: http://127.0.0.1:$SIE_PORT/mcp"
 echo "CBD MCP: http://127.0.0.1:$CBD_PORT/mcp"
+if [[ -n "$VIRTUAL_START_AT" ]]; then
+  echo "CNCF virtual start: $VIRTUAL_START_AT"
+fi
 echo "State: $STATE_FILE"
 echo "SIE_OPERATIONAL_SMOKE_TRIAL_READY"

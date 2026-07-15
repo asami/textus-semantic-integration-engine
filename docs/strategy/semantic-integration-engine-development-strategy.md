@@ -210,7 +210,7 @@ Phase 5 priorities are based on sustained usage evidence.
 - public CAR publication
 
 **Status**
-In progress.
+Complete.
 
 **Artifact**
 - `docs/phase/phase-4.5.md`
@@ -234,7 +234,8 @@ Prepare the component for broader Textus integration and stable runtime use.
 - exploratory provider experiments not promoted from earlier phases
 
 **Status**
-Planned. Implementation is gated by Phase 4.5 closure.
+In progress. Phase 4.5 is complete and the accepted entry gate starts with
+Subphase 5.1 canonical full-surface CAR ABI generation.
 
 **Artifact**
 - `docs/phase/phase-5.md`
@@ -242,10 +243,10 @@ Planned. Implementation is gated by Phase 4.5 closure.
 
 ## Current Priority
 
-Phase 4: Development/Demo Verification Surface is complete. Phase 4.5:
-Operational Smoke Trial is the active development focus. Phase 5: Product
-Integration and Runtime Hardening is planned, but implementation is gated by
-the Phase 4.5 checklist and final smoke findings.
+Phase 4: Development/Demo Verification Surface and Phase 4.5: Operational Smoke
+Trial are complete. Phase 5: Product Integration and Runtime Hardening is the
+active development focus. Its first implementation boundary is Subphase 5.1
+canonical full-surface CAR ABI generation (`P5-10` through `P5-14`).
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:

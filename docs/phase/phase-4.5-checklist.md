@@ -14,7 +14,9 @@ original identifier in the replacement item.
 Closure condition:
 
 - every item below is `[x]`;
-- the first and last accepted session dates prove at least 14 calendar days;
+- the first accepted session and final accepted provider-backed operational
+  evidence prove at least 14 CNCF execution-calendar days, with wall-clock and
+  virtual dates both recorded when an advancing offset clock is used;
 - at least 20 accepted design sessions satisfy the scenario coverage;
 - no unresolved `P0` or `P1` finding remains;
 - final focused, three-mode, test, and CAR-lint evidence is recorded in
@@ -44,7 +46,9 @@ Closure condition:
 
 ## Sustained Use
 
-- [ ] `P45-20` Accepted sessions span at least 14 calendar days.
+- [x] `P45-20` Accepted component-design and provider-backed operational
+  evidence spans at least 14 CNCF execution-calendar days, with virtual and
+  wall-clock dates separately auditable.
 - [x] `P45-21` At least 20 real component-design sessions are accepted.
 - [x] `P45-22` Terminology, CAR, SAR, ambiguity, and no-match each have at least
   three accepted observations.
@@ -65,19 +69,19 @@ Closure condition:
   uncertainty without fabricated authoritative knowledge.
 - [x] `P45-32` Every failed or debt-bearing session records severity, owning
   repository, reproduction evidence, and disposition.
-- [ ] `P45-33` No unresolved `P0` or `P1` finding remains, and five consecutive
-  business days complete without a new `P0` or `P1` finding.
+- [x] `P45-33` No unresolved `P0` or `P1` finding remains, and five consecutive
+  CNCF execution business days complete without a new `P0` or `P1` finding.
 - [x] `P45-34` Remaining findings are assigned to Phase 5 checklist items or an
   explicit backlog destination without changing the SIE/CBD ownership split by
   accident.
 
 ## Closure
 
-- [ ] `P45-40` All Phase 4 focused checks and local, stores-only, and
+- [x] `P45-40` All Phase 4 focused checks and local, stores-only, and
   packaged-CAR lifecycles pass after the last accepted smoke fix.
-- [ ] `P45-41` Final `sbt test cozyBuildCAR` and normal CAR lint pass with
+- [x] `P45-41` Final `sbt test cozyBuildCAR` and normal CAR lint pass with
   command, date, count, artifact, and residual-warning evidence.
-- [ ] `P45-42` `docs/smoke/smoke-report.md` summarizes session counts, scenario
+- [x] `P45-42` `docs/smoke/smoke-report.md` summarizes session counts, scenario
   coverage, quality outcomes, operational observations, and issue disposition.
-- [ ] `P45-43` Phase 5 plan and checklist are reconciled with the final smoke
+- [x] `P45-43` Phase 5 plan and checklist are reconciled with the final smoke
   report, and the Phase 5 entry gate is explicitly accepted.

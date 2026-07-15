@@ -53,6 +53,33 @@ Fuseki remains on port 9030 and the Chroma-compatible adapter remains on port
 refuses occupied ports and cleans only processes it started when verification
 fails.
 
+### Virtual Execution Window
+
+CNCF `0.5.1-SNAPSHOT` or later can start an advancing offset clock at an
+explicit instant. Set the value once and the trial launcher passes it to both
+SIE and CBD Support:
+
+```sh
+export TEXTUS_SMOKE_VIRTUAL_START_AT=2026-07-28T09:00:00+09:00
+scripts/smoke/start-trial.sh
+```
+
+The value must include `Z` or an explicit offset. Each runtime log must contain
+`runtime clock mode=offset` with `current` and `virtual-start` values. The clock
+continues to advance after startup; it is not fixed.
+
+Use the window runner for multiple audited execution dates:
+
+```sh
+scripts/smoke/run-virtual-clock-window.sh \
+  2026-07-16T09:00:00+09:00 \
+  2026-07-17T09:00:00+09:00
+```
+
+Evidence is retained under `target/smoke-virtual-clock/`. The summary records
+both the wall-clock run time and CNCF execution time. Virtual execution dates
+must never be reported as unrecorded wall-clock elapsed time.
+
 ## Codex MCP Registration
 
 Register the two knowledge roles separately:

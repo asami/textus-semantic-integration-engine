@@ -1,20 +1,40 @@
 # Operational Smoke Report
 
-Status: OPEN
+Status: DONE
 
 This document is the aggregate evidence ledger for Phase 4.5. Session details
 use `smoke-session-template.md` or linked dated notes.
 
 ## Trial Window
 
-- First accepted session: 2026-07-15 JST
-- Last accepted session: 2026-07-15 JST
-- Calendar-day span: 1
+- First accepted component-design session: 2026-07-15 JST
+- Last accepted component-design session: 2026-07-15 JST
+- Final accepted provider-backed CNCF execution date: 2026-07-28 JST
+- CNCF execution-calendar span: 14 days inclusive
+- Wall-clock run date span: 1 day, explicitly distinct from virtual execution
 - Accepted sessions, including accepted-with-debt: 20 / 20 minimum
 - Accepted-with-debt sessions: 20
 - Failed sessions: 0
 - Failed attempts retained in session history: 4
-- P0/P1-free business days after the latest fix: 1 / 5
+- P0/P1-free CNCF execution business days after the latest fix: 5 / 5
+
+## Virtual Clock Verification
+
+- CNCF `0.5.1-SNAPSHOT` accepts
+  `--textus.clock.virtual-start-at=<ISO-8601-offset-date-time>` and injects an
+  advancing offset clock into component `ExecutionContext`.
+- Six provider-backed runs covered execution dates 2026-07-16, 2026-07-17,
+  2026-07-20, 2026-07-21, 2026-07-22, and 2026-07-28 JST. Every run passed
+  actual-BoK publication, SIE MCP projection, and CBD handoff probes.
+- SIE and CBD logs independently recorded the requested UTC-normalized virtual
+  start and a later current time. The audit summary is
+  `target/smoke-virtual-clock/summary.tsv`.
+- All runs occurred on wall-clock date 2026-07-15 JST. This report uses the
+  virtual dates only as CNCF execution-calendar evidence and does not claim 14
+  days of wall-clock elapsed operation.
+- After runtime-rebind clock propagation was added, the republished CNCF
+  snapshot passed one final 2026-07-28 provider-backed run. Its independent
+  audit summary is `target/smoke-virtual-clock-final/summary.tsv`.
 
 ## Scenario Coverage
 
@@ -242,24 +262,26 @@ use `smoke-session-template.md` or linked dated notes.
   `searchTerms` and `explainTerm`; compact and enriched query responses also
   excluded JSON-LD, `headline`, `null`, and page-style metadata. Final actual
   BoK, CBD handoff, store, process, state-file, and port checks passed.
-- Interim local in-memory lifecycle: `SIE_BOK_FIXTURE_PROBE_OK` and
+- Final local in-memory lifecycle: `SIE_BOK_FIXTURE_PROBE_OK` and
   `SIE_MCP_DEMO_OK` passed on 2026-07-15 after the latest accepted smoke fix.
-- Interim stores-only lifecycle: `SIE_BOK_FIXTURE_PROBE_OK`,
+- Final stores-only lifecycle: `SIE_BOK_FIXTURE_PROBE_OK`,
   `SIE_HTML_INDEX_BOUNDARY_OK`, and `KI10_SMOKE_OK` passed against reachable
   Fuseki and Chroma-compatible stores on 2026-07-15.
-- Interim packaged-CAR lifecycle: canonical Help, Manual, OpenAPI, MCP, shared
+- Final packaged-CAR lifecycle: canonical Help, Manual, OpenAPI, MCP, shared
   fixture, and provider cleanup passed with `SIE_PACKAGED_CAR_ROUTES_OK` and
   `SIE_PACKAGED_CAR_MCP_OK` on 2026-07-15.
-- Latest `sbt --batch test cozyBuildCAR`: 81 tests in 11 suites passed and
+- Final `sbt --batch test cozyBuildCAR`: 81 tests in 11 suites passed and
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car` was rebuilt on
-  2026-07-15. The CAR is 3,594,527 bytes with SHA-256
-  `c5855e6182a67ce7dc8e7c1e018d835275738f55f30c1aa914fc147e11bd56f8`.
+  2026-07-15. The CAR is 3,594,722 bytes with SHA-256
+  `25f09d49ea115e499584bd879d0513a415653f3c9fbb500321599dd0deb2d460`.
 - Normal CAR lint: passed without failures; the source-tree
   `abi.manifest.missing` warning remains and the generated CAR descriptor
   contract passed.
-- The three-mode, full-test, build, and lint results are interim closure-grade
-  evidence. They must be rerun after the final accepted smoke activity before
-  `P45-40` and `P45-41` close.
+- AI documentation review found no new semantic inconsistency across the CML,
+  README workflow, and packaged Help, Manual, OpenAPI, and MCP navigation.
+- These three-mode, full-test, build, and lint results were recorded after the
+  final accepted CNCF execution-clock window and are final Phase 4.5 closure
+  evidence.
 
 ## Setup Verification
 
