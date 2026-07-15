@@ -5,8 +5,9 @@ Stage Status:
 - Current step: Subphase 5.3 Runtime and provider hardening. `P5-30` retains
   the CNCF bounded-delay DSL binding after ActionCall execution-context
   propagation; `P5-31`, `P5-32`, and `P5-33` are complete. `P5-34`
-  observability is in progress: provider HTTP CallTree correlation is present,
-  while structured logs, metrics, and retrieval-level correlation remain.
+  observability is in progress: provider and retrieval CallTree correlation is
+  present, while structured logging/events, metrics, and export controls
+  remain.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -743,6 +744,25 @@ Provider CallTree observability progress recorded on 2026-07-16 JST:
   ActionCall validation passed 37 tests across four suites. The normative
   contract and remaining boundary are recorded in
   `docs/spec/provider-observability.md`.
-- `P5-34` remains open. Structured logs, bounded metrics, retrieval-level
-  correlation, and their executable sensitive-data controls are not yet
-  implemented.
+- At this checkpoint, `P5-34` remained open. Structured logging/events, bounded
+  metrics, retrieval-level correlation, and their executable sensitive-data
+  controls were not yet implemented.
+
+Semantic retrieval CallTree progress recorded on 2026-07-16 JST:
+
+- Execution-aware semantic query, RDF query, and explanation now emit one
+  `semantic-retrieval` span around their RDF and Vector provider calls. The
+  span records fixed operation/provider labels, the effective requested limit,
+  observed counts, and complete, partial, or unavailable outcomes.
+- Provider outcomes distinguish success, failure, and intentional skip. A
+  successful result from one provider after the other provider fails is
+  correlated as partial while preserving the runtime continuity contract from
+  `P5-31`.
+- Search text, source identity, entity type and identity, provider response
+  content, and provider error text are excluded from retrieval attributes.
+  `SemanticIntegrationRuntimeInvocationSpec` proves complete, partial, and
+  unavailable query, filtered query, RDF query, explanation, nested external
+  provider spans, and sensitive-data exclusion.
+- Focused retrieval, runtime, and provider validation passed 17 tests across
+  three suites. `P5-34` remains open for structured events, bounded metrics,
+  and executable controls over their export paths.

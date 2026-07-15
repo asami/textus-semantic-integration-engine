@@ -4,7 +4,8 @@
 
 This document defines the Phase 5 provider observability contract. Provider
 HTTP execution and each admitted attempt are correlated with the caller-owned
-CNCF CallTree. Structured logs, metrics, and retrieval-level correlation remain
+CNCF CallTree. Semantic query and explanation correlate their RDF and Vector
+outcomes in the same CallTree. Structured logging/events and metrics remain
 open under `P5-34`.
 
 ## Ownership
@@ -38,12 +39,31 @@ The attempt span may carry only provider identity, HTTP method, attempt number,
 timeout, semantic outcome, HTTP status, and transient/permanent disposition.
 CallTree records the same caller-owned execution context across all retries.
 
+## Retrieval CallTree Contract
+
+Execution-aware `query`, RDF query, and `explain` calls emit one
+`semantic-retrieval` span around all provider calls. The span carries only:
+
+- `operation`, limited to `query`, `query-rdf`, or `explain`;
+- the effective non-negative requested result limit and fixed RDF/Vector
+  provider identities;
+- `source_scope`, limited to `all` or `filtered`, for semantic query;
+- complete, partial, or unavailable retrieval outcome;
+- success, failure, or skipped outcome and result count for each provider;
+- aggregate result count, final semantic outcome, and status code.
+
+A provider failure with a successful result from the other provider is
+`partial`. Failure of every applicable provider is `unavailable`. A provider
+which is intentionally bypassed because the source scope or result limit makes
+it unnecessary is `skipped`, not failed.
+
 ## Sensitive-Data Boundary
 
 Provider observation attributes must not contain:
 
 - endpoint URL, origin path, query, fragment, or user information;
 - request body, response body, RDF, document, chunk, or query text;
+- source identity, entity type, entity identity, or other semantic key;
 - request or response headers;
 - authentication scheme metadata, credential reference, or credential value;
 - exception text or provider diagnostic text that can carry submitted data.
@@ -63,14 +83,23 @@ defense in depth and is not authorization to add unrestricted provider data.
 - URL path/query data, response body, and authorization-header values do not
   appear in the rendered CallTree.
 
+`SemanticIntegrationRuntimeInvocationSpec` proves:
+
+- semantic query contains the nested Fuseki and Chroma provider spans;
+- one provider failure and one provider success produce a successful partial
+  retrieval observation;
+- complete, partial, and unavailable outcomes retain the applicable provider
+  outcomes and observed counts;
+- query text, source identity, entity type, entity identity, and provider
+  response content do not appear in the rendered CallTree.
+
 ## Completion Boundary
 
 This CallTree slice does not complete `P5-34`. Closure additionally requires:
 
-- structured provider and retrieval logs with the same safe correlation keys;
+- structured provider and retrieval logging/events with the same safe
+  correlation keys;
 - bounded metrics for attempts, retry, latency, circuit rejection, provider
   availability, and partial retrieval outcomes;
-- retrieval-level correlation from public operation through RDF and Vector
-  provider outcomes;
 - executable sensitive-data controls covering every logging, metric-label, and
   diagnostic export path.

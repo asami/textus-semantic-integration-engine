@@ -9,26 +9,30 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import org.simplemodeling.textus.semanticintegration.runtime.{
   SemanticHttpResponse,
-  SemanticIntegrationRuntime
+  SemanticIntegrationRuntime,
+  SemanticSource
 }
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ChromaVectorDbConfig,
   ChromaVectorDbProvider,
   FusekiRdfDbConfig,
   FusekiRdfDbProvider,
+  InMemoryRdfDbProvider,
+  InMemoryVectorDbProvider,
   ProviderExecutionControl,
   ProviderHttpMethod,
   ProviderHttpRequest,
   ProviderHttpTransport,
   ProviderInvocation,
   ProviderResiliencePolicy,
+  RdfConcept,
   RdfDataset,
   VectorDataset
 }
 
 /*
  * @since   Jul. 15, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final class SemanticIntegrationRuntimeInvocationSpec
@@ -63,7 +67,10 @@ final class SemanticIntegrationRuntimeInvocationSpec
           )
         )
         val control = new DeterministicControl(Instant.parse("2026-07-28T09:00:00Z"))
-        val context = ExecutionContext.create()
+        val context = ExecutionContext.withFrameworkCallTreeEnabled(
+          ExecutionContext.create(),
+          enabled = true
+        )
         val invocation = ProviderInvocation(control, context)
 
         When("runtime operations cross both provider boundaries")
@@ -94,6 +101,181 @@ final class SemanticIntegrationRuntimeInvocationSpec
           ProviderHttpMethod.Get
         )
         control.delays shouldBe empty
+
+        And("the retrieval span contains both provider attempts and effective result metadata")
+        val calltree = context.observability.callTreeContext.build()
+          .getOrElse(fail("calltree missing"))
+          .toRecord
+          .print
+        calltree should include ("semantic-retrieval")
+        calltree should include ("operation=query")
+        calltree should include ("retrieval_outcome=complete")
+        calltree should include ("rdf_outcome=success")
+        calltree should include ("rdf_result_count=1")
+        calltree should include ("vector_outcome=success")
+        calltree should include ("provider=fuseki")
+        calltree should include ("provider=chroma")
+      }
+
+      "reports partial retrieval without exposing query or provider response data" in {
+        Given("a successful RDF provider and one failing Chroma attempt")
+        val querytext = "confidential-query-material"
+        val responsebody = "provider-sensitive-response"
+        val rdfprovider = new InMemoryRdfDbProvider(Vector(RdfConcept(
+          id = "confidential-entity",
+          label = "Confidential Query Material",
+          description = Some("curated retrieval evidence"),
+          entityType = Some("Component"),
+          metadata = None
+        )))
+        val vectortransport = new RecordingTransport(Vector(
+          SemanticHttpResponse(503, responsebody)
+        ))
+        val policy = ProviderResiliencePolicy.create(7, 0, 100, 100, 3, 1000).TAKE
+        val runtime = new SemanticIntegrationRuntime(
+          rdfprovider,
+          new ChromaVectorDbProvider(
+            ChromaVectorDbConfig(timeoutSeconds = 7, resiliencePolicy = policy),
+            vectortransport
+          )
+        )
+        val control = new DeterministicControl(Instant.parse("2026-07-28T09:00:00Z"))
+        val context = ExecutionContext.withFrameworkCallTreeEnabled(
+          ExecutionContext.create(),
+          enabled = true
+        )
+
+        When("query continues through RDF after the Vector provider failure")
+        val result = runtime.query(
+          ProviderInvocation(control, context),
+          querytext,
+          None,
+          Some(3)
+        ).TAKE
+
+        Then("the successful partial result and both provider outcomes are correlated")
+        result.rdfResults.map(_.id) shouldBe Vector("confidential-entity")
+        val calltree = context.observability.callTreeContext.build()
+          .getOrElse(fail("calltree missing"))
+          .toRecord
+          .print
+        calltree should include ("retrieval_outcome=partial")
+        calltree should include ("rdf_outcome=success")
+        calltree should include ("vector_outcome=failure")
+        calltree should include ("provider=chroma")
+        calltree should not include querytext
+        calltree should not include responsebody
+      }
+
+      "correlates RDF query and explanation without exposing semantic identifiers" in {
+        Given("in-memory providers and one private RDF concept")
+        val querytext = "private-term"
+        val filteredquery = "filtered-private-content"
+        val sourceid = "private-source-identity"
+        val entityid = "private-entity"
+        val entitytype = "PrivateEntityType"
+        val vectorprovider = new InMemoryVectorDbProvider()
+        val runtime = new SemanticIntegrationRuntime(
+          new InMemoryRdfDbProvider(Vector(RdfConcept(
+            id = entityid,
+            label = "Private Term",
+            description = Some("curated definition"),
+            entityType = Some(entitytype),
+            metadata = None
+          ))),
+          vectorprovider
+        )
+        runtime.registerSource(SemanticSource(
+          sourceId = sourceid,
+          title = None,
+          uri = None,
+          content = filteredquery,
+          mediaType = Some("text/plain"),
+          metadata = None
+        )).TAKE
+        runtime.indexDocument(sourceid, None, None, None, None, None, None, None).TAKE
+        val control = new DeterministicControl(Instant.parse("2026-07-28T09:00:00Z"))
+        val context = ExecutionContext.withFrameworkCallTreeEnabled(
+          ExecutionContext.create(),
+          enabled = true
+        )
+        val invocation = ProviderInvocation(control, context)
+
+        When("filtered query, RDF query, and entity explanation use the controlled path")
+        val filteredresult = runtime.query(
+          invocation,
+          filteredquery,
+          Some(sourceid),
+          Some(1)
+        ).TAKE
+        val rdfresult = runtime.queryRdf(invocation, querytext, Some(1)).TAKE
+        val explanation = runtime.explain(invocation, entitytype, entityid, Some(1)).TAKE
+
+        Then("all operation kinds expose only effective outcome metadata")
+        filteredresult.results.map(_.sourceId) shouldBe Vector(sourceid)
+        rdfresult.map(_.id) shouldBe Vector(entityid)
+        explanation.map(_.sourceId) shouldBe Vector("in-memory-rdf")
+        val calltree = context.observability.callTreeContext.build()
+          .getOrElse(fail("calltree missing"))
+          .toRecord
+          .print
+        calltree should include ("operation=query-rdf")
+        calltree should include ("operation=explain")
+        calltree should include ("source_scope=filtered")
+        calltree should include ("retrieval_outcome=complete")
+        calltree should include ("rdf_result_count=1")
+        calltree should include ("vector_outcome=skipped")
+        calltree should not include querytext
+        calltree should not include filteredquery
+        calltree should not include sourceid
+        calltree should not include entitytype
+        calltree should not include entityid
+      }
+
+      "reports unavailable when every applicable provider fails" in {
+        Given("Fuseki and Chroma transports returning distinct sensitive failures")
+        val querytext = "unavailable-private-query"
+        val rdfresponse = "private-rdf-response"
+        val vectorresponse = "private-vector-response"
+        val policy = ProviderResiliencePolicy.create(7, 0, 100, 100, 3, 1000).TAKE
+        val runtime = new SemanticIntegrationRuntime(
+          new FusekiRdfDbProvider(
+            FusekiRdfDbConfig(timeoutSeconds = 7, resiliencePolicy = policy),
+            new RecordingTransport(Vector(SemanticHttpResponse(503, rdfresponse)))
+          ),
+          new ChromaVectorDbProvider(
+            ChromaVectorDbConfig(timeoutSeconds = 7, resiliencePolicy = policy),
+            new RecordingTransport(Vector(SemanticHttpResponse(503, vectorresponse)))
+          )
+        )
+        val control = new DeterministicControl(Instant.parse("2026-07-28T09:00:00Z"))
+        val context = ExecutionContext.withFrameworkCallTreeEnabled(
+          ExecutionContext.create(),
+          enabled = true
+        )
+
+        When("semantic query exhausts both provider paths")
+        val result = runtime.query(
+          ProviderInvocation(control, context),
+          querytext,
+          None,
+          Some(3)
+        )
+
+        Then("the failure is correlated as unavailable without diagnostic payloads")
+        result.isSuccess shouldBe false
+        val calltree = context.observability.callTreeContext.build()
+          .getOrElse(fail("calltree missing"))
+          .toRecord
+          .print
+        calltree should include ("retrieval_outcome=unavailable")
+        calltree should include ("rdf_outcome=failure")
+        calltree should include ("vector_outcome=failure")
+        calltree should include ("result_count=0")
+        calltree should include ("outcome=failure")
+        calltree should not include querytext
+        calltree should not include rdfresponse
+        calltree should not include vectorresponse
       }
     }
   }
