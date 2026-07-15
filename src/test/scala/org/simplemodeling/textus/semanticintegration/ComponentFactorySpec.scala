@@ -330,6 +330,76 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         Then("configuration fails before provider work")
         response.isSuccess shouldBe false
       }
+
+      "reject index chunking above the ActionCall execution maximum" in {
+        import SemanticIntegrationEngineComponent.SemanticRetrievalService.*
+
+        Given("an ActionCall chunk-size request above its execution policy")
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+        val execution = new HttpExecution().context
+        execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+          List(
+            Property("textus.sie.chunking.default-size", "100", None),
+            Property("textus.sie.chunking.default-overlap", "10", None),
+            Property("textus.sie.chunking.maximum-size", "100", None),
+            Property("textus.sie.chunking.maximum-overlap", "20", None)
+          ),
+          "provider",
+          None
+        ))
+        val action = IndexDocumentRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "sourceId" -> "bounded-source",
+            "content" -> List.fill(20)("semantic").mkString(" "),
+            "chunkSize" -> 120,
+            "overlap" -> 10
+          )
+        )
+        val core = ActionCall.Core(action, execution, Some(component), None)
+
+        When("the generated index ActionCall resolves chunking policy")
+        val response = factory.SemanticRetrieval
+          .createIndexDocumentActionCall(core, action)
+          .execute()
+
+        Then("configuration rejects the request before Vector provider work")
+        response.isSuccess shouldBe false
+      }
+
+      "use fixed component chunking defaults when ActionCall configuration is absent" in {
+        import SemanticIntegrationEngineComponent.SemanticRetrievalService.*
+
+        Given("standalone chunking defaults smaller than the component defaults")
+        val factory = new impl.ComponentFactory(SemanticRuntimeConfig(
+          chunkingDefaultSize = 100,
+          chunkingDefaultOverlap = 0,
+          chunkingMaximumSize = 1000,
+          chunkingMaximumOverlap = 200
+        ))
+        val component = SemanticIntegrationEngineComponent()
+        val execution = new HttpExecution().context
+        val action = IndexDocumentRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "sourceId" -> "component-default-source",
+            "content" -> List.fill(50)("semantic").mkString(" ")
+          )
+        )
+        val core = ActionCall.Core(action, execution, Some(component), None)
+
+        When("the generated index ActionCall omits chunking parameters")
+        val response = factory.SemanticRetrieval
+          .createIndexDocumentActionCall(core, action)
+          .execute()
+          .toOption
+          .get
+        val record = response.asInstanceOf[OperationResponse.RecordResponse].record
+
+        Then("the fixed 800-character component default produces one chunk")
+        record.getInt("chunkCount") shouldBe Some(1)
+      }
     }
   }
 
@@ -1182,7 +1252,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           )
           val core = ActionCall.Core(
             action,
-            ExecutionContext.create(),
+            new HttpExecution().context,
             Some(SemanticIntegrationEngineComponent()),
             None
           )
@@ -1235,6 +1305,110 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         Then("the operation fails instead of indexing an unknown source")
         result shouldBe None
+      }
+
+      "rejects chunking above the execution maximum before source access" in {
+        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+
+        Given("a Chroma initialization request above its execution chunking policy")
+        var requests = 0
+        val server = _server { exchange =>
+          requests += 1
+          _send(exchange, 500, """{"error":"unexpected request"}""")
+        }
+        try {
+          val factory = new impl.ComponentFactory()
+          val execution = new HttpExecution().context
+          execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+            List(
+              Property("textus.sie.chunking.default-size", "100", None),
+              Property("textus.sie.chunking.default-overlap", "10", None),
+              Property("textus.sie.chunking.maximum-size", "100", None),
+              Property("textus.sie.chunking.maximum-overlap", "20", None)
+            ),
+            "provider",
+            None
+          ))
+          val action = ChromaInitializationRequest.unsafeForTest(
+            null,
+            Record.dataAuto(
+              "endpoint" -> server.endpoint,
+              "sourceUrl" -> s"${server.endpoint}/site.jsonld",
+              "chunkSize" -> 120,
+              "overlap" -> 10
+            )
+          )
+          val core = ActionCall.Core(
+            action,
+            execution,
+            Some(SemanticIntegrationEngineComponent()),
+            None
+          )
+
+          When("initializeChroma resolves the execution chunking policy")
+          val response = factory.KnowledgeStoreAdmin
+            .createInitializeChromaActionCall(core, action)
+            .execute()
+
+          Then("the operation fails before source fetch or provider registration")
+          response.isSuccess shouldBe false
+          requests shouldBe 0
+        } finally {
+          server.close()
+        }
+      }
+
+      "rejects Chroma rebuild chunking above the execution maximum" in {
+        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
+
+        Given("a Chroma rebuild request above its execution chunking policy")
+        var requests = 0
+        val server = _server { exchange =>
+          requests += 1
+          _send(exchange, 500, """{"error":"unexpected request"}""")
+        }
+        try {
+          val factory = new impl.ComponentFactory()
+          val execution = new HttpExecution().context
+          execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+            List(
+              Property("textus.sie.chunking.default-size", "100", None),
+              Property("textus.sie.chunking.default-overlap", "10", None),
+              Property("textus.sie.chunking.maximum-size", "100", None),
+              Property("textus.sie.chunking.maximum-overlap", "20", None)
+            ),
+            "provider",
+            None
+          ))
+          val action = ChromaRebuildRequest.unsafeForTest(
+            null,
+            Record.dataAuto(
+              "endpoint" -> server.endpoint,
+              "chunkSize" -> 120,
+              "overlap" -> 10
+            )
+          )
+          val core = ActionCall.Core(
+            action,
+            execution,
+            Some(SemanticIntegrationEngineComponent()),
+            None
+          )
+
+          When("rebuildChroma resolves the execution chunking policy")
+          val response = factory.KnowledgeStoreAdmin
+            .createRebuildChromaActionCall(core, action)
+            .execute()
+            .toOption
+            .get
+          val record = response.asInstanceOf[OperationResponse.RecordResponse].record
+
+          Then("the rebuild is rejected before provider work")
+          record should have_record_string_containing("status", "invalid")
+          requests shouldBe 0
+        } finally {
+          server.close()
+        }
       }
     }
 

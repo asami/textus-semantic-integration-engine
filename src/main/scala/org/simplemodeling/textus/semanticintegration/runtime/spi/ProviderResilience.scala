@@ -263,6 +263,13 @@ private[semanticintegration] trait ProviderExecutionControl {
 
   def awaitDelay(duration: Duration): Consequence[Unit]
 
+  def resolveChunking(
+    requestedChunkSize: Option[Int],
+    requestedOverlap: Option[Int],
+    configured: SemanticChunkingPolicy
+  ): Consequence[SemanticChunkingParameters] =
+    configured.resolve(requestedChunkSize, requestedOverlap)
+
   def resolveRetrievalLimit(
     requested: Option[Int],
     configured: SemanticRetrievalPolicy

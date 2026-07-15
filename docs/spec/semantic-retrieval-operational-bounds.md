@@ -2,9 +2,9 @@
 
 ## Status
 
-This document defines the Phase 5 query-limit portion of `P5-35`. It does not
-yet define chunking, provider capacity, rebuild, or production embedding
-bounds, so `P5-35` remains open.
+This document defines the Phase 5 query-limit and chunk-size/overlap portions
+of `P5-35`. It does not yet define document/chunk-count capacity, rebuild
+execution, or production embedding bounds, so `P5-35` remains open.
 
 ## Query Limit Contract
 
@@ -50,6 +50,45 @@ methods with the same `ProviderInvocation`; they cannot bypass the limit
 policy. Public CNCF MCP projection reaches the generated SemanticRetrieval
 operations and therefore uses the same ActionCall policy.
 
+## Chunking Parameter Contract
+
+`SemanticRetrieval.indexDocument` and `SemanticRetrieval.rebuild` resolve one
+chunk-size/overlap pair before calling the Vector DB SPI. The built-in policy
+uses:
+
+- default chunk size 800 characters and overlap 100 characters;
+- configurable default maximum chunk size 8192 characters;
+- configurable default maximum overlap 2048 characters;
+- absolute maximum chunk size 32768 characters;
+- absolute maximum overlap 8192 characters.
+
+Chunk size must be at least 80 characters. Overlap must be non-negative, no
+greater than its configured maximum, and strictly less than the effective
+chunk size so chunking always makes forward progress. Explicit invalid values
+are rejected rather than clamped.
+
+Standalone runtime configuration uses:
+
+- `textus.sie.chunking.default-size`;
+- `textus.sie.chunking.default-overlap`;
+- `textus.sie.chunking.maximum-size`;
+- `textus.sie.chunking.maximum-overlap`.
+
+CAR/SAR ActionCalls resolve the same keys through CNCF resolved parameters.
+This includes `SemanticRetrieval.indexDocument`,
+`SemanticRetrieval.rebuild`, `KnowledgeStoreAdmin.initializeChroma`, and
+`KnowledgeStoreAdmin.rebuildChroma`. Missing values use the fixed built-in
+policy rather than standalone runtime configuration. Present malformed or
+inconsistent values fail before provider work. Chroma initialization also
+validates the policy before source retrieval, so an invalid request performs
+neither URL access nor provider mutation.
+
+`indexDocument` has a declared `Consequence` failure channel and reports an
+invalid request there. The existing rebuild ABI returns a job response rather
+than `Consequence`; an invalid rebuild therefore returns
+`jobId=semantic-index-not-started`, `status=invalid`, and
+`processedCount=0`. No provider job or mutation starts in either case.
+
 ## Observability
 
 Execution-aware retrieval records the effective, already-bounded value as the
@@ -75,12 +114,25 @@ provider work.
 query, and explanation share the controlled provider invocation and expose
 only allowlisted retrieval attributes.
 
+`SemanticChunkingPolicySpec` proves valid default/explicit parameter
+resolution, fixed absolute bounds, and the forward-progress invariant.
+
+`SemanticIntegrationRuntimeSpec` proves standalone chunking configuration and
+that invalid index/rebuild requests leave the Vector provider unchanged.
+
+`ComponentFactorySpec` proves the ActionCall maximum rejects oversized index,
+Chroma initialization, and Chroma rebuild requests. It proves invalid Chroma
+initialization performs no source access or provider mutation, and that absent
+ActionCall configuration remains independent from standalone chunking
+defaults.
+
 ## Remaining `P5-35` Boundary
 
 `P5-35` closure still requires documented and executable bounds for:
 
-- input document and chunk size, overlap, and chunk count;
+- input document size and generated chunk count;
 - in-memory and external provider capacity behavior;
-- rebuild concurrency, batch size, cancellation, and recovery;
+- rebuild concurrency, batch size, cancellation, and recovery beyond the
+  parameter validation defined above;
 - production embedding dimensions, request batch, timeout, and provider
   compatibility.

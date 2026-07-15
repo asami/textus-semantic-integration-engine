@@ -7,8 +7,8 @@ Stage Status:
   propagation; `P5-31`, `P5-32`, and `P5-33` are complete. `P5-34`
   has provider and retrieval CallTree correlation but awaits CNCF structured
   event attributes and generic component metrics. The `P5-35` query-limit
-  slice is complete; chunking, capacity, rebuild, and production embedding
-  bounds remain.
+  and chunk-size/overlap slices are complete; document/chunk-count capacity,
+  rebuild execution, and production embedding bounds remain.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -804,3 +804,34 @@ Semantic retrieval query-limit progress recorded on 2026-07-16 JST:
 - Release-checkpoint verification passed 133 tests across 21 suites with
   `sbt --batch test cozyBuildCAR` and rebuilt
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+
+Semantic chunking parameter progress recorded on 2026-07-16 JST:
+
+- `SemanticChunkingPolicy` now resolves one chunk-size/overlap pair before
+  `indexDocument` or `rebuild` reaches the Vector DB SPI. The built-in defaults
+  are 800/100, configured default maxima are 8192/2048, and absolute maxima are
+  32768/8192 characters.
+- Chunk size is at least 80, overlap is non-negative and within its configured
+  maximum, and overlap must remain below chunk size. Invalid values are
+  rejected rather than clamped, preventing one-character progress loops.
+- Standalone runtime configuration owns four `textus.sie.chunking.*` keys.
+  CAR/SAR ActionCalls resolve the same keys through CNCF execution parameters,
+  use fixed component defaults when absent, and do not inherit standalone
+  values. This controlled path covers SemanticRetrieval indexing/rebuild and
+  KnowledgeStoreAdmin Chroma initialization/rebuild.
+- Invalid index requests fail through `Consequence`. Because the existing
+  rebuild ABI returns a job response, invalid rebuild parameters return
+  `semantic-index-not-started`, `status=invalid`, and zero processed records
+  without starting provider work. Invalid Chroma initialization also fails
+  before source retrieval or provider registration.
+- `SemanticChunkingPolicySpec`, `SemanticIntegrationRuntimeSpec`,
+  `SemanticIntegrationRuntimeInvocationSpec`, and `ComponentFactorySpec`
+  passed 54 focused tests across four suites. `P5-35` remains open for
+  document/chunk-count capacity, provider capacity, rebuild execution control,
+  and production embedding bounds.
+- Release-checkpoint verification passed 142 tests across 22 suites with
+  `sbt --batch test cozyBuildCAR`, rebuilt
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`, and completed
+  normal CAR lint without failures. The 13 residual warnings remain the
+  documented ambient-boundary, missing ABI baseline, and SNAPSHOT sbt-cozy
+  findings.

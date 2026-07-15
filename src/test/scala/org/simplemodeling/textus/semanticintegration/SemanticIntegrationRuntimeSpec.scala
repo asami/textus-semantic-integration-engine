@@ -42,7 +42,11 @@ final class SemanticIntegrationRuntimeSpec
             "config-key/textus.sie.provider-secret.chroma",
           "textus.sie.provider.timeout-seconds" -> "1",
           "textus.sie.retrieval.default-limit" -> "7",
-          "textus.sie.retrieval.maximum-limit" -> "25"
+          "textus.sie.retrieval.maximum-limit" -> "25",
+          "textus.sie.chunking.default-size" -> "400",
+          "textus.sie.chunking.default-overlap" -> "40",
+          "textus.sie.chunking.maximum-size" -> "1000",
+          "textus.sie.chunking.maximum-overlap" -> "200"
         )
 
         When("runtime configuration is loaded")
@@ -58,6 +62,10 @@ final class SemanticIntegrationRuntimeSpec
         config.timeoutSeconds shouldBe 1
         config.retrievalDefaultLimit shouldBe 7
         config.retrievalMaximumLimit shouldBe 25
+        config.chunkingDefaultSize shouldBe 400
+        config.chunkingDefaultOverlap shouldBe 40
+        config.chunkingMaximumSize shouldBe 1000
+        config.chunkingMaximumOverlap shouldBe 200
         config.fusekiAuthentication.map(_.scheme) shouldBe Some(
           ProviderAuthenticationScheme.Bearer
         )
@@ -110,6 +118,21 @@ final class SemanticIntegrationRuntimeSpec
 
         Then("the invalid relationship fails before runtime construction")
         failure.getMessage should include("defaultLimit must be less than or equal to maximumLimit")
+      }
+
+      "rejects chunking defaults that cannot make forward progress" in {
+        Given("a default overlap equal to the default chunk size")
+        val properties = Map(
+          "textus.sie.chunking.default-size" -> "800",
+          "textus.sie.chunking.default-overlap" -> "800"
+        )
+
+        When("standalone runtime configuration is loaded")
+        val failure = the[IllegalArgumentException] thrownBy
+          SemanticRuntimeConfig.load(properties)
+
+        Then("the invalid chunking policy fails before runtime construction")
+        failure.getMessage should include("overlap must be less than chunkSize")
       }
     }
 
@@ -225,6 +248,44 @@ final class SemanticIntegrationRuntimeSpec
         Then("provider enrichment and the aggregate result remain capped")
         result.rdfResults.size shouldBe 2
         result.results.size shouldBe 2
+      }
+
+      "rejects invalid index and rebuild chunking before provider work" in {
+        Given("an in-memory runtime with bounded standalone chunking")
+        val runtime = SemanticIntegrationRuntime.create(SemanticRuntimeConfig(
+          chunkingDefaultSize = 100,
+          chunkingDefaultOverlap = 20,
+          chunkingMaximumSize = 256,
+          chunkingMaximumOverlap = 64
+        ))
+        runtime.registerSource(SemanticSource(
+          sourceId = "bounded-source",
+          title = None,
+          uri = None,
+          content = List.fill(40)("semantic").mkString(" "),
+          mediaType = Some("text/plain"),
+          metadata = None
+        )).TAKE
+
+        When("index size exceeds the maximum and rebuild overlap prevents progress")
+        val indexresult = runtime.indexDocument(
+          "bounded-source",
+          None,
+          None,
+          None,
+          None,
+          Some(257),
+          Some(20),
+          None
+        )
+        val rebuildresult = runtime.rebuild(None, Some(100), Some(100))
+
+        Then("index fails and rebuild reports that no job started")
+        indexresult.isSuccess shouldBe false
+        rebuildresult.jobId shouldBe "semantic-index-not-started"
+        rebuildresult.status shouldBe "invalid"
+        rebuildresult.processedCount shouldBe 0
+        runtime.status(Some("summary")).detail.get should include("chunks=0")
       }
 
       "materializes query results without provider-specific payloads" in {

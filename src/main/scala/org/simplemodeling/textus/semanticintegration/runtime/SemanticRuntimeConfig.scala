@@ -5,6 +5,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderAuthentication,
   ProviderEndpointSecurityPolicy,
   ProviderResiliencePolicy,
+  SemanticChunkingPolicy,
   SemanticRetrievalPolicy,
   SemanticProviderDescriptor
 }
@@ -29,6 +30,10 @@ final case class SemanticRuntimeConfig(
   circuitOpenMillis: Long = 30000,
   retrievalDefaultLimit: Int = 10,
   retrievalMaximumLimit: Int = 100,
+  chunkingDefaultSize: Int = 800,
+  chunkingDefaultOverlap: Int = 100,
+  chunkingMaximumSize: Int = 8192,
+  chunkingMaximumOverlap: Int = 2048,
   fusekiAuthentication: Option[ProviderAuthentication] = None,
   chromaAuthentication: Option[ProviderAuthentication] = None
 ) {
@@ -46,6 +51,14 @@ final case class SemanticRuntimeConfig(
     SemanticRetrievalPolicy.create(
       defaultLimit = retrievalDefaultLimit,
       maximumLimit = retrievalMaximumLimit
+    )
+
+  def chunkingPolicy: Consequence[SemanticChunkingPolicy] =
+    SemanticChunkingPolicy.create(
+      defaultChunkSize = chunkingDefaultSize,
+      defaultOverlap = chunkingDefaultOverlap,
+      maximumChunkSize = chunkingMaximumSize,
+      maximumOverlap = chunkingMaximumOverlap
     )
 
   def toDescriptor: SemanticProviderDescriptor =
@@ -96,6 +109,10 @@ object SemanticRuntimeConfig {
       circuitOpenMillis = _long(lookup, "textus.sie.provider.circuit-open-millis", 30000),
       retrievalDefaultLimit = _int(lookup, "textus.sie.retrieval.default-limit", 10),
       retrievalMaximumLimit = _int(lookup, "textus.sie.retrieval.maximum-limit", 100),
+      chunkingDefaultSize = _int(lookup, "textus.sie.chunking.default-size", 800),
+      chunkingDefaultOverlap = _int(lookup, "textus.sie.chunking.default-overlap", 100),
+      chunkingMaximumSize = _int(lookup, "textus.sie.chunking.maximum-size", 8192),
+      chunkingMaximumOverlap = _int(lookup, "textus.sie.chunking.maximum-overlap", 2048),
       fusekiAuthentication = _authentication(lookup, "fuseki"),
       chromaAuthentication = _authentication(lookup, "chroma")
     )
@@ -105,6 +122,11 @@ object SemanticRuntimeConfig {
         throw new IllegalArgumentException(conclusion.show)
     }
     config.retrievalPolicy match {
+      case Consequence.Success(_) => config
+      case Consequence.Failure(conclusion) =>
+        throw new IllegalArgumentException(conclusion.show)
+    }
+    config.chunkingPolicy match {
       case Consequence.Success(_) => config
       case Consequence.Failure(conclusion) =>
         throw new IllegalArgumentException(conclusion.show)

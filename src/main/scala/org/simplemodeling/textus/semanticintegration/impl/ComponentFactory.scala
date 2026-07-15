@@ -67,6 +67,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderAuthentication,
   ProviderInvocation,
   RdfConcept,
+  SemanticChunkingParameters,
+  SemanticChunkingPolicy,
   SemanticRetrievalPolicy
 }
 
@@ -99,6 +101,39 @@ final class ComponentFactory private[semanticintegration] (
             Consequence.operationInvalid(
               "CNCF provider retry delay is not available through the component DSL"
             )
+
+          override def resolveChunking(
+            requestedChunkSize: Option[Int],
+            requestedOverlap: Option[Int],
+            configured: SemanticChunkingPolicy
+          ): Consequence[SemanticChunkingParameters] = {
+            val defaults = SemanticChunkingPolicy.default
+            for {
+              defaultchunksize <- _provider_config_int(
+                "textus.sie.chunking.default-size",
+                defaults.defaultChunkSize
+              )
+              defaultoverlap <- _provider_config_int(
+                "textus.sie.chunking.default-overlap",
+                defaults.defaultOverlap
+              )
+              maximumchunksize <- _provider_config_int(
+                "textus.sie.chunking.maximum-size",
+                defaults.maximumChunkSize
+              )
+              maximumoverlap <- _provider_config_int(
+                "textus.sie.chunking.maximum-overlap",
+                defaults.maximumOverlap
+              )
+              policy <- SemanticChunkingPolicy.create(
+                defaultchunksize,
+                defaultoverlap,
+                maximumchunksize,
+                maximumoverlap
+              )
+              chunking <- policy.resolve(requestedChunkSize, requestedOverlap)
+            } yield chunking
+          }
 
           override def resolveRetrievalLimit(
             requested: Option[Int],
@@ -602,7 +637,7 @@ final class ComponentFactory private[semanticintegration] (
   private final case class InitializeChromaActionCallImpl(
     core: ActionCall.Core,
     override val action: KnowledgeStoreAdminService.ChromaInitializationRequest
-  ) extends KnowledgeStoreAdminService.InitializeChromaActionCall {
+  ) extends KnowledgeStoreAdminService.InitializeChromaActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
         val endpoint = _optional_string(action.record, "endpoint").getOrElse(_config.chromaEndpoint)
@@ -612,32 +647,39 @@ final class ComponentFactory private[semanticintegration] (
         val explicitsourceurl = _optional_string(action.record, "sourceUrl")
         val sourceurl = explicitsourceurl.getOrElse("https://www.simplemodeling.org/site.jsonld")
         val runtime = _runtime_for_chroma(endpoint, collection)
-        _fetch_text(sourceurl, allowfallback = explicitsourceurl.isEmpty).flatMap { content =>
-          val source = SemanticSource(
-            sourceId = sourcekind,
-            title = Some(sourcekind),
-            uri = Some(sourceurl),
-            content = content,
-            mediaType = Some("application/ld+json"),
-            metadata = Some(s"endpoint=$endpoint;collection=$collection;mode=$mode")
-          )
-          for {
-            _ <- runtime.registerSource(source)
-            result <- runtime.indexDocument(
-              sourceid = sourcekind,
-              documentid = Some(sourcekind),
+        runtime.resolveChunking(
+          provider_invocation,
+          _optional_int(action.record, "chunkSize"),
+          _optional_int(action.record, "overlap")
+        ).flatMap { chunking =>
+          _fetch_text(sourceurl, allowfallback = explicitsourceurl.isEmpty).flatMap { content =>
+            val source = SemanticSource(
+              sourceId = sourcekind,
               title = Some(sourcekind),
               uri = Some(sourceurl),
-              content = Some(content),
-              chunksize = _optional_int(action.record, "chunkSize"),
-              overlap = _optional_int(action.record, "overlap"),
-              metadata = Some(s"sourceKind=$sourcekind")
+              content = content,
+              mediaType = Some("application/ld+json"),
+              metadata = Some(s"endpoint=$endpoint;collection=$collection;mode=$mode")
             )
-          } yield OperationResponse(_job_result_record(
-            "initialize-chroma",
-            s"${result.status}:endpoint=$endpoint collection=$collection mode=$mode",
-            result.chunkCount
-          ))
+            for {
+              _ <- runtime.registerSource(provider_invocation, source)
+              result <- runtime.indexDocument(
+                provider_invocation,
+                sourceid = sourcekind,
+                documentid = Some(sourcekind),
+                title = Some(sourcekind),
+                uri = Some(sourceurl),
+                content = Some(content),
+                chunksize = Some(chunking.chunkSize),
+                overlap = Some(chunking.overlap),
+                metadata = Some(s"sourceKind=$sourcekind")
+              )
+            } yield OperationResponse(_job_result_record(
+              "initialize-chroma",
+              s"${result.status}:endpoint=$endpoint collection=$collection mode=$mode",
+              result.chunkCount
+            ))
+          }
         }
       }
   }
@@ -645,13 +687,14 @@ final class ComponentFactory private[semanticintegration] (
   private final case class RebuildChromaActionCallImpl(
     core: ActionCall.Core,
     override val action: KnowledgeStoreAdminService.ChromaRebuildRequest
-  ) extends KnowledgeStoreAdminService.RebuildChromaActionCall {
+  ) extends KnowledgeStoreAdminService.RebuildChromaActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
         val endpoint = _optional_string(action.record, "endpoint").getOrElse(_config.chromaEndpoint)
         val collection = _optional_string(action.record, "collection").getOrElse(_config.chromaCollection)
         val sourcekind = _optional_string(action.record, "sourceKind").getOrElse("simplemodeling-site")
         val result = _runtime_for_chroma(endpoint, collection).rebuild(
+          provider_invocation,
           sourceid = Some(sourcekind),
           chunksize = _optional_int(action.record, "chunkSize"),
           overlap = _optional_int(action.record, "overlap")
