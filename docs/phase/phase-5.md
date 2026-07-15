@@ -2,8 +2,7 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 5.1 canonical full-surface CAR ABI generation,
-  starting with `P5-10`.
+- Current step: Subphase 5.2 Textus product composition, starting with `P5-20`.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -261,3 +260,37 @@ Full-surface ABI evidence recorded on 2026-07-15 JST:
   owned by release readiness.
 - This evidence completes `P5-11` and `P5-14`. It does not complete `P5-13`,
   publish Cozy/sbt-cozy/CAR artifacts, or claim release readiness.
+
+Released-baseline compatibility evidence recorded on 2026-07-15 JST:
+
+- Cozy ABI lint now compares service-qualified operation identities, services,
+  all generated request/response/value types, field type/multiplicity/required
+  contracts, entities, components, and component dependency ranges. Patch,
+  minor, and major policy therefore operates on the same full surface generated
+  for the CAR.
+- Automatic baseline discovery selects the nearest lower retained SemVer
+  manifest under `src/main/car/<version>/abi-manifest.json`. SemVer prerelease
+  identifiers use
+  numeric and lexical precedence, final releases follow prereleases at the same
+  core version, and `SNAPSHOT` directories remain ineligible as released
+  baselines. Baselines for another CAR and directory/manifest version mismatches
+  fail before compatibility policy is applied.
+- The isolated Cozy executable specification
+  `sbt --batch "testOnly cozy.lint.CozyCarAbiLintSpec"` passed 25 tests,
+  including retained release-candidate selection, final/prerelease ordering,
+  same-name operations in distinct services, and type-field multiplicity
+  changes. Legacy fields without explicit multiplicity normalize to their
+  historical required/optional defaults, and dependency-range changes are
+  reported once at the applicable version-policy level.
+- The complete isolated Cozy suite passed 537 tests across 43 suites after the
+  full-surface comparison change.
+- The updated Cozy CLI ran strict ABI lint against SIE's generated 43,708-byte
+  full-surface manifest and an exact synthetic `0.1.0` explicit baseline
+  fixture. It returned only `OK abi.manifest`, proving that the actual SIE
+  surface is accepted by the new comparison path; retained-path discovery is
+  covered by the Cozy executable specification.
+- No fabricated SIE release baseline was committed. The exact generated and
+  CAR-embedded manifest is retained only after an actual release; until then,
+  `abi.baseline.missing` remains the documented first-release allowance.
+- This evidence completes `P5-13` and Subphase 5.1. It does not publish Cozy or
+  the SIE CAR. The next implementation boundary is Subphase 5.2 `P5-20`.

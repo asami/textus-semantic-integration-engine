@@ -135,6 +135,12 @@ contracts. Component ABI dependency ranges are declared separately under
 `packaging.car.abi.dependencies` in `project.yaml`; build and CAR-local JVM
 libraries are not treated as component ABI dependencies.
 
+After an actual CAR release, retain the exact generated and embedded manifest
+at `src/main/car/<version>/abi-manifest.json`. Cozy selects the nearest lower
+released SemVer baseline, including prerelease ordering while excluding
+`SNAPSHOT` directories, and compares the full generated surface. No baseline is
+created for the current unreleased `0.2.0-SNAPSHOT` line.
+
 The minimal project build shape is:
 
 - CAR identity, Scala and Cozy development versions, direct dependencies,

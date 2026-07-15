@@ -246,12 +246,12 @@ Subphase 5.1 canonical full-surface CAR ABI generation.
 
 Phase 4: Development/Demo Verification Surface and Phase 4.5: Operational Smoke
 Trial are complete. Phase 5: Product Integration and Runtime Hardening is the
-active development focus. Its first implementation boundary is Subphase 5.1
-canonical full-surface CAR ABI generation. Canonical Cozy model-to-ABI
-generation (`P5-10`), full service/type/field/dependency surfaces (`P5-11`),
-byte-equivalent sbt-cozy/CAR transport (`P5-12`), and non-skeletal current ABI
-lint (`P5-14`) are complete. Released-baseline retention and compatibility
-comparison (`P5-13`) is the remaining Subphase 5.1 boundary.
+active development focus, and Subphase 5.1 is complete. Canonical Cozy
+model-to-ABI generation, full service/type/field/dependency surfaces,
+byte-equivalent sbt-cozy/CAR transport, non-skeletal current ABI lint, and
+qualifier-aware released-baseline comparison all have executable evidence. The
+next boundary is Subphase 5.2 `P5-20`: load SIE and `textus-cbd-support` as
+distinct main components in one SAR without merging their knowledge ownership.
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:

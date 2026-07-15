@@ -38,7 +38,7 @@ Closure condition:
   request/response type, entity-field, and dependency-range surfaces.
 - [x] `P5-12` sbt-cozy writes `target/cozy/abi-manifest.json`, passes it to
   packaging, and the CAR embeds byte-equivalent content.
-- [ ] `P5-13` Released ABI manifests can be retained under
+- [x] `P5-13` Released ABI manifests can be retained under
   `src/main/car/<version>/abi-manifest.json` and compared with qualifier-aware
   SemVer rules.
 - [x] `P5-14` Project-root and CAR lint report neither missing-current nor
