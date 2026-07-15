@@ -8,6 +8,7 @@ import scala.util.Try
 
 import org.goldenport.Consequence
 import org.goldenport.cncf.knowledge.{KnowledgeNodeId, KnowledgeSourceRef}
+import org.jsoup.Jsoup
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderMutationResult,
   RdfConcept,
@@ -19,7 +20,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class BokTermPublicationResult(
@@ -545,7 +546,7 @@ object BokTermProviderProjection {
     s"bok-term-${Base64.getUrlEncoder.withoutPadding().encodeToString(term.id.trim.getBytes(StandardCharsets.UTF_8))}"
 
   def plainDefinition(term: BokGlossaryTerm): String =
-    term.definitionHtml.replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim
+    Jsoup.parse(term.definitionHtml).body().text().trim
 
   private def _term_text(term: BokGlossaryTerm): String =
     Vector(

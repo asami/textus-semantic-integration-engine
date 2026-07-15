@@ -2,9 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Continue sustained component-design sessions until the 14-day,
-  20-session, and five-business-day stability gates are satisfied, then run
-  final Phase 4.5 closure validation without entering Phase 5.
+- Current step: Verify the released `SMOKE-007` visible-body normalization
+  against the provider-backed actual BoK without entering Phase 5.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the active smoke step changes, when an
   item in `phase-4.5-checklist.md` changes, or when smoke evidence is added.
@@ -434,5 +433,28 @@ Evidence recorded on 2026-07-15 JST:
   truncated, but required counts, relationship types, evidence, and provenance
   remained visible. Final probes and owned-process cleanup passed.
 - The aggregate is thirteen accepted-with-debt sessions on one calendar day.
+  Duration, total-session, five-business-day stability, and final closure gates
+  remain open. Phase 5 has not started.
+- `P45-20260715-014` compared exact term operations with compact and enriched
+  semantic queries for a context-budgeted coding assistant.
+- One exact `searchTerms` result carried the same canonical identity,
+  definition, rationale, dataset, and evidence observed through `explainTerm`.
+  Both query variants returned three chunks from the same term without an exact
+  classification; the enriched frame added explicit retrieval evidence and
+  provenance but no RDF concepts or improved canonical grounding.
+- Codex selected `searchTerms` as the normal minimal grounding route,
+  `explainTerm` for ambiguity or explicit confirmation, and semantic query only
+  for exploratory context. Five read-only SIE calls and final cleanup passed.
+- The exact definition exposed a non-visible Article JSON-LD preamble with null
+  and empty values. Actual BoK `definition_html` contains page head metadata,
+  and SIE's regex-only tag removal preserves script text. This is recorded as
+  SIE-owned P2 `SMOKE-007` for a small Phase 4.5 normalization fix.
+- The Phase 4.5 fix now parses term HTML structurally and retains only visible
+  body text for exact grounding, evidence summaries, and Vector documents. Nine
+  focused `BokTermRetrievalSpec` tests cover visible text retention and style /
+  JSON-LD exclusion. All 81 tests passed, normal CAR lint had no failure, and
+  `cozyBuildCar` built the `0.2.0-SNAPSHOT` CAR. Provider-backed actual-BoK
+  verification remains pending.
+- The aggregate is fourteen accepted-with-debt sessions on one calendar day.
   Duration, total-session, five-business-day stability, and final closure gates
   remain open. Phase 5 has not started.

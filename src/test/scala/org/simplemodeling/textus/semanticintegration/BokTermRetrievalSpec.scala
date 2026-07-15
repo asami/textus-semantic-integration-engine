@@ -32,7 +32,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 class BokTermRetrievalSpec extends AnyWordSpec with GivenWhenThen with SieSpecVocabulary {
@@ -89,6 +89,46 @@ class BokTermRetrievalSpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         And("an incompatible category produces an explicit no-match")
         filtered.status shouldBe "no-match"
         filtered.results shouldBe empty
+      }
+
+      "uses only visible body text for term definitions and Vector documents" in {
+        Given("a glossary term whose HTML includes style and JSON-LD metadata before its visible body")
+        val definition =
+          """<html>
+            |<head>
+            |  <style>.hidden-sentinel { display: none; }</style>
+            |  <script type="application/ld+json">
+            |    {"@type":"Article","headline":null,"metadataSentinel":"non-visible-json-ld"}
+            |  </script>
+            |</head>
+            |<body><article><p>Embedding maps content into a semantic vector space.</p></article></body>
+            |</html>""".stripMargin
+        val read = _read(Vector(_term("technology:embedding", "Embedding", definition)))
+        val term = read.terms.head
+        val catalog = new BokTermCatalog()
+        catalog.replaceDataset("urn:test:visible-term-definition", read)
+
+        When("the term is projected into exact grounding and a Vector provider document")
+        val plaintext = BokTermProviderProjection.plainDefinition(term)
+        val grounding = catalog.explainTerm("Embedding").results.head.grounding
+        val vectortext = BokTermProviderProjection
+          .vectorDataset("urn:test:visible-term-definition", read)
+          .documents
+          .head
+          .content
+
+        Then("only the visible article text is retained on every projection path")
+        plaintext shouldBe "Embedding maps content into a semantic vector space."
+        grounding.definition shouldBe plaintext
+        grounding.evidence.flatMap(_.summary) should contain(plaintext)
+        vectortext should include(plaintext)
+
+        And("non-visible style and JSON-LD metadata do not enter grounding or retrieval content")
+        val projectedtext = Vector(plaintext, grounding.definition, vectortext).mkString(" ")
+        projectedtext should not include "hidden-sentinel"
+        projectedtext should not include "non-visible-json-ld"
+        projectedtext should not include "headline"
+        projectedtext should not include "null"
       }
 
       "rejects an unqualified nearest neighbour returned by Chroma" in {
