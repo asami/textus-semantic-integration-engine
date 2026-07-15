@@ -4,8 +4,9 @@
 
 This document defines the Phase 5 provider resilience contract. The bounded
 policy model, deterministic circuit state machine, strict runtime configuration
-loading, and provider-descriptor transport are implemented. ActionCall clock
-propagation and HTTP execution wiring remain open under `P5-30`.
+loading, provider-descriptor transport, and deterministic classified execution
+contract are implemented. CNCF delay binding, ActionCall context propagation,
+and HTTP adapter wiring remain open under `P5-30`.
 
 ## Ownership
 
@@ -54,8 +55,17 @@ the effective policy rather than retaining two timeout sources.
 - A retry occurs only for an explicitly classified transient transport or
   provider response. Invalid requests, authorization failures, parse failures,
   compatibility failures, and other permanent outcomes are not retried.
+- A permanent outcome proves that the provider transport answered, closes a
+  half-open probe, and is returned unchanged. It does not increment the circuit
+  availability-failure count.
 - Backoff scheduling uses the CNCF execution clock and execution mechanism; a
   provider adapter must not call `Thread.sleep` directly.
+
+`ProviderResilienceExecutor` receives current time and bounded delay through
+`ProviderExecutionControl`. It applies the same configured timeout to every
+attempt, schedules only policy-derived backoff values, and never reads ambient
+time or sleeps directly. A failed delay stops the retry sequence and records one
+terminal availability failure.
 
 ## Circuit Breaker
 
@@ -81,7 +91,8 @@ also requires:
 
 - passing ActionCall `current_instant` and provider execution context through
   SemanticIntegrationRuntime to Fuseki and Chroma;
-- executing classified retries and capped backoff through CNCF mechanisms;
+- binding `ProviderExecutionControl.awaitDelay` to the CNCF-owned internal DSL;
+- mapping transient transport and provider HTTP outcomes into the executor;
 - applying circuit admission before HTTP work and recording terminal outcomes;
 - deterministic adapter tests proving attempt counts, timeout propagation,
   retry classification, backoff, open rejection, half-open recovery, and

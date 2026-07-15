@@ -460,3 +460,27 @@ Provider resilience configuration evidence recorded on 2026-07-15 JST:
 - `P5-30` remains open. The next slice must establish a CNCF-owned deterministic
   delay mechanism, propagate ActionCall execution context/current time, classify
   transient HTTP outcomes, and execute Fuseki/Chroma retry and circuit policy.
+
+Provider resilience execution-contract evidence recorded on 2026-07-15 JST:
+
+- `ProviderResilienceExecutor` now owns one bounded attempt sequence, applies the
+  configured per-attempt timeout, distinguishes transient from permanent
+  outcomes, applies policy-derived capped backoff, and coordinates terminal
+  availability outcomes with the provider-instance circuit breaker.
+- `ProviderExecutionControl` supplies current time and delay behavior. The
+  executor does not read an ambient clock or call `Thread.sleep`; controlled
+  executable specifications advance virtual time when delay is requested.
+- Permanent provider outcomes are returned without retry and do not increment
+  availability failures. A failed CNCF delay stops the sequence and fails
+  closed without starting another provider attempt.
+- `ProviderResilienceExecutionSpec` proves deterministic attempt numbers,
+  timeout propagation, 100/200 ms virtual backoff, permanent-outcome handling,
+  open rejection without provider work, deadline probe recovery, and failed-
+  delay behavior.
+- Focused `ProviderResilienceSpec`, `ProviderResilienceExecutionSpec`, and
+  `SemanticProviderSpec` execution passed 16 tests across three suites after a
+  clean main/test recompilation.
+- `P5-30` remains open. CNCF must expose the bounded delay through its internal
+  component DSL after its concurrent execution-profile work settles; SIE must
+  then propagate ActionCall execution context/current time and wire classified
+  Fuseki/Chroma HTTP outcomes into this executor.

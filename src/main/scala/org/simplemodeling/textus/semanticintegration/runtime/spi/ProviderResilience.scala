@@ -1,7 +1,7 @@
 package org.simplemodeling.textus.semanticintegration.runtime.spi
 
 import java.time.{Duration, Instant}
-import org.goldenport.Consequence
+import org.goldenport.{Conclusion, Consequence}
 
 /*
  * @since   Jul. 15, 2026
@@ -113,7 +113,7 @@ object ProviderResiliencePolicy {
         circuitopenmillis = circuitOpenMillis
       ))
     else
-      Consequence.failure(errors.mkString("; "))
+      Consequence.configurationInvalid(errors.mkString("; "))
   }
 
   private def _create(
@@ -223,4 +223,62 @@ final class ProviderCircuitBreaker(policy: ProviderResiliencePolicy) {
 
   private def _snapshot: ProviderCircuitSnapshot =
     ProviderCircuitSnapshot(_state, _consecutive_failures, _opened_until)
+}
+
+private[semanticintegration] enum ProviderFailureDisposition {
+  case Transient
+  case Permanent
+}
+
+private[semanticintegration] trait ProviderExecutionControl {
+  def currentInstant: Instant
+
+  def awaitDelay(duration: Duration): Consequence[Unit]
+}
+
+private[semanticintegration] final class ProviderResilienceExecutor(
+  policy: ProviderResiliencePolicy,
+  circuitbreaker: ProviderCircuitBreaker
+) {
+  def execute[A](
+    control: ProviderExecutionControl,
+    classify: Conclusion => ProviderFailureDisposition
+  )(
+    attempt: (Int, Duration) => Consequence[A]
+  ): Consequence[A] =
+    circuitbreaker.admit(control.currentInstant) match {
+      case ProviderCircuitAdmission.Admitted(_) =>
+        def _attempt_(attemptnumber: Int): Consequence[A] =
+          attempt(attemptnumber, policy.timeout) match {
+            case success @ Consequence.Success(_) =>
+              val _ = circuitbreaker.recordSuccess()
+              success
+            case failure @ Consequence.Failure(conclusion) =>
+              classify(conclusion) match {
+                case ProviderFailureDisposition.Permanent =>
+                  val _ = circuitbreaker.recordSuccess()
+                  failure
+                case ProviderFailureDisposition.Transient =>
+                  policy.retryBackoff(attemptnumber) match {
+                    case Some(backoff) =>
+                      control.awaitDelay(backoff) match {
+                        case Consequence.Success(_) => _attempt_(attemptnumber + 1)
+                        case Consequence.Failure(conclusion) =>
+                          val _ = circuitbreaker.recordFailure(control.currentInstant)
+                          Consequence.Failure(conclusion)
+                      }
+                    case None =>
+                      val _ = circuitbreaker.recordFailure(control.currentInstant)
+                      failure
+                  }
+              }
+          }
+
+        _attempt_(1)
+      case ProviderCircuitAdmission.Rejected(state, retryat) =>
+        val retrydetail = retryat.map(x => s"; retryAt=$x").getOrElse("")
+        Consequence.serviceUnavailable(
+          s"Provider circuit rejected execution: state=$state$retrydetail"
+        )
+    }
 }
