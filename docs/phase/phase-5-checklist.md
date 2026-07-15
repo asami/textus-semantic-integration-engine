@@ -36,7 +36,7 @@ Closure condition:
   rather than from handwritten SIE JSON or generated Scala parsing.
 - [ ] `P5-11` The ABI contains complete component, service/operation signature,
   request/response type, entity-field, and dependency-range surfaces.
-- [ ] `P5-12` sbt-cozy writes `target/cozy/abi-manifest.json`, passes it to
+- [x] `P5-12` sbt-cozy writes `target/cozy/abi-manifest.json`, passes it to
   packaging, and the CAR embeds byte-equivalent content.
 - [ ] `P5-13` Released ABI manifests can be retained under
   `src/main/car/<version>/abi-manifest.json` and compared with qualifier-aware

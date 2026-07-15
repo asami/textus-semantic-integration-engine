@@ -212,6 +212,25 @@ Subphase 5.1 evidence recorded on 2026-07-15 JST:
   Cozy repository.
 - `sbt --batch "testOnly org.goldenport.cozy.CozyDelegatedGeneratorSpec"`
   passed 14 tests in the sbt-cozy repository.
-- This evidence completes `P5-10` only. SIE still uses sbt-cozy `0.1.14`, and
-  its current CAR remains skeletal until the `0.1.15-SNAPSHOT` bridge is
-  adopted and `P5-11` / `P5-12` verification passes.
+- At this checkpoint, the evidence completed `P5-10` only. SIE still used
+  sbt-cozy `0.1.14`, and its CAR remained skeletal until the
+  `0.1.15-SNAPSHOT` bridge was adopted and `P5-11` / `P5-12` verification
+  passed.
+
+SIE bridge evidence recorded on 2026-07-15 JST:
+
+- SIE adopted sbt-cozy `0.1.15-SNAPSHOT` while retaining Cozy runtime
+  `0.3.0-SNAPSHOT` as the canonical generator selected by `project.yaml`.
+- A clean `sbt --batch clean cozyGenerate cozyBuildCar` generated 27 Scala
+  sources, `target/cozy/model-metadata.json`,
+  `target/cozy/abi-manifest.json`, and the SIE CAR.
+- `scripts/verify-car-runtime.sh` rebuilt the CAR and proved that the generated
+  sidecar is byte-equivalent to the CAR's top-level `abi-manifest.json`, all 19
+  operation signatures match the canonical CML model metadata, the component
+  descriptor and main JAR are present, and the CNCF/Scala runtime classpath
+  matches `project.yaml`.
+- The 3,542-byte ABI sidecar has SHA-256
+  `67c7d2a3f82a57ec23966d54ec53c95bfecdba0fa0d566182f108cac117155f4`.
+- This evidence completes `P5-12`. `P5-11` remains open because the current
+  canonical metadata and ABI do not yet carry service ownership, entity and
+  request/response fields, or dependency ranges.

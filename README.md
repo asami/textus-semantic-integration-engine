@@ -122,11 +122,12 @@ already published CAR versions. The current `0.2.0-SNAPSHOT` build remains a
 development line and is not added to the published catalog until the `0.2.0`
 release.
 
-This repository uses the published `sbt-cozy 0.1.14` with Cozy runtime
+This repository uses `sbt-cozy 0.1.15-SNAPSHOT` with Cozy runtime
 `0.3.0-SNAPSHOT`. `build.cozyVersion` selects that development runtime through
 the Cozy launcher independently from CAR runtime compatibility. The plugin owns
-source generation and CAR packaging, including the canonical `cozyBuildCar`,
-`cozyPublishCar`, and `cozyPublishLocalCar` tasks.
+source generation, generated CML model-metadata transport, and CAR packaging,
+including the canonical `cozyBuildCar`, `cozyPublishCar`, and
+`cozyPublishLocalCar` tasks.
 
 The minimal project build shape is:
 
@@ -306,8 +307,8 @@ Development state is tracked under `docs/phase/`.
 - Phase 2: Provider SPI and Descriptor Binding
 - Phase 3: BoK-Grounded Component Reuse via MCP (DONE)
 - Phase 4: Development/Demo Verification Surface (DONE)
-- Phase 4.5: Operational Smoke Trial (IN PROGRESS)
-- Phase 5: Product Integration and Runtime Hardening (PLANNED; smoke-gated)
+- Phase 4.5: Operational Smoke Trial (DONE)
+- Phase 5: Product Integration and Runtime Hardening (IN PROGRESS)
 
 The long-term strategy is documented in
 `docs/strategy/semantic-integration-engine-development-strategy.md`.

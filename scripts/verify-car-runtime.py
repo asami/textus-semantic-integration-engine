@@ -22,11 +22,11 @@ def _require(condition: bool, message: str) -> None:
 
 
 def _required(mapping: dict, *path: str):
-    value = mapping
+    currentnode = mapping
     for key in path:
-        _require(isinstance(value, dict) and key in value, f"Missing project metadata: {'.'.join(path)}")
-        value = value[key]
-    return value
+        _require(isinstance(currentnode, dict) and key in currentnode, f"Missing project metadata: {'.'.join(path)}")
+        currentnode = currentnode[key]
+    return currentnode
 
 
 def _dependency_version(dependencies: list, prefix: str) -> str:
@@ -138,7 +138,46 @@ def _verify_runtime(projectdata: dict, classpathfile: Path) -> tuple[str, str, s
     return cncfbuild, minimum, scalaversion
 
 
-def _verify_car(projectdata: dict, projectroot: Path) -> tuple[Path, int]:
+def _model_operation_signatures(metadata: dict) -> set[tuple[str, str, str, str]]:
+    services = metadata.get("surface", {}).get("component", {}).get("services", [])
+    _require(isinstance(services, list), "CML model metadata services must be a list")
+    signatures = []
+    for service in services:
+        operations = service.get("operations", [])
+        _require(isinstance(operations, list), f"CML model metadata operations must be a list: {service}")
+        for operation in operations:
+            signatures.append(
+                (
+                    operation.get("name"),
+                    operation.get("operationType"),
+                    operation.get("inputType"),
+                    operation.get("outputType"),
+                )
+            )
+    _require(signatures, "CML model metadata contains no operation signatures")
+    _require(all(all(signature) for signature in signatures), f"Incomplete CML operation signature: {signatures}")
+    _require(len(signatures) == len(set(signatures)), f"Duplicate CML operation signatures: {signatures}")
+    return set(signatures)
+
+
+def _abi_operation_signatures(abi: dict) -> set[tuple[str, str, str, str]]:
+    operations = abi.get("abi", {}).get("exports", {}).get("operations", [])
+    _require(isinstance(operations, list) and operations, "CAR ABI contains no operation signatures")
+    signatures = [
+        (
+            operation.get("name"),
+            operation.get("kind"),
+            operation.get("input"),
+            operation.get("output"),
+        )
+        for operation in operations
+    ]
+    _require(all(all(signature) for signature in signatures), f"Incomplete CAR ABI operation signature: {signatures}")
+    _require(len(signatures) == len(set(signatures)), f"Duplicate CAR ABI operation signatures: {signatures}")
+    return set(signatures)
+
+
+def _verify_car(projectdata: dict, projectroot: Path) -> tuple[Path, int, int]:
     project = _required(projectdata, "project")
     name = _required(project, "name")
     component = _required(project, "component")
@@ -149,13 +188,26 @@ def _verify_car(projectdata: dict, projectroot: Path) -> tuple[Path, int]:
     metadata = _required(projectdata, "packaging", "car", "manifest_metadata")
 
     carpath = projectroot / "target" / f"{name}-{version}.car"
+    modelmetadatapath = projectroot / "target" / "cozy" / "model-metadata.json"
+    abisidecarpath = projectroot / "target" / "cozy" / "abi-manifest.json"
     _require(carpath.is_file(), f"CAR archive is missing: {carpath}")
+    _require(modelmetadatapath.is_file(), f"CML model metadata is missing: {modelmetadatapath}")
+    _require(abisidecarpath.is_file(), f"ABI sidecar is missing: {abisidecarpath}")
+    modelmetadata = json.loads(modelmetadatapath.read_text())
+    _require(
+        modelmetadata.get("schema") == "cozy.cml.model-metadata.v1",
+        f"Unexpected CML model metadata schema: {modelmetadata}",
+    )
+    abisidecarbytes = abisidecarpath.read_bytes()
     with zipfile.ZipFile(carpath) as car:
         entries = set(car.namelist())
         _require(REQUIRED_CAR_ENTRIES <= entries, f"CAR entries are missing: {REQUIRED_CAR_ENTRIES - entries}")
         descriptor = json.loads(car.read("component-descriptor.json"))
-        abi = json.loads(car.read("abi-manifest.json"))
+        abibytes = car.read("abi-manifest.json")
+        abi = json.loads(abibytes)
         mainjarbytes = car.read("component/main.jar")
+
+    _require(abibytes == abisidecarbytes, "CAR ABI differs from target/cozy/abi-manifest.json")
 
     expecteddescriptor = {
         "name": name,
@@ -172,6 +224,9 @@ def _verify_car(projectdata: dict, projectroot: Path) -> tuple[Path, int]:
     _require(abi.get("car") == {"name": name, "version": version}, f"ABI CAR identity mismatch: {abi}")
     exportedcomponents = abi.get("abi", {}).get("exports", {}).get("components", [])
     _require({"name": componentname} in exportedcomponents, f"ABI component export is missing: {exportedcomponents}")
+    modeloperations = _model_operation_signatures(modelmetadata)
+    abioperations = _abi_operation_signatures(abi)
+    _require(abioperations == modeloperations, f"ABI operation signatures differ from CML metadata: {abioperations ^ modeloperations}")
 
     _require(len(mainjarbytes) > 0, "component/main.jar is empty")
     with zipfile.ZipFile(io.BytesIO(mainjarbytes)) as mainjar:
@@ -181,16 +236,19 @@ def _verify_car(projectdata: dict, projectroot: Path) -> tuple[Path, int]:
     handwrittenfactory = f"{packagepath}/impl/ComponentFactory.class"
     _require(generatedcomponent in mainentries, f"Generated component class is missing: {generatedcomponent}")
     _require(handwrittenfactory in mainentries, f"Handwritten factory class is missing: {handwrittenfactory}")
-    return carpath, len(mainentries)
+    return carpath, len(mainentries), len(abioperations)
 
 
 def _run(projectroot: Path, projectjson: Path, classpathfile: Path) -> None:
     projectdata = json.loads(projectjson.read_text())
-    carpath, mainentries = _verify_car(projectdata, projectroot)
+    carpath, mainentries, abioperations = _verify_car(projectdata, projectroot)
     cncfbuild, minimum, scalaversion = _verify_runtime(projectdata, classpathfile)
     tested = _required(projectdata, "packaging", "car", "runtime", "cncf", "tested")
 
-    print(f"car={carpath} descriptor=ok abi=ok main_jar_entries={mainentries}")
+    print(
+        f"car={carpath} descriptor=ok abi=byte-equivalent "
+        f"abi_operations={abioperations} main_jar_entries={mainentries}"
+    )
     print(
         f"runtime=cncf:{cncfbuild} minimum:{minimum} "
         f"tested:{','.join(tested)} scala:{scalaversion} classpath=matched"

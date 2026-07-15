@@ -38,5 +38,66 @@ class RuntimeVersionComparisonTest(unittest.TestCase):
         self.assertFalse(VERIFIER._is_excluded("0.5.1", excluded))
 
 
+class AbiOperationSignatureTest(unittest.TestCase):
+    def test_model_and_abi_signatures_use_the_same_contract_shape(self) -> None:
+        metadata = {
+            "surface": {
+                "component": {
+                    "services": [
+                        {
+                            "name": "Knowledge",
+                            "operations": [
+                                {
+                                    "name": "search",
+                                    "operationType": "QUERY",
+                                    "inputType": "SearchRequest",
+                                    "outputType": "SearchResponse",
+                                }
+                            ],
+                        }
+                    ]
+                }
+            }
+        }
+        abi = {
+            "abi": {
+                "exports": {
+                    "operations": [
+                        {
+                            "name": "search",
+                            "kind": "QUERY",
+                            "input": "SearchRequest",
+                            "output": "SearchResponse",
+                        }
+                    ]
+                }
+            }
+        }
+
+        self.assertEqual(
+            VERIFIER._model_operation_signatures(metadata),
+            VERIFIER._abi_operation_signatures(abi),
+        )
+
+    def test_incomplete_abi_signature_is_rejected(self) -> None:
+        abi = {
+            "abi": {
+                "exports": {
+                    "operations": [
+                        {
+                            "name": "search",
+                            "kind": "QUERY",
+                            "input": "SearchRequest",
+                            "output": "",
+                        }
+                    ]
+                }
+            }
+        }
+
+        with self.assertRaisesRegex(AssertionError, "Incomplete CAR ABI operation signature"):
+            VERIFIER._abi_operation_signatures(abi)
+
+
 if __name__ == "__main__":
     unittest.main()

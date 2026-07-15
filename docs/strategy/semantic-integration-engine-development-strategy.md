@@ -202,7 +202,8 @@ Phase 5 priorities are based on sustained usage evidence.
 - terminology grounding, CAR/SAR reference discovery, and detail handoff
 - provider-backed sustained use, refresh, degradation, and recovery
 - session evidence, severity classification, issue ownership, and disposition
-- at least 14 calendar days and 20 accepted component-design sessions
+- at least 14 auditable CNCF execution-calendar days and 20 accepted
+  component-design sessions
 
 **Non-goals**
 - final multi-main-component SAR composition
@@ -247,8 +248,9 @@ Phase 4: Development/Demo Verification Surface and Phase 4.5: Operational Smoke
 Trial are complete. Phase 5: Product Integration and Runtime Hardening is the
 active development focus. Its first implementation boundary is Subphase 5.1
 canonical full-surface CAR ABI generation. Canonical Cozy model-to-ABI
-generation (`P5-10`) is complete; complete SIE surfaces and sbt-cozy/CAR
-transport (`P5-11` through `P5-14`) remain active.
+generation (`P5-10`) and byte-equivalent sbt-cozy/CAR transport (`P5-12`) are
+complete. Full service/type/field/dependency surfaces (`P5-11`) and baseline
+compatibility/lint closure (`P5-13` / `P5-14`) remain active.
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:
