@@ -551,3 +551,24 @@ External provider adapter resilience evidence recorded on 2026-07-15 JST:
   the execution-aware SPI path, and `ProviderExecutionControl.awaitDelay` must
   be implemented by the CNCF internal execution DSL before CAR operations can
   activate retry behavior.
+
+Runtime provider-invocation propagation evidence recorded on 2026-07-15 JST:
+
+- `SemanticIntegrationRuntime` now provides package-internal
+  `ProviderInvocation` overloads for registration, indexing, semantic/RDF
+  query, RDF publication, RDF/Vector replacement and removal, explanation,
+  rebuild, and status while preserving every source-compatible public method.
+- One common runtime dispatch boundary selects either the execution-aware SPI
+  call or the compatibility call. A supplied invocation is retained across the
+  Vector-first and RDF-enrichment parts of query and across the RDF-first and
+  Vector-evidence parts of explanation.
+- `SemanticIntegrationRuntimeInvocationSpec` drives actual Fuseki and Chroma
+  adapters through query, both dataset replacement paths, rebuild, and status.
+  All seven recorded HTTP attempts retain the same CNCF `ExecutionContext` and
+  seven-second timeout; controlled rebuild ID generation and healthy status
+  remain observable.
+- Focused runtime/provider execution passed 12 tests across three suites. The
+  complete SIE suite passed 101 tests across 17 suites.
+- `P5-30` remains open. The final implementation boundary is ActionCall-owned
+  `ProviderInvocation` construction, selection of the execution-aware runtime
+  overloads, and CNCF internal DSL implementation of bounded delay.

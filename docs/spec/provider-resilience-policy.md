@@ -6,8 +6,7 @@ This document defines the Phase 5 provider resilience contract. The bounded
 policy model, deterministic circuit state machine, strict runtime configuration
 loading, provider-descriptor transport, deterministic classified execution
 contract, and execution-aware Fuseki/Chroma adapter paths are implemented. CNCF
-delay binding and ActionCall/runtime context propagation remain open under
-`P5-30`.
+delay binding and ActionCall invocation construction remain open under `P5-30`.
 
 ## Ownership
 
@@ -120,10 +119,10 @@ fixed production clock.
 The policy model and state transitions alone do not complete `P5-30`. Closure
 also requires:
 
-- passing ActionCall `current_instant` and provider execution context through
-  SemanticIntegrationRuntime to Fuseki and Chroma;
+- constructing one `ProviderInvocation` from the ActionCall execution DSL and
+  passing it to `SemanticIntegrationRuntime`;
 - binding `ProviderExecutionControl.awaitDelay` to the CNCF-owned internal DSL;
-- making the ActionCall/runtime route select the execution-aware provider
-  overloads rather than the source-compatible direct path;
+- making every provider-backed ActionCall route select the execution-aware
+  runtime overloads rather than the source-compatible direct path;
 - final deterministic ActionCall adapter tests proving that the CNCF delay DSL,
   execution instant, and execution context reach both provider instances.

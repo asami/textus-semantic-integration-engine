@@ -4,6 +4,7 @@ import org.goldenport.Consequence
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderStatus,
   ProviderMutationResult,
+  ProviderInvocation,
   RdfDbProvider,
   RdfConcept,
   RdfDataset,
@@ -16,7 +17,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 /*
  * @since   May. 15, 2026
  *  version May. 20, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 15, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class SemanticSource(
@@ -69,7 +70,21 @@ final class SemanticIntegrationRuntime(
   embeddingname: String = "lexical"
 ) {
   def registerSource(source: SemanticSource): Consequence[String] =
-    vectordb.registerSource(source)
+    _register_source(None, source)
+
+  private[semanticintegration] def registerSource(
+    invocation: ProviderInvocation,
+    source: SemanticSource
+  ): Consequence[String] =
+    _register_source(Some(invocation), source)
+
+  private def _register_source(
+    invocation: Option[ProviderInvocation],
+    source: SemanticSource
+  ): Consequence[String] =
+    _provider_call(invocation)(
+      vectordb.registerSource(source)
+    )(x => vectordb.registerSource(x, source))
 
   def indexDocument(
     sourceid: String,
@@ -81,7 +96,53 @@ final class SemanticIntegrationRuntime(
     overlap: Option[Int],
     metadata: Option[String]
   ): Consequence[IndexDocumentResult] =
-    vectordb.indexDocument(
+    _index_document(
+      None,
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      chunksize,
+      overlap,
+      metadata
+    )
+
+  private[semanticintegration] def indexDocument(
+    invocation: ProviderInvocation,
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int],
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] =
+    _index_document(
+      Some(invocation),
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      chunksize,
+      overlap,
+      metadata
+    )
+
+  private def _index_document(
+    invocation: Option[ProviderInvocation],
+    sourceid: String,
+    documentid: Option[String],
+    title: Option[String],
+    uri: Option[String],
+    content: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int],
+    metadata: Option[String]
+  ): Consequence[IndexDocumentResult] =
+    _provider_call(invocation)(vectordb.indexDocument(
       sourceid = sourceid,
       documentid = documentid,
       title = title,
@@ -90,19 +151,49 @@ final class SemanticIntegrationRuntime(
       chunksize = chunksize,
       overlap = overlap,
       metadata = metadata
-    )
+    ))(x => vectordb.indexDocument(
+      x,
+      sourceid,
+      documentid,
+      title,
+      uri,
+      content,
+      chunksize,
+      overlap,
+      metadata
+    ))
 
   def query(
+    text: String,
+    sourceid: Option[String],
+    limit: Option[Int]
+  ): Consequence[SemanticQueryResult] =
+    _query(None, text, sourceid, limit)
+
+  private[semanticintegration] def query(
+    invocation: ProviderInvocation,
+    text: String,
+    sourceid: Option[String],
+    limit: Option[Int]
+  ): Consequence[SemanticQueryResult] =
+    _query(Some(invocation), text, sourceid, limit)
+
+  private def _query(
+    invocation: Option[ProviderInvocation],
     text: String,
     sourceid: Option[String],
     limit: Option[Int]
   ): Consequence[SemanticQueryResult] = {
     val max = limit.getOrElse(10).max(0)
     for {
-      vector <- vectordb.search(text, sourceid, Some(max))
+      vector <- _provider_call(invocation)(
+        vectordb.search(text, sourceid, Some(max))
+      )(x => vectordb.search(x, text, sourceid, Some(max)))
       remaining = (max - vector.size).max(0)
       graph <- if (sourceid.isEmpty && remaining > 0)
-        rdfdb.searchConcepts(text, remaining)
+        _provider_call(invocation)(
+          rdfdb.searchConcepts(text, remaining)
+        )(x => rdfdb.searchConcepts(x, text, remaining))
       else
         Consequence.success(Vector.empty[RdfConcept])
     } yield {
@@ -115,36 +206,142 @@ final class SemanticIntegrationRuntime(
     text: String,
     limit: Option[Int]
   ): Consequence[Vector[RdfConcept]] =
-    rdfdb.searchConcepts(text, limit.getOrElse(10).max(0))
+    _query_rdf(None, text, limit)
+
+  private[semanticintegration] def queryRdf(
+    invocation: ProviderInvocation,
+    text: String,
+    limit: Option[Int]
+  ): Consequence[Vector[RdfConcept]] =
+    _query_rdf(Some(invocation), text, limit)
+
+  private def _query_rdf(
+    invocation: Option[ProviderInvocation],
+    text: String,
+    limit: Option[Int]
+  ): Consequence[Vector[RdfConcept]] =
+    _provider_call(invocation)(
+      rdfdb.searchConcepts(text, limit.getOrElse(10).max(0))
+    )(x => rdfdb.searchConcepts(x, text, limit.getOrElse(10).max(0)))
 
   def publishRdfConcept(concept: RdfConcept): Consequence[String] =
-    rdfdb.publishConcept(concept)
+    _publish_rdf_concept(None, concept)
+
+  private[semanticintegration] def publishRdfConcept(
+    invocation: ProviderInvocation,
+    concept: RdfConcept
+  ): Consequence[String] =
+    _publish_rdf_concept(Some(invocation), concept)
+
+  private def _publish_rdf_concept(
+    invocation: Option[ProviderInvocation],
+    concept: RdfConcept
+  ): Consequence[String] =
+    _provider_call(invocation)(
+      rdfdb.publishConcept(concept)
+    )(x => rdfdb.publishConcept(x, concept))
 
   def replaceRdfDataset(dataset: RdfDataset): Consequence[ProviderMutationResult] =
-    rdfdb.replaceDataset(dataset)
+    _replace_rdf_dataset(None, dataset)
+
+  private[semanticintegration] def replaceRdfDataset(
+    invocation: ProviderInvocation,
+    dataset: RdfDataset
+  ): Consequence[ProviderMutationResult] =
+    _replace_rdf_dataset(Some(invocation), dataset)
+
+  private def _replace_rdf_dataset(
+    invocation: Option[ProviderInvocation],
+    dataset: RdfDataset
+  ): Consequence[ProviderMutationResult] =
+    _provider_call(invocation)(
+      rdfdb.replaceDataset(dataset)
+    )(x => rdfdb.replaceDataset(x, dataset))
 
   def removeRdfDataset(datasetid: String): Consequence[ProviderMutationResult] =
-    rdfdb.removeDataset(datasetid)
+    _remove_rdf_dataset(None, datasetid)
+
+  private[semanticintegration] def removeRdfDataset(
+    invocation: ProviderInvocation,
+    datasetid: String
+  ): Consequence[ProviderMutationResult] =
+    _remove_rdf_dataset(Some(invocation), datasetid)
+
+  private def _remove_rdf_dataset(
+    invocation: Option[ProviderInvocation],
+    datasetid: String
+  ): Consequence[ProviderMutationResult] =
+    _provider_call(invocation)(
+      rdfdb.removeDataset(datasetid)
+    )(x => rdfdb.removeDataset(x, datasetid))
 
   def replaceVectorDataset(dataset: VectorDataset): Consequence[ProviderMutationResult] =
-    vectordb.replaceDataset(dataset)
+    _replace_vector_dataset(None, dataset)
+
+  private[semanticintegration] def replaceVectorDataset(
+    invocation: ProviderInvocation,
+    dataset: VectorDataset
+  ): Consequence[ProviderMutationResult] =
+    _replace_vector_dataset(Some(invocation), dataset)
+
+  private def _replace_vector_dataset(
+    invocation: Option[ProviderInvocation],
+    dataset: VectorDataset
+  ): Consequence[ProviderMutationResult] =
+    _provider_call(invocation)(
+      vectordb.replaceDataset(dataset)
+    )(x => vectordb.replaceDataset(x, dataset))
 
   def removeVectorDataset(datasetid: String): Consequence[ProviderMutationResult] =
-    vectordb.removeDataset(datasetid)
+    _remove_vector_dataset(None, datasetid)
+
+  private[semanticintegration] def removeVectorDataset(
+    invocation: ProviderInvocation,
+    datasetid: String
+  ): Consequence[ProviderMutationResult] =
+    _remove_vector_dataset(Some(invocation), datasetid)
+
+  private def _remove_vector_dataset(
+    invocation: Option[ProviderInvocation],
+    datasetid: String
+  ): Consequence[ProviderMutationResult] =
+    _provider_call(invocation)(
+      vectordb.removeDataset(datasetid)
+    )(x => vectordb.removeDataset(x, datasetid))
 
   def explain(
+    entitytype: String,
+    id: String,
+    limit: Option[Int]
+  ): Consequence[Vector[SemanticChunk]] =
+    _explain(None, entitytype, id, limit)
+
+  private[semanticintegration] def explain(
+    invocation: ProviderInvocation,
+    entitytype: String,
+    id: String,
+    limit: Option[Int]
+  ): Consequence[Vector[SemanticChunk]] =
+    _explain(Some(invocation), entitytype, id, limit)
+
+  private def _explain(
+    invocation: Option[ProviderInvocation],
     entitytype: String,
     id: String,
     limit: Option[Int]
   ): Consequence[Vector[SemanticChunk]] = {
     val max = limit.getOrElse(10).max(0)
     for {
-      graph <- rdfdb.explainEntity(entitytype, id, max)
+      graph <- _provider_call(invocation)(
+        rdfdb.explainEntity(entitytype, id, max)
+      )(x => rdfdb.explainEntity(x, entitytype, id, max))
       remaining = (max - graph.size).max(0)
       vector <- if (remaining == 0)
         Consequence.success(Vector.empty[SemanticChunk])
       else
-        vectordb.search(s"$entitytype $id", None, Some(remaining))
+        _provider_call(invocation)(
+          vectordb.search(s"$entitytype $id", None, Some(remaining))
+        )(x => vectordb.search(x, s"$entitytype $id", None, Some(remaining)))
     } yield graph ++ vector
   }
 
@@ -153,11 +350,45 @@ final class SemanticIntegrationRuntime(
     chunksize: Option[Int],
     overlap: Option[Int]
   ): JobResult =
-    vectordb.rebuild(sourceid, chunksize, overlap)
+    _rebuild(None, sourceid, chunksize, overlap)
 
-  def status(detail: Option[String]): RuntimeStatus = {
-    val rdfstatus = rdfdb.status(detail)
-    val vectorstatus = vectordb.status(detail)
+  private[semanticintegration] def rebuild(
+    invocation: ProviderInvocation,
+    sourceid: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int]
+  ): JobResult =
+    _rebuild(Some(invocation), sourceid, chunksize, overlap)
+
+  private def _rebuild(
+    invocation: Option[ProviderInvocation],
+    sourceid: Option[String],
+    chunksize: Option[Int],
+    overlap: Option[Int]
+  ): JobResult =
+    _provider_call(invocation)(
+      vectordb.rebuild(sourceid, chunksize, overlap)
+    )(x => vectordb.rebuild(x, sourceid, chunksize, overlap))
+
+  def status(detail: Option[String]): RuntimeStatus =
+    _status(None, detail)
+
+  private[semanticintegration] def status(
+    invocation: ProviderInvocation,
+    detail: Option[String]
+  ): RuntimeStatus =
+    _status(Some(invocation), detail)
+
+  private def _status(
+    invocation: Option[ProviderInvocation],
+    detail: Option[String]
+  ): RuntimeStatus = {
+    val rdfstatus = _provider_call(invocation)(
+      rdfdb.status(detail)
+    )(x => rdfdb.status(x, detail))
+    val vectorstatus = _provider_call(invocation)(
+      vectordb.status(detail)
+    )(x => vectordb.status(x, detail))
     val overall =
       if (rdfstatus.isReady && vectorstatus.isReady)
         "healthy"
@@ -193,6 +424,18 @@ final class SemanticIntegrationRuntime(
       score = Some(0.5),
       metadata = concept.metadata.orElse(Some("provider=rdf-db"))
     )
+
+  private def _provider_call[A](
+    invocation: Option[ProviderInvocation]
+  )(
+    direct: => A
+  )(
+    controlled: ProviderInvocation => A
+  ): A =
+    invocation match {
+      case Some(x) => controlled(x)
+      case None => direct
+    }
 }
 
 object SemanticIntegrationRuntime {
