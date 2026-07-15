@@ -5,8 +5,9 @@
 This document defines the Phase 5 provider resilience contract. The bounded
 policy model, deterministic circuit state machine, strict runtime configuration
 loading, provider-descriptor transport, deterministic classified execution
-contract, and execution-aware Fuseki/Chroma adapter paths are implemented. CNCF
-delay binding and ActionCall invocation construction remain open under `P5-30`.
+contract, execution-aware Fuseki/Chroma adapter paths, and provider availability
+transitions are implemented. CNCF delay binding and ActionCall invocation
+construction remain open under `P5-30`.
 
 ## Ownership
 
@@ -113,6 +114,35 @@ sequence. Both paths remain collision-free without ambient time.
 `ProviderCircuitBreaker` receives `Instant` explicitly. This makes offset and
 manual CNCF clocks authoritative and allows deterministic tests without a
 fixed production clock.
+
+## Availability And Runtime Continuity
+
+Every execution-aware provider call emits one circuit transition observation
+with a monotonic revision. The provider-owned availability tracker ignores
+older concurrent completion observations and derives current state as follows:
+
+- a successful call from a closed circuit with no retained failure is `ready`;
+- a terminal health failure below the circuit threshold is `degraded`;
+- an open circuit, including a rejected health call, is `unavailable`;
+- the first successful call after a failed or open state is retained as
+  `recovered` until health observes it;
+- the health observation after the retained `recovered` state is `ready`.
+
+`recovered` is operational for aggregate readiness. Provider diagnostics name
+the transition, current circuit state, consecutive failure count, and retry
+instant when present. HTTP response bodies are not diagnostic content.
+Recovery therefore remains observable even when a query, explanation, or
+mutation performs the successful half-open probe before a status request.
+
+Runtime aggregate status is `healthy` when RDF and Vector are both operational,
+`degraded` when exactly one is operational, and `unavailable` when neither is
+operational. Semantic query and explanation preserve runtime availability by
+returning bounded partial results when either applicable provider succeeds.
+They return service unavailable only when every applicable provider fails.
+
+These transitions complete `P5-31`. They do not supply a knowledge-source
+generation or freshness validator; that `SMOKE-008` contract remains under
+`P5-35`.
 
 ## Completion Boundary
 

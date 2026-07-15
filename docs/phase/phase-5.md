@@ -2,8 +2,8 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 5.3 Runtime and provider hardening, starting with
-  `P5-30`.
+- Current step: Subphase 5.3 Runtime and provider hardening. `P5-30` retains
+  the CNCF ActionCall/delay binding; `P5-31` is complete and `P5-32` is next.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -572,3 +572,32 @@ Runtime provider-invocation propagation evidence recorded on 2026-07-15 JST:
 - `P5-30` remains open. The final implementation boundary is ActionCall-owned
   `ProviderInvocation` construction, selection of the execution-aware runtime
   overloads, and CNCF internal DSL implementation of bounded delay.
+
+Provider availability evidence recorded on 2026-07-15 JST:
+
+- Each execution-aware Fuseki and Chroma call emits a provider-owned circuit
+  observation with a monotonic revision. A closed circuit with a terminal
+  failure is `degraded`, an open circuit is `unavailable`, the first successful
+  call after impairment is retained as `recovered` until health observes it,
+  and the next health observation is `ready`.
+- Provider status diagnostics expose the transition, circuit state,
+  consecutive failure count, and deterministic retry instant. They retain the
+  existing provider identity and endpoint/dataset context without copying HTTP
+  response bodies into diagnostics. Older concurrent completion observations
+  cannot overwrite a newer provider state.
+- `SemanticIntegrationRuntime.query` and `explain` return bounded partial
+  results when either RDF or Vector retrieval succeeds. They fail with service
+  unavailable only when every applicable provider fails. Aggregate status is
+  `healthy` when both providers are operational, `degraded` when exactly one is
+  operational, and `unavailable` when neither is operational.
+- `ProviderAdapterResilienceSpec` proves
+  `degraded -> unavailable -> recovered -> ready` using caller-controlled time,
+  including an open-circuit observation that performs no HTTP work, recovery
+  caused by retrieval before status, and rejection of a stale concurrent
+  failure observation.
+  `SemanticIntegrationRuntimeSpec` proves both RDF-only and Vector-only
+  continuity in `AnyWordSpec` / `GivenWhenThen` form. Review-fix focused
+  validation passed 25 tests across four suites.
+- This evidence completes `P5-31`. The public source freshness/generation
+  validator from `SMOKE-008` remains assigned to operational bounds under
+  `P5-35`; it is not implied by provider health transitions.

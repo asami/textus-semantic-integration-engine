@@ -62,7 +62,7 @@ Closure condition:
 
 - [ ] `P5-30` Provider timeout, retry, backoff, and circuit-breaker policies are
   configurable, bounded, and covered by deterministic tests.
-- [ ] `P5-31` Ready, degraded, unavailable, and recovered transitions preserve
+- [x] `P5-31` Ready, degraded, unavailable, and recovered transitions preserve
   runtime availability and expose actionable diagnostics.
 - [ ] `P5-32` RDF/Vector dataset replacement remains source-owned and
   idempotent across partial failures, retries, rebuilds, and cleanup.

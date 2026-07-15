@@ -165,13 +165,20 @@ object ProviderCircuitAdmission {
 final case class ProviderCircuitSnapshot(
   state: ProviderCircuitState,
   consecutiveFailures: Int,
-  openedUntil: Option[Instant]
+  openedUntil: Option[Instant],
+  revision: Long
+)
+
+private[semanticintegration] final case class ProviderCircuitTransition(
+  before: ProviderCircuitSnapshot,
+  after: ProviderCircuitSnapshot
 )
 
 final class ProviderCircuitBreaker(policy: ProviderResiliencePolicy) {
   private var _state: ProviderCircuitState = ProviderCircuitState.Closed
   private var _consecutive_failures: Int = 0
   private var _opened_until: Option[Instant] = None
+  private var _revision: Long = 0L
 
   def admit(now: Instant): ProviderCircuitAdmission = synchronized {
     _state match {
@@ -181,6 +188,7 @@ final class ProviderCircuitBreaker(policy: ProviderResiliencePolicy) {
         if (_opened_until.exists(!now.isBefore(_))) {
           _state = ProviderCircuitState.HalfOpen
           _opened_until = None
+          _revision += 1L
           ProviderCircuitAdmission.Admitted(_state)
         } else {
           ProviderCircuitAdmission.Rejected(_state, _opened_until)
@@ -190,14 +198,25 @@ final class ProviderCircuitBreaker(policy: ProviderResiliencePolicy) {
     }
   }
 
-  def recordSuccess(): ProviderCircuitSnapshot = synchronized {
+  def recordSuccess(): ProviderCircuitSnapshot =
+    recordSuccessTransition().after
+
+  private[semanticintegration] def recordSuccessTransition(): ProviderCircuitTransition = synchronized {
+    val before = _snapshot
     _state = ProviderCircuitState.Closed
     _consecutive_failures = 0
     _opened_until = None
-    _snapshot
+    _revision += 1L
+    ProviderCircuitTransition(before, _snapshot)
   }
 
-  def recordFailure(now: Instant): ProviderCircuitSnapshot = synchronized {
+  def recordFailure(now: Instant): ProviderCircuitSnapshot =
+    recordFailureTransition(now).after
+
+  private[semanticintegration] def recordFailureTransition(
+    now: Instant
+  ): ProviderCircuitTransition = synchronized {
+    val before = _snapshot
     _state match {
       case ProviderCircuitState.Closed =>
         _consecutive_failures += 1
@@ -209,7 +228,8 @@ final class ProviderCircuitBreaker(policy: ProviderResiliencePolicy) {
       case ProviderCircuitState.Open =>
         ()
     }
-    _snapshot
+    _revision += 1L
+    ProviderCircuitTransition(before, _snapshot)
   }
 
   def snapshot: ProviderCircuitSnapshot = synchronized {
@@ -222,7 +242,7 @@ final class ProviderCircuitBreaker(policy: ProviderResiliencePolicy) {
   }
 
   private def _snapshot: ProviderCircuitSnapshot =
-    ProviderCircuitSnapshot(_state, _consecutive_failures, _opened_until)
+    ProviderCircuitSnapshot(_state, _consecutive_failures, _opened_until, _revision)
 }
 
 private[semanticintegration] enum ProviderFailureDisposition {
@@ -244,13 +264,36 @@ private[semanticintegration] trait ProviderExecutionControl {
   def awaitDelay(duration: Duration): Consequence[Unit]
 }
 
+private[semanticintegration] enum ProviderExecutionOutcome {
+  case Reachable
+  case Failed
+}
+
+private[semanticintegration] final case class ProviderExecutionObservation(
+  outcome: ProviderExecutionOutcome,
+  circuit: ProviderCircuitTransition,
+  error: Option[String]
+)
+
 private[semanticintegration] final class ProviderResilienceExecutor(
   policy: ProviderResiliencePolicy,
   circuitbreaker: ProviderCircuitBreaker
 ) {
+  def circuitSnapshot: ProviderCircuitSnapshot =
+    circuitbreaker.snapshot
+
   def execute[A](
     control: ProviderExecutionControl,
     classify: Conclusion => ProviderFailureDisposition
+  )(
+    attempt: (Int, Duration) => Consequence[A]
+  ): Consequence[A] =
+    executeObserved(control, classify, _ => ())(attempt)
+
+  def executeObserved[A](
+    control: ProviderExecutionControl,
+    classify: Conclusion => ProviderFailureDisposition,
+    observe: ProviderExecutionObservation => Unit
   )(
     attempt: (Int, Duration) => Consequence[A]
   ): Consequence[A] =
@@ -259,12 +302,20 @@ private[semanticintegration] final class ProviderResilienceExecutor(
         def _attempt_(attemptnumber: Int): Consequence[A] =
           attempt(attemptnumber, policy.timeout) match {
             case success @ Consequence.Success(_) =>
-              val _ = circuitbreaker.recordSuccess()
+              observe(ProviderExecutionObservation(
+                ProviderExecutionOutcome.Reachable,
+                circuitbreaker.recordSuccessTransition(),
+                None
+              ))
               success
             case failure @ Consequence.Failure(conclusion) =>
               classify(conclusion) match {
                 case ProviderFailureDisposition.Permanent =>
-                  val _ = circuitbreaker.recordSuccess()
+                  observe(ProviderExecutionObservation(
+                    ProviderExecutionOutcome.Reachable,
+                    circuitbreaker.recordSuccessTransition(),
+                    None
+                  ))
                   failure
                 case ProviderFailureDisposition.Transient =>
                   policy.retryBackoff(attemptnumber) match {
@@ -272,11 +323,19 @@ private[semanticintegration] final class ProviderResilienceExecutor(
                       control.awaitDelay(backoff) match {
                         case Consequence.Success(_) => _attempt_(attemptnumber + 1)
                         case Consequence.Failure(conclusion) =>
-                          val _ = circuitbreaker.recordFailure(control.currentInstant)
+                          observe(ProviderExecutionObservation(
+                            ProviderExecutionOutcome.Failed,
+                            circuitbreaker.recordFailureTransition(control.currentInstant),
+                            Some(conclusion.display)
+                          ))
                           Consequence.Failure(conclusion)
                       }
                     case None =>
-                      val _ = circuitbreaker.recordFailure(control.currentInstant)
+                      observe(ProviderExecutionObservation(
+                        ProviderExecutionOutcome.Failed,
+                        circuitbreaker.recordFailureTransition(control.currentInstant),
+                        Some(conclusion.display)
+                      ))
                       failure
                   }
               }
@@ -285,8 +344,13 @@ private[semanticintegration] final class ProviderResilienceExecutor(
         _attempt_(1)
       case ProviderCircuitAdmission.Rejected(state, retryat) =>
         val retrydetail = retryat.map(x => s"; retryAt=$x").getOrElse("")
-        Consequence.serviceUnavailable(
-          s"Provider circuit rejected execution: state=$state$retrydetail"
-        )
+        val message = s"Provider circuit rejected execution: state=$state$retrydetail"
+        val snapshot = circuitbreaker.snapshot
+        observe(ProviderExecutionObservation(
+          ProviderExecutionOutcome.Failed,
+          ProviderCircuitTransition(snapshot, snapshot),
+          Some(message)
+        ))
+        Consequence.serviceUnavailable(message)
     }
 }

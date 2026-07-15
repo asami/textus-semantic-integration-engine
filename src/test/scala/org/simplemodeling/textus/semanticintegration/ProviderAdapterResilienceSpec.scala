@@ -16,7 +16,13 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   FusekiRdfDbConfig,
   FusekiRdfDbProvider,
   InMemoryVectorDbProvider,
+  ProviderAvailabilityTracker,
+  ProviderCircuitSnapshot,
+  ProviderCircuitState,
+  ProviderCircuitTransition,
   ProviderExecutionControl,
+  ProviderExecutionObservation,
+  ProviderExecutionOutcome,
   ProviderHttpRequest,
   ProviderHttpTransport,
   ProviderInvocation,
@@ -34,6 +40,107 @@ final class ProviderAdapterResilienceSpec
   with GivenWhenThen {
 
   "Provider adapters" should {
+    "expose deterministic availability transitions" which {
+      "reports degraded, unavailable, recovered, and ready with circuit diagnostics" in {
+        Given("a Fuseki health boundary that fails twice and then recovers")
+        val policy = ProviderResiliencePolicy.create(4, 0, 100, 100, 2, 1000).TAKE
+        val transport = new RecordingTransport(Vector(
+          SemanticHttpResponse(503, "first outage"),
+          SemanticHttpResponse(503, "second outage"),
+          SemanticHttpResponse(200, "ready"),
+          SemanticHttpResponse(200, "ready")
+        ))
+        val provider = new FusekiRdfDbProvider(
+          FusekiRdfDbConfig(timeoutSeconds = 4, resiliencePolicy = policy),
+          transport
+        )
+        val control = new DeterministicControl(Instant.parse("2026-07-28T09:00:00Z"))
+        val invocation = ProviderInvocation(control, ExecutionContext.create())
+
+        When("health is observed across failure, open rejection, and recovery")
+        val degraded = provider.status(invocation, Some("summary"))
+        val unavailable = provider.status(invocation, Some("summary"))
+        val rejected = provider.status(invocation, Some("summary"))
+        control.advanceBy(Duration.ofSeconds(1))
+        val recovered = provider.status(invocation, Some("summary"))
+        val ready = provider.status(invocation, Some("summary"))
+
+        Then("each transition is explicit and open state performs no HTTP work")
+        Vector(
+          degraded.readiness,
+          unavailable.readiness,
+          rejected.readiness,
+          recovered.readiness,
+          ready.readiness
+        ) shouldBe Vector("degraded", "unavailable", "unavailable", "recovered", "ready")
+        degraded.summary should include("transition=ready->degraded")
+        degraded.summary should include("circuit=closed,failures=1,revision=1")
+        unavailable.summary should include("transition=degraded->unavailable")
+        unavailable.summary should include("circuit=open,failures=2,revision=2")
+        unavailable.summary should include("retryAt=2026-07-28T09:00:01Z")
+        recovered.summary should include("transition=unavailable->recovered")
+        ready.summary should include("circuit=closed,failures=0")
+        transport.requests.size shouldBe 4
+      }
+
+      "retains recovery from a retrieval call until health observes it" in {
+        Given("a Fuseki query circuit that opens and recovers before health is read")
+        val policy = ProviderResiliencePolicy.create(4, 0, 100, 100, 1, 1000).TAKE
+        val transport = new RecordingTransport(Vector(
+          SemanticHttpResponse(503, "query outage"),
+          SemanticHttpResponse(200, """{"results":{"bindings":[]}}"""),
+          SemanticHttpResponse(200, "ready"),
+          SemanticHttpResponse(200, "ready")
+        ))
+        val provider = new FusekiRdfDbProvider(
+          FusekiRdfDbConfig(timeoutSeconds = 4, resiliencePolicy = policy),
+          transport
+        )
+        val control = new DeterministicControl(Instant.parse("2026-07-28T09:00:00Z"))
+        val invocation = ProviderInvocation(control, ExecutionContext.create())
+        provider.searchConcepts(invocation, "semantic", 3).isSuccess shouldBe false
+        control.advanceBy(Duration.ofSeconds(1))
+
+        When("a query performs the successful half-open probe before status")
+        provider.searchConcepts(invocation, "semantic", 3).TAKE shouldBe empty
+        val recovered = provider.status(invocation, Some("summary"))
+        val ready = provider.status(invocation, Some("summary"))
+
+        Then("the recovery is reported exactly once and then settles to ready")
+        recovered.readiness shouldBe "recovered"
+        recovered.transition shouldBe Some("unavailable->recovered")
+        ready.readiness shouldBe "ready"
+        transport.requests.size shouldBe 4
+      }
+
+      "ignores an older concurrent failure observation after recovery" in {
+        Given("a tracker receiving completion observations out of circuit revision order")
+        val tracker = new ProviderAvailabilityTracker
+        val initial = ProviderCircuitSnapshot(ProviderCircuitState.Closed, 0, None, 0)
+        val degraded = ProviderCircuitSnapshot(ProviderCircuitState.Closed, 1, None, 1)
+        val recoveredcircuit = ProviderCircuitSnapshot(ProviderCircuitState.Closed, 0, None, 2)
+
+        When("recovery revision two arrives before delayed failure revision one")
+        tracker.observe(ProviderExecutionObservation(
+          ProviderExecutionOutcome.Reachable,
+          ProviderCircuitTransition(degraded, recoveredcircuit),
+          None
+        ))
+        tracker.observe(ProviderExecutionObservation(
+          ProviderExecutionOutcome.Failed,
+          ProviderCircuitTransition(initial, degraded),
+          Some("stale failure")
+        ))
+        val recovered = tracker.status("fuseki", "rdf", "test")
+        val ready = tracker.status("fuseki", "rdf", "test")
+
+        Then("the stale failure cannot overwrite the newer recovered state")
+        recovered.readiness shouldBe "recovered"
+        recovered.error shouldBe None
+        ready.readiness shouldBe "ready"
+      }
+    }
+
     "own independent execution-aware circuits" which {
       "keeps Chroma available while the Fuseki circuit is open" in {
         Given("independent Fuseki and Chroma transports with one-failure circuits")

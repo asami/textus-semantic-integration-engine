@@ -55,24 +55,27 @@ final class FusekiRdfDbProvider private[semanticintegration] (
   private def _status(
     invocation: Option[ProviderInvocation],
     detail: Option[String]
-  ): ProviderStatus =
-    _http_get(invocation, _dataset_url) match {
-      case Consequence.Success(_) =>
-        ProviderStatus(
-          name = name,
-          kind = "rdf",
-          readiness = ProviderStatus.READY,
-          detail = Some(s"endpoint=${config.endpoint}, dataset=${config.dataset}")
+  ): ProviderStatus = {
+    val providerdetail = s"endpoint=${config.endpoint}, dataset=${config.dataset}"
+    invocation match {
+      case Some(x) =>
+        _http_executor.healthStatus(
+          x.control,
+          x.executioncontext,
+          _dataset_url,
+          name,
+          "rdf",
+          providerdetail
         )
-      case Consequence.Failure(conclusion) =>
-        ProviderStatus(
-          name = name,
-          kind = "rdf",
-          readiness = ProviderStatus.UNAVAILABLE,
-          detail = Some(s"endpoint=${config.endpoint}, dataset=${config.dataset}"),
-          error = Some(conclusion.display)
+      case None =>
+        ProviderAvailability.directStatus(
+          name,
+          "rdf",
+          providerdetail,
+          _http_get(None, _dataset_url)
         )
     }
+  }
 
   override def searchConcepts(
     text: String,
@@ -399,24 +402,28 @@ final class ChromaVectorDbProvider private[semanticintegration] (
   private def _status(
     invocation: Option[ProviderInvocation],
     detail: Option[String]
-  ): ProviderStatus =
-    _http_get(invocation, s"${config.endpoint.stripSuffix("/")}/api/v1/heartbeat") match {
-      case Consequence.Success(_) =>
-        ProviderStatus(
-          name = name,
-          kind = "vector",
-          readiness = ProviderStatus.READY,
-          detail = Some(s"endpoint=${config.endpoint}, collection=${config.collection}")
+  ): ProviderStatus = {
+    val url = s"${config.endpoint.stripSuffix("/")}/api/v1/heartbeat"
+    val providerdetail = s"endpoint=${config.endpoint}, collection=${config.collection}"
+    invocation match {
+      case Some(x) =>
+        _http_executor.healthStatus(
+          x.control,
+          x.executioncontext,
+          url,
+          name,
+          "vector",
+          providerdetail
         )
-      case Consequence.Failure(conclusion) =>
-        ProviderStatus(
-          name = name,
-          kind = "vector",
-          readiness = ProviderStatus.UNAVAILABLE,
-          detail = Some(s"endpoint=${config.endpoint}, collection=${config.collection}"),
-          error = Some(conclusion.display)
+      case None =>
+        ProviderAvailability.directStatus(
+          name,
+          "vector",
+          providerdetail,
+          _http_get(None, url)
         )
     }
+  }
 
   override def registerSource(source: SemanticSource): Consequence[String] =
     _register_source(None, source)

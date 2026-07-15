@@ -185,20 +185,24 @@ final class SemanticIntegrationRuntime(
     limit: Option[Int]
   ): Consequence[SemanticQueryResult] = {
     val max = limit.getOrElse(10).max(0)
-    for {
-      vector <- _provider_call(invocation)(
-        vectordb.search(text, sourceid, Some(max))
-      )(x => vectordb.search(x, text, sourceid, Some(max)))
-      remaining = (max - vector.size).max(0)
-      graph <- if (sourceid.isEmpty && remaining > 0)
-        _provider_call(invocation)(
-          rdfdb.searchConcepts(text, remaining)
-        )(x => rdfdb.searchConcepts(x, text, remaining))
-      else
-        Consequence.success(Vector.empty[RdfConcept])
-    } yield {
-      val graphchunks = graph.map(_concept_chunk)
-      SemanticQueryResult(text, vector ++ graphchunks, graph)
+    val vectorresult = _provider_call(invocation)(
+      vectordb.search(text, sourceid, Some(max))
+    )(x => vectordb.search(x, text, sourceid, Some(max)))
+    if (sourceid.isDefined)
+      vectorresult.map(x => SemanticQueryResult(text, x, Vector.empty))
+    else {
+      val remaining = vectorresult match {
+        case Consequence.Success(vector) => (max - vector.size).max(0)
+        case Consequence.Failure(_) => max
+      }
+      val graphresult =
+        if (remaining > 0)
+          _provider_call(invocation)(
+            rdfdb.searchConcepts(text, remaining)
+          )(x => rdfdb.searchConcepts(x, text, remaining))
+        else
+          Consequence.success(Vector.empty[RdfConcept])
+      _merge_query_results(text, vectorresult, graphresult)
     }
   }
 
@@ -331,18 +335,21 @@ final class SemanticIntegrationRuntime(
     limit: Option[Int]
   ): Consequence[Vector[SemanticChunk]] = {
     val max = limit.getOrElse(10).max(0)
-    for {
-      graph <- _provider_call(invocation)(
-        rdfdb.explainEntity(entitytype, id, max)
-      )(x => rdfdb.explainEntity(x, entitytype, id, max))
-      remaining = (max - graph.size).max(0)
-      vector <- if (remaining == 0)
+    val graphresult = _provider_call(invocation)(
+      rdfdb.explainEntity(entitytype, id, max)
+    )(x => rdfdb.explainEntity(x, entitytype, id, max))
+    val remaining = graphresult match {
+      case Consequence.Success(graph) => (max - graph.size).max(0)
+      case Consequence.Failure(_) => max
+    }
+    val vectorresult =
+      if (remaining == 0)
         Consequence.success(Vector.empty[SemanticChunk])
       else
         _provider_call(invocation)(
           vectordb.search(s"$entitytype $id", None, Some(remaining))
         )(x => vectordb.search(x, s"$entitytype $id", None, Some(remaining)))
-    } yield graph ++ vector
+    _merge_provider_results(graphresult, vectorresult)
   }
 
   def rebuild(
@@ -392,8 +399,10 @@ final class SemanticIntegrationRuntime(
     val overall =
       if (rdfstatus.isReady && vectorstatus.isReady)
         "healthy"
-      else
+      else if (rdfstatus.isReady || vectorstatus.isReady)
         "degraded"
+      else
+        "unavailable"
     RuntimeStatus(
       overall = overall,
       graph = rdfstatus.name,
@@ -424,6 +433,42 @@ final class SemanticIntegrationRuntime(
       score = Some(0.5),
       metadata = concept.metadata.orElse(Some("provider=rdf-db"))
     )
+
+  private def _merge_query_results(
+    text: String,
+    vectorresult: Consequence[Vector[SemanticChunk]],
+    graphresult: Consequence[Vector[RdfConcept]]
+  ): Consequence[SemanticQueryResult] =
+    (vectorresult, graphresult) match {
+      case (Consequence.Success(vector), Consequence.Success(graph)) =>
+        val graphchunks = graph.map(_concept_chunk)
+        Consequence.success(SemanticQueryResult(text, vector ++ graphchunks, graph))
+      case (Consequence.Success(vector), Consequence.Failure(_)) =>
+        Consequence.success(SemanticQueryResult(text, vector, Vector.empty))
+      case (Consequence.Failure(_), Consequence.Success(graph)) =>
+        Consequence.success(SemanticQueryResult(text, graph.map(_concept_chunk), graph))
+      case (Consequence.Failure(_), Consequence.Failure(_)) =>
+        Consequence.serviceUnavailable(
+          s"Semantic retrieval unavailable: vector=${vectordb.name}, rdf=${rdfdb.name}"
+        )
+    }
+
+  private def _merge_provider_results[A](
+    first: Consequence[Vector[A]],
+    second: Consequence[Vector[A]]
+  ): Consequence[Vector[A]] =
+    (first, second) match {
+      case (Consequence.Success(left), Consequence.Success(right)) =>
+        Consequence.success(left ++ right)
+      case (Consequence.Success(left), Consequence.Failure(_)) =>
+        Consequence.success(left)
+      case (Consequence.Failure(_), Consequence.Success(right)) =>
+        Consequence.success(right)
+      case (Consequence.Failure(_), Consequence.Failure(_)) =>
+        Consequence.serviceUnavailable(
+          s"Semantic explanation unavailable: rdf=${rdfdb.name}, vector=${vectordb.name}"
+        )
+    }
 
   private def _provider_call[A](
     invocation: Option[ProviderInvocation]

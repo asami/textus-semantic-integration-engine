@@ -20,15 +20,22 @@ final case class ProviderStatus(
   kind: String,
   readiness: String,
   detail: Option[String] = None,
-  error: Option[String] = None
+  error: Option[String] = None,
+  transition: Option[String] = None,
+  circuit: Option[ProviderCircuitSnapshot] = None
 ) {
   def isReady: Boolean =
-    readiness == ProviderStatus.READY
+    readiness == ProviderStatus.READY || readiness == ProviderStatus.RECOVERED
 
   def summary: String = {
     val base = s"$kind=$name:$readiness"
     val withdetail = detail.fold(base)(x => s"$base $x")
-    error.fold(withdetail)(x => s"$withdetail error=$x")
+    val withtransition = transition.fold(withdetail)(x => s"$withdetail transition=$x")
+    val withcircuit = circuit.fold(withtransition) { x =>
+      val retryat = x.openedUntil.fold("")(y => s",retryAt=$y")
+      s"$withtransition circuit=${x.state.toString.toLowerCase},failures=${x.consecutiveFailures},revision=${x.revision}$retryat"
+    }
+    error.fold(withcircuit)(x => s"$withcircuit error=$x")
   }
 }
 
@@ -36,6 +43,7 @@ object ProviderStatus {
   val READY = "ready"
   val DEGRADED = "degraded"
   val UNAVAILABLE = "unavailable"
+  val RECOVERED = "recovered"
 }
 
 final case class RdfConcept(

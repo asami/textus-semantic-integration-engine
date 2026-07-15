@@ -61,6 +61,34 @@ private[semanticintegration] final class ProviderHttpExecutor(
     policy,
     new ProviderCircuitBreaker(policy)
   )
+  private val _availability = new ProviderAvailabilityTracker
+
+  def healthStatus(
+    control: ProviderExecutionControl,
+    executioncontext: ExecutionContext,
+    url: String,
+    name: String,
+    kind: String,
+    detail: String
+  ): ProviderStatus = {
+    _execute(
+      control,
+      executioncontext,
+      ProviderHttpMethod.Get,
+      url,
+      None,
+      Map.empty
+    ) match {
+      case Consequence.Success(_) =>
+        ()
+      case Consequence.Failure(conclusion) =>
+        _availability.observeHealthFailure(
+          conclusion.display,
+          _executor.circuitSnapshot
+        )
+    }
+    _availability.status(name, kind, detail)
+  }
 
   def get(
     control: ProviderExecutionControl,
@@ -101,7 +129,11 @@ private[semanticintegration] final class ProviderHttpExecutor(
     body: Option[String],
     headers: Map[String, String]
   ): Consequence[String] =
-    _executor.execute(control, ProviderFailureDisposition.classify) { (_, timeout) =>
+    _executor.executeObserved(
+      control,
+      ProviderFailureDisposition.classify,
+      _availability.observe
+    ) { (_, timeout) =>
       val request = ProviderHttpRequest(
         method,
         url,
