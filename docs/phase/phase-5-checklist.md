@@ -75,7 +75,7 @@ Closure condition:
 
 ## Standalone SIE Migration
 
-- [ ] `P5-40` Former standalone operations map to current CAR operations,
+- [x] `P5-40` Former standalone operations map to current CAR operations,
   explicit administration commands, or documented removals.
 - [ ] `P5-41` Representative Fuseki graphs and Chroma collections can be moved
   or rebuilt with stable source/dataset identity and verification evidence.

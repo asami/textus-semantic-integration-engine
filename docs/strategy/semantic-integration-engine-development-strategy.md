@@ -268,9 +268,10 @@ and Subphase 5.2. Subphase 5.3 now has availability, dataset ownership,
 provider security, retrieval/chunk/capacity/rebuild limits, and production
 embedding compatibility (`P5-31` through `P5-33` and `P5-35`). `P5-30`
 retains its CNCF bounded-delay DSL dependency, and `P5-34` retains its CNCF
-structured-event and generic component-metric dependency. The next
-independently executable boundary is Subphase 5.4 standalone SIE migration,
-beginning with `P5-40` operation disposition.
+structured-event and generic component-metric dependency. Subphase 5.4 has an
+approved standalone operation disposition (`P5-40`). The next independently
+executable boundary is `P5-41`, stable Fuseki graph and Chroma collection
+movement or rebuild.
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:

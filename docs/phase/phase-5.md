@@ -992,3 +992,27 @@ Production embedding hardening release checkpoint recorded on 2026-07-16 JST:
 - Knowledge-frame materialization and administration job timestamps touched by
   this slice now use the caller-owned CNCF `ExecutionContext.clock`; no ambient
   clock call remains in a changed Scala file.
+
+Standalone operation disposition recorded on 2026-07-16 JST:
+
+- `docs/spec/standalone-operation-disposition.md` inventories the former
+  semantic, runtime, administration, REST, CLI, and MCP surfaces from standalone
+  commit `9ee84356d88c7f77d24fb386607de13967efda73`.
+- Every former surface is assigned exactly one `CAR`, `ADMIN`, `PLATFORM`, or
+  `REMOVED` disposition. Legacy JSON and transport aliases are explicitly not
+  compatibility targets.
+- `StandaloneOperationDispositionSpec` proves all retained generated operation
+  targets exist, removed `explainConcept` and `getNeighbors` aliases stay absent,
+  and administration operations remain outside MCP-ready publication. Focused
+  validation passed its one executable scenario.
+- This closes `P5-40`. The next independently executable migration item is
+  `P5-41`, stable Fuseki graph and Chroma collection movement/rebuild evidence.
+
+Standalone operation disposition release checkpoint recorded on 2026-07-16 JST:
+
+- `sbt --batch test` passed all 164 Scala tests, including service-qualified
+  migration-target and MCP-publication assertions.
+- Normal `cncf-car-lint` completed without `FAIL`; its pre-existing ambient
+  boundary, ABI baseline, and development SNAPSHOT warnings remain tracked for
+  later Phase 5 work.
+- `git diff --check` passed before staging.
