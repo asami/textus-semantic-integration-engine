@@ -279,3 +279,28 @@ Evidence recorded on 2026-07-15 JST:
 - The aggregate ledger now contains six accepted-with-debt sessions on one
   calendar day. Ambiguity has one of three required observations, so `P45-22`
   and all duration/session-count gates remain open. Phase 5 has not started.
+- `P45-20260715-007` used a separate runtime-deployment abstraction task to
+  compare semantic context with exact Platform grounding in diagnostic mode.
+  Semantic query returned both Platform identities at score `0.5`; exact search
+  and explanation returned the same two score-`1.0` identities as
+  `ambiguous`.
+- Codex rejected semantic ranking as identity authority and required explicit
+  selection or additional ownership, lifecycle, deployment-boundary, or
+  runtime evidence. It retained the controlled-fixture limitation and exposed
+  no administration operation through public MCP.
+- The fixture probe, four read-only MCP calls, runtime continuity check, and
+  owned-process cleanup passed. This is a second workflow observation over the
+  same ambiguity pair, not a second independent ambiguous dataset.
+- The aggregate ledger now contains seven accepted-with-debt sessions on one
+  calendar day. Ambiguity has two of three required observations; `P45-22`,
+  duration, and session-count gates remain open. Phase 5 has not started.
+- A ledger audit across Sessions 001 through 007 confirmed that Codex selected
+  read-only terminology and component-reference operations without relying on
+  administration, retained evidence/provenance and explicit uncertainty, and
+  recorded severity, owner, reproduction, and disposition for every
+  debt-bearing session. `P45-30`, `P45-31`, and `P45-32` are checked.
+- Remaining findings preserve ownership: `SMOKE-003` is assigned to Phase 5
+  `P5-22`, `SMOKE-004` remains in the CBD Support backlog, and `SMOKE-005`
+  remains in the Cozy BoK producer backlog with Phase 5 `P5-23` / `P5-24` as
+  downstream consumers only after producer clarification. `P45-34` is checked;
+  this assignment does not start Phase 5.

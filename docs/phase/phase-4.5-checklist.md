@@ -59,15 +59,15 @@ Closure condition:
 
 ## Usability and Finding Disposition
 
-- [ ] `P45-30` Codex selects suitable terminology and component-reference tools
+- [x] `P45-30` Codex selects suitable terminology and component-reference tools
   for representative design requests without relying on administration tools.
-- [ ] `P45-31` Accepted responses retain evidence, provenance, and explicit
+- [x] `P45-31` Accepted responses retain evidence, provenance, and explicit
   uncertainty without fabricated authoritative knowledge.
-- [ ] `P45-32` Every failed or debt-bearing session records severity, owning
+- [x] `P45-32` Every failed or debt-bearing session records severity, owning
   repository, reproduction evidence, and disposition.
 - [ ] `P45-33` No unresolved `P0` or `P1` finding remains, and five consecutive
   business days complete without a new `P0` or `P1` finding.
-- [ ] `P45-34` Remaining findings are assigned to Phase 5 checklist items or an
+- [x] `P45-34` Remaining findings are assigned to Phase 5 checklist items or an
   explicit backlog destination without changing the SIE/CBD ownership split by
   accident.
 
