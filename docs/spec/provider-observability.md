@@ -7,7 +7,9 @@ HTTP execution and each admitted attempt are correlated with the caller-owned
 CNCF CallTree. Semantic query and explanation correlate their RDF and Vector
 outcomes in the same CallTree. CNCF structured backends can now receive the
 caller-supplied `Record` attributes through `StructuredLogEvent`; SIE event
-binding and bounded metrics remain open under `P5-34`.
+binding remains open under `P5-34`. CNCF also provides the bounded
+`ComponentMetricsRegistry` and publishes its entries through the `component`
+runtime-metric scope; SIE provider and retrieval bindings remain open.
 
 ## Ownership
 
@@ -105,3 +107,9 @@ Closure additionally requires:
   availability, and partial retrieval outcomes;
 - executable sensitive-data controls covering every logging, metric-label, and
   diagnostic export path.
+
+`ComponentMetricsRegistry` is the only generic metric path permitted for those
+SIE metrics. Each SIE declaration must fix its metric name, allowed labels, and
+bounded series limit, and must include the fixed `component` identity label.
+Labels outside that declaration are rejected before they reach the runtime
+dashboard or OpenTelemetry exporter.

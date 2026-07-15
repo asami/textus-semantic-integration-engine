@@ -4,8 +4,9 @@ Stage Status:
 - Current status: IN_PROGRESS
 - Current step: Subphase 5.3 Runtime and provider hardening. `P5-30`, `P5-31`,
   `P5-32`, and `P5-33` are complete. `P5-34`
-  has provider and retrieval CallTree correlation but awaits CNCF structured
-  event attributes and generic component metrics. The `P5-35` query-limit,
+  has provider and retrieval CallTree correlation plus CNCF structured-event
+  attribute and bounded generic component-metric foundations. SIE provider and
+  retrieval bindings remain. The `P5-35` query-limit,
   chunk-size/overlap, per-document indexing-capacity, and aggregate provider-
   capacity, complete rebuild lifecycle, and production embedding slices are
   complete. `P5-35` and `P5-43` are closed.
@@ -1113,3 +1114,20 @@ Provider resilience ActionCall delay closure recorded on 2026-07-16 JST:
   org.simplemodeling.textus.semanticintegration.ComponentFactorySpec'` passed
   47/47 scenarios. Together with the focused CNCF DSL specification, this
   completes `P5-30`.
+
+Bounded component-metric foundation recorded on 2026-07-16 JST:
+
+- CNCF now exposes `ComponentMetricsRegistry` for component-owned metrics. A
+  metric declaration fixes its name, permitted label keys, and a maximum of at
+  most 256 series; labels are normalized to bounded machine values and an
+  unapproved label or new over-limit series is rejected without recording it.
+- The built-in `metrics` component, runtime dashboard, and OpenTelemetry metric
+  export receive the new `component` scope. The registry aggregates count,
+  error count, and optional duration values while retaining the existing
+  entity-access and runtime-metric contracts.
+- CNCF focused validation passed 29/29 tests across `ComponentMetricsRegistrySpec`,
+  `MetricsComponentSpec`, and `ObservabilityEngineSpec`.
+- This establishes the remaining shared infrastructure for `P5-34`; it does
+  not close the item. SIE must next emit safe provider and retrieval structured
+  events and metrics for attempts, retries, latency, circuit rejection,
+  provider availability, and partial retrieval outcomes.
