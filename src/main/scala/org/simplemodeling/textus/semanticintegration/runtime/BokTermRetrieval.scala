@@ -4,7 +4,6 @@ import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.util.Base64
-import scala.util.Try
 
 import org.goldenport.Consequence
 import org.goldenport.cncf.knowledge.{KnowledgeNodeId, KnowledgeSourceRef}
@@ -20,7 +19,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 16, 2026
+ * @version Jul. 17, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class BokTermPublicationResult(
@@ -461,29 +460,10 @@ object BokTermCatalog {
 
 object BokTermSourceLink {
   def resolve(baseUri: URI, path: String): Option[String] =
-    Option.when(path.trim.nonEmpty)(path.trim).flatMap { value =>
-      Try(URI.create(value)).toOption.flatMap { relative =>
-        val relativepath = Option(relative.getPath).getOrElse("")
-        val pathsegments = relativepath.split('/').toVector.filter(_.nonEmpty)
-        Option.when(
-          !relative.isAbsolute &&
-          relative.getRawAuthority == null &&
-          relativepath.nonEmpty &&
-          !value.startsWith("/") &&
-          !pathsegments.contains("..")
-        ) {
-          baseUri.resolve(relative).normalize()
-        }.filter(_is_within_base(baseUri, _)).map(_.toString)
-      }
-    }
-
-  private def _is_within_base(baseuri: URI, resolved: URI): Boolean = {
-    val basepath = Option(baseuri.normalize().getPath).getOrElse("")
-    val resolvedpath = Option(resolved.getPath).getOrElse("")
-    resolved.getScheme == baseuri.getScheme &&
-      resolved.getAuthority == baseuri.getAuthority &&
-      resolvedpath.startsWith(basepath)
-  }
+    for {
+      base <- BokResourceAccess.baseC(baseUri.toString).toOption
+      reference <- BokResourceAccess.resolveC(base, path).toOption
+    } yield reference.print
 }
 
 object BokTermProviderProjection {

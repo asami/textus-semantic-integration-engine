@@ -1,9 +1,13 @@
 package org.simplemodeling.textus.semanticintegration
 
+import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
 
 import org.goldenport.Consequence
+import org.goldenport.cncf.context.ExecutionContext
+import org.goldenport.cncf.http.FakeHttpDriver
+import org.goldenport.cncf.resource.{ResourceAccess, ResourceUrlPolicy, TextusUrnResourcePolicy}
 import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -11,7 +15,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.BokComponentMetadat
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 class BokComponentMetadataSpec
@@ -28,7 +32,7 @@ class BokComponentMetadataSpec
         _write_manifest(root, _complete_resources("textus-account") ++ _complete_resources("textus-runtime"))
 
         When("SIE reads the explicit publication metadata contract")
-        val profiles = BokComponentMetadataReader.read(root.toUri.toString).TAKE
+        val profiles = BokComponentMetadataReader.read(_context(root), _reference(root)).TAKE
         val car = profiles.find(_.name == "textus-account").get
         val sar = profiles.find(_.name == "textus-runtime").get
 
@@ -40,8 +44,8 @@ class BokComponentMetadataSpec
         car.runtimeCompatibility shouldBe None
         car.capabilities shouldBe empty
         car.dependencies shouldBe empty
-        car.references.artifacts.map(Paths.get(_)) should contain(
-          root.toAbsolutePath.normalize.resolve("repository/car/textus-account/0.2.0/textus-account-0.2.0.car")
+        car.references.artifacts should contain(
+          URI.create(s"${_reference(root)}/repository/car/textus-account/0.2.0/textus-account-0.2.0.car")
         )
         car.evidence.map(_.kind).toSet shouldBe _complete_resources("textus-account").map(_._1).toSet
         car.provenance.sourceRef.value shouldBe "knowledgehub"
@@ -62,7 +66,7 @@ class BokComponentMetadataSpec
         _write_manifest(root, _complete_resources("textus-account"))
 
         When("SIE normalizes the enriched component contract")
-        val profile = BokComponentMetadataReader.read(root.toUri.toString).TAKE.head
+        val profile = BokComponentMetadataReader.read(_context(root), _reference(root)).TAKE.head
 
         Then("runtime, capabilities, dependencies, provenance, and publication freshness are retained")
         profile.runtimeCompatibility.flatMap(_.minimum) shouldBe Some("0.5.1-SNAPSHOT")
@@ -91,7 +95,7 @@ class BokComponentMetadataSpec
         )
 
         When("SIE normalizes the available component metadata")
-        val profile = BokComponentMetadataReader.read(root.toUri.toString).TAKE.head
+        val profile = BokComponentMetadataReader.read(_context(root), _reference(root)).TAKE.head
 
         Then("required identity survives and every unavailable optional layer is explicit")
         profile.name shouldBe "textus-minimal"
@@ -119,7 +123,7 @@ class BokComponentMetadataSpec
         )
 
         When("SIE reads existence-only component references")
-        val profiles = BokComponentMetadataReader.read(root.toUri.toString).TAKE
+        val profiles = BokComponentMetadataReader.read(_context(root), _reference(root)).TAKE
         val car = profiles.find(x => x.kind == "car" && x.name == "textus-account").get
         val sar = profiles.find(x => x.kind == "sar" && x.name == "nict-knowledgehub").get
 
@@ -156,7 +160,7 @@ class BokComponentMetadataSpec
         )
 
         When("SIE reads the component contract")
-        val result = BokComponentMetadataReader.read(root.toUri.toString)
+        val result = BokComponentMetadataReader.read(_context(root), _reference(root))
 
         Then("the unsupported schema is a deterministic structured failure")
         result should matchPattern { case Consequence.Failure(_) => }
@@ -180,7 +184,7 @@ class BokComponentMetadataSpec
         )
 
         When("SIE validates the resource contract")
-        val result = BokComponentMetadataReader.read(root.toUri.toString)
+        val result = BokComponentMetadataReader.read(_context(root), _reference(root))
 
         Then("the conflicting identity is rejected before materialization")
         result should matchPattern { case Consequence.Failure(_) => }
@@ -196,7 +200,7 @@ class BokComponentMetadataSpec
         )
 
         When("SIE validates the KnowledgeSource resource")
-        val result = BokComponentMetadataReader.read(root.toUri.toString)
+        val result = BokComponentMetadataReader.read(_context(root), _reference(root))
 
         Then("the resource is rejected instead of becoming an unbounded fetch")
         result should matchPattern { case Consequence.Failure(_) => }
@@ -212,7 +216,7 @@ class BokComponentMetadataSpec
         )
 
         When("SIE validates the KnowledgeSource resource")
-        val result = BokComponentMetadataReader.read(root.toUri.toString)
+        val result = BokComponentMetadataReader.read(_context(root), _reference(root))
 
         Then("the traversal is rejected before any metadata is fetched")
         result should matchPattern { case Consequence.Failure(_) => }
@@ -223,14 +227,27 @@ class BokComponentMetadataSpec
         Given("a syntactically invalid BoK base URI")
 
         When("SIE starts the component metadata read")
-        val result = BokComponentMetadataReader.read("http://[invalid")
+        val result = BokComponentMetadataReader.read(ExecutionContext.create(), "http://[invalid")
 
-        Then("URI construction failure remains inside the declared result channel")
+        Then("the DSL returns its structured reference-format failure")
         result should matchPattern { case Consequence.Failure(_) => }
-        _failure_message(result) should include("Failed to read BoK component metadata")
+        _failure_message(result) should include("absolute URL or URN")
       }
     }
   }
+
+  private def _context(root: Path): ExecutionContext = {
+    val parent = Option(root.getParent).getOrElse(root)
+    val access = ResourceAccess.standard(
+      ResourceUrlPolicy(),
+      TextusUrnResourcePolicy(Map("bok" -> parent)),
+      FakeHttpDriver.okText("unused")
+    )
+    ExecutionContext.withResourceAccess(ExecutionContext.create(), access)
+  }
+
+  private def _reference(root: Path): String =
+    s"urn:textus:bok:${root.getFileName}"
 
   private def _write_complete_component(
     root: Path,

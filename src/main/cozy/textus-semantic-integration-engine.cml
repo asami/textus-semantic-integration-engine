@@ -576,7 +576,7 @@ BokKnowledgeSourceIngestionResponse
 
 ##### DESCRIPTION
 
-Read a BoK KnowledgeSource metadata endpoint, materialize glossary terms and CAR/SAR component metadata, and replace the corresponding provider datasets.
+Read a BoK KnowledgeSource through the CNCF resource-reference DSL, materialize glossary terms and CAR/SAR component metadata, and replace the corresponding provider datasets. `baseUri` accepts an absolute URL or a configured `urn:textus` logical source root; this command does not directly access filesystem or network APIs.
 
 ## InformationImport
 

@@ -16,8 +16,14 @@ The following relative resource kinds form one component contract:
 | `component-release-history` | `release-history` | `metadata/releases/<name>.json` |
 
 Every resource uses `schema = cozy.publish-project.v1`. Resource `href` values
-must be relative to the BoK base URI. SIE must not discover these records from
-rendered HTML or follow an absolute resource URI supplied by the manifest.
+must be relative to the logical BoK resource root. SIE resolves that root only
+through `ExecutionContext.resources`; the ingestion request's historical
+`baseUri` field accepts an absolute URL or a standard
+`urn:textus:<namespace>:<resource-id>`. A deployment binds the latter to its
+provider/root configuration, while tests may bind the same logical URN to
+in-memory content. SIE must not discover records from rendered HTML, follow an
+absolute resource URI supplied by the manifest, or access filesystem/network
+APIs directly.
 
 `component-catalog-project` and `component-project-metadata` are required for a
 component profile. Repository artifact and release history resources are

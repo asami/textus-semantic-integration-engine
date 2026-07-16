@@ -13,8 +13,9 @@ import org.goldenport.cncf.action.ActionCall
 import org.goldenport.cncf.component.{Component, ComponentCreate, ComponentOrigin}
 import org.goldenport.cncf.config.ResolvedParameters
 import org.goldenport.cncf.context.{ExecutionContext, RuntimeContext}
-import org.goldenport.cncf.http.HttpDriverFactory
+import org.goldenport.cncf.http.{FakeHttpDriver, HttpDriverFactory}
 import org.goldenport.cncf.mcp.{McpJsonRpcAdapter, McpToolCatalog}
+import org.goldenport.cncf.resource.{ResourceAccess, ResourceUrlPolicy, TextusUrnResourcePolicy}
 import org.goldenport.cncf.subsystem.DefaultSubsystemFactory
 import org.goldenport.cncf.unitofwork.{UnitOfWork, UnitOfWorkInterpreter, UnitOfWorkOp}
 import org.goldenport.record.Record
@@ -30,7 +31,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.SemanticRuntimeConf
 /*
  * @since   May. 18, 2026
  *  version Jun. 28, 2026
- * @version Jul. 16, 2026
+ * @version Jul. 17, 2026
  * @author  ASAMI, Tomoharu
  */
 class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVocabulary {
@@ -904,12 +905,12 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           null,
           Record.dataAuto(
             "name" -> "sie.ingestBokKnowledgeSource",
-            "arguments" -> s"""{"baseUri":"${root.toUri.toString}","registerKnowledgeSpace":false,"includeKnowledgeFrame":true}"""
+            "arguments" -> s"""{"baseUri":"${_bok_reference(root)}","registerKnowledgeSpace":false,"includeKnowledgeFrame":true}"""
           )
         )
         val core = ActionCall.Core(
           action,
-          ExecutionContext.create(),
+          _bok_context(root),
           Some(component),
           None
         )
@@ -946,7 +947,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           )
           val core = ActionCall.Core(
             action,
-            ExecutionContext.create(),
+            _bok_context(root),
             Some(component),
             None
           )
@@ -961,7 +962,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         When("the CAR and SAR metadata are ingested through MCP")
         val ingestion = _call_(
           "sie.ingestBokKnowledgeSource",
-          s"""{"baseUri":"${root.toUri.toString}"}"""
+          s"""{"baseUri":"${_bok_reference(root)}"}"""
         )
 
         Then("both reusable component profiles are published")
@@ -1071,7 +1072,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           )
           val core = ActionCall.Core(
             action,
-            ExecutionContext.create(),
+            _bok_context(root),
             Some(component),
             None
           )
@@ -1085,7 +1086,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         _call_(
           "sie.ingestBokKnowledgeSource",
-          s"""{"baseUri":"${root.toUri.toString}"}"""
+          s"""{"baseUri":"${_bok_reference(root)}"}"""
         )
 
         When("the MCP tool catalog is listed")
@@ -1252,14 +1253,14 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
           null,
           Record.dataAuto(
-            "baseUri" -> root.toUri.toString,
+            "baseUri" -> _bok_reference(root),
             "registerKnowledgeSpace" -> false,
             "includeKnowledgeFrame" -> true
           )
         )
         val core = ActionCall.Core(
           action,
-          ExecutionContext.create(Clock.fixed(observedat, ZoneOffset.UTC)),
+          _bok_context(root, Clock.fixed(observedat, ZoneOffset.UTC)),
           Some(component),
           None
         )
@@ -1292,11 +1293,11 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         val component = SemanticIntegrationEngineComponent()
         val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
           null,
-          Record.dataAuto("baseUri" -> root.toUri.toString)
+          Record.dataAuto("baseUri" -> _bok_reference(root))
         )
         val core = ActionCall.Core(
           action,
-          ExecutionContext.create(),
+          _bok_context(root),
           Some(component),
           None
         )
@@ -1337,13 +1338,13 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
           null,
           Record.dataAuto(
-            "baseUri" -> root.toUri.toString,
+            "baseUri" -> _bok_reference(root),
             "registerKnowledgeSpace" -> false
           )
         )
         val core = ActionCall.Core(
           action,
-          ExecutionContext.create(),
+          _bok_context(root),
           Some(component),
           None
         )
@@ -1376,12 +1377,12 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
           null,
           Record.dataAuto(
-            "baseUri" -> root.toUri.toString
+            "baseUri" -> _bok_reference(root)
           )
         )
         val core = ActionCall.Core(
           action,
-          ExecutionContext.create(),
+          _bok_context(root),
           Some(SemanticIntegrationEngineComponent()),
           None
         )
@@ -2094,6 +2095,22 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
     root
   }
 
+  private def _bok_reference(root: Path): String =
+    s"urn:textus:bok:${root.getFileName.toString}"
+
+  private def _bok_context(
+      root: Path,
+      clock: Clock = Clock.systemUTC()
+  ): ExecutionContext = {
+    val parent = Option(root.getParent).getOrElse(root)
+    val access = ResourceAccess.standard(
+      ResourceUrlPolicy(),
+      TextusUrnResourcePolicy(Map("bok" -> parent)),
+      FakeHttpDriver.okText("unused")
+    )
+    ExecutionContext.withResourceAccess(ExecutionContext.create(clock), access)
+  }
+
   private def _mcp_envelope_json(
       adapter: McpJsonRpcAdapter,
       request: Json
@@ -2138,11 +2155,11 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
     val ingestionaction = BokKnowledgeSourceIngestionRequest.unsafeForTest(
       null,
-      Record.dataAuto("baseUri" -> root.toUri.toString)
+      Record.dataAuto("baseUri" -> _bok_reference(root))
     )
     val ingestioncore = ActionCall.Core(
       ingestionaction,
-      ExecutionContext.create(),
+      _bok_context(root),
       Some(component),
       None
     )

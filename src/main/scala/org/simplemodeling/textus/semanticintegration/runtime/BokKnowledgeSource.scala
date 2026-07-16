@@ -1,14 +1,14 @@
 package org.simplemodeling.textus.semanticintegration.runtime
 
 import java.net.URI
-import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Path, Paths}
 import java.time.Instant
 
 import io.circe.{Decoder, HCursor}
 import io.circe.parser.parse
 import org.goldenport.Consequence
+import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.knowledge.*
+import org.goldenport.cncf.resource.ResourceReference
 
 /*
  * @since   Jun. 28, 2026
@@ -109,41 +109,50 @@ object BokGlossaryTerms {
 
 object BokKnowledgeSourceReader {
   def read(
-    baseuri: String,
-    timeoutseconds: Int = 10
+    context: ExecutionContext,
+    basereference: String
   ): Consequence[BokKnowledgeSourceReadResult] = {
-    val base = _base_uri(baseuri)
-    val manifesturi = _resolve(base, "metadata/cncf/knowledge-source.json")
-    _fetch(manifesturi, timeoutseconds) match {
+    for {
+      base <- BokResourceAccess.baseC(basereference)
+      manifest <- BokResourceAccess.resolveC(base, "metadata/cncf/knowledge-source.json")
+      result <- _read(context, base, manifest)
+    } yield result
+  }
+
+  private def _read(
+    context: ExecutionContext,
+    base: ResourceReference,
+    manifestreference: ResourceReference
+  ): Consequence[BokKnowledgeSourceReadResult] =
+    _fetch(context, manifestreference) match {
       case FetchResult.Found(body) =>
         for {
           manifest <- _parse_manifest(body)
-          termsuri <- Consequence.successOrPropertyNotFound("glossary-terms resource", manifest.glossaryTermsHref.map(_resolve(base, _)))
-          termsbody <- _fetch_required(termsuri, timeoutseconds)
+          termsreference <- Consequence.successOrPropertyNotFound("glossary-terms resource", manifest.glossaryTermsHref).flatMap(BokResourceAccess.resolveC(base, _))
+          termsbody <- _fetch_required(context, termsreference)
           terms <- _parse_terms(termsbody)
         } yield BokKnowledgeSourceReadResult(
-          base,
+          BokResourceAccess.uri(base),
           manifest.sourceRef,
-          termsuri,
+          BokResourceAccess.uri(termsreference),
           terms,
-          manifestUri = Some(manifesturi)
+          manifestUri = Some(BokResourceAccess.uri(manifestreference))
         )
       case FetchResult.Missing(message) =>
-        val termsuri = _resolve(base, "metadata/glossary/terms.json")
         for {
-          termsbody <- _fetch_required(termsuri, timeoutseconds)
+          termsreference <- BokResourceAccess.resolveC(base, "metadata/glossary/terms.json")
+          termsbody <- _fetch_required(context, termsreference)
           terms <- _parse_terms(termsbody)
         } yield BokKnowledgeSourceReadResult(
-          base,
+          BokResourceAccess.uri(base),
           _fallback_source_ref(base),
-          termsuri,
+          BokResourceAccess.uri(termsreference),
           terms,
           warnings = Vector(s"KnowledgeSource manifest not found; used Cozy BoK terms fallback: $message")
         )
       case FetchResult.Failed(message) =>
         Consequence.failure(message)
     }
-  }
 
   private def _parse_manifest(value: String): Consequence[BokKnowledgeSourceManifest] =
     parse(value).left.map(_.message).flatMap(_.as[BokKnowledgeSourceManifest]) match {
@@ -158,63 +167,29 @@ object BokKnowledgeSourceReader {
     }
 
   private def _fetch_required(
-    uri: URI,
-    timeoutseconds: Int
+    context: ExecutionContext,
+    reference: ResourceReference
   ): Consequence[String] =
-    _fetch(uri, timeoutseconds) match {
+    _fetch(context, reference) match {
       case FetchResult.Found(value) => Consequence.success(value)
       case FetchResult.Missing(message) => Consequence.failure(message)
       case FetchResult.Failed(message) => Consequence.failure(message)
     }
 
   private def _fetch(
-    uri: URI,
-    timeoutseconds: Int
+    context: ExecutionContext,
+    reference: ResourceReference
   ): FetchResult =
-    uri.getScheme match {
-      case "file" =>
-        val path = Paths.get(uri)
-        if (Files.isRegularFile(path))
-          FetchResult.Found(Files.readString(path, StandardCharsets.UTF_8))
-        else
-          FetchResult.Missing(s"file not found: $uri")
-      case "http" | "https" =>
-        SemanticHttp.get(uri.toString, timeoutseconds = timeoutseconds) match {
-          case Consequence.Success(response) =>
-            response.statusCode match {
-              case code if code >= 200 && code < 300 => FetchResult.Found(response.body)
-              case 404 => FetchResult.Missing(s"HTTP 404: $uri")
-              case code => FetchResult.Failed(s"HTTP $code while fetching $uri")
-            }
-          case Consequence.Failure(conclusion) =>
-            FetchResult.Failed(conclusion.display)
-        }
-      case other =>
-        FetchResult.Failed(s"Unsupported BoK KnowledgeSource URI scheme: $other")
+    BokResourceAccess.readC(context, reference) match {
+      case Consequence.Success(value) => FetchResult.Found(value)
+      case Consequence.Failure(conclusion) if BokResourceAccess.isNotFound(conclusion) =>
+        FetchResult.Missing("resource is not available")
+      case Consequence.Failure(conclusion) =>
+        FetchResult.Failed(conclusion.display)
     }
 
-  private def _base_uri(value: String): URI = {
-    val raw = URI.create(value)
-    val uri =
-      if (raw.getScheme == null)
-        Paths.get(value).toAbsolutePath.normalize().toUri
-      else
-        raw
-    val text = uri.toString
-    if (text.endsWith("/"))
-      uri
-    else
-      URI.create(text + "/")
-  }
-
-  private def _resolve(
-    base: URI,
-    href: String
-  ): URI =
-    base.resolve(href.stripPrefix("/"))
-
-  private def _fallback_source_ref(base: URI): KnowledgeSourceRef =
-    KnowledgeSourceRef("bok-site", _safe_id(base.toString), Some(base.toString))
+  private def _fallback_source_ref(base: ResourceReference): KnowledgeSourceRef =
+    KnowledgeSourceRef("bok-site", _safe_id(base.print), Some(base.print))
 
   private def _safe_id(value: String): String =
     value.trim.toLowerCase.replaceAll("[^a-z0-9]+", "-").stripPrefix("-").stripSuffix("-")

@@ -1369,9 +1369,9 @@ final class ComponentFactory private[semanticintegration] (
   ): Consequence[BokIngestionResult] = {
     val baseuri = _required_string(record, "baseUri")
     for {
-      read <- BokKnowledgeSourceReader.read(baseuri, _config.timeoutSeconds)
+      read <- BokKnowledgeSourceReader.read(core.executionContext, baseuri)
       profiles <- read.manifestUri match {
-        case Some(_) => BokComponentMetadataReader.read(baseuri, _config.timeoutSeconds)
+        case Some(_) => BokComponentMetadataReader.read(core.executionContext, baseuri)
         case None => Consequence.success(Vector.empty[BokComponentProfile])
       }
       observedat = core.executionContext.clock.instant()

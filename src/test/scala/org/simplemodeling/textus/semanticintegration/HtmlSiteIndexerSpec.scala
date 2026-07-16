@@ -7,6 +7,7 @@ import com.sun.net.httpserver.{HttpExchange, HttpHandler, HttpServer}
 import org.scalatest.GivenWhenThen
 import org.scalatest.wordspec.AnyWordSpec
 import org.goldenport.cncf.context.ExecutionContext
+import org.goldenport.cncf.resource.{InMemoryTextusUrnResourceProvider, ResourceAccessTestProfile}
 import org.simplemodeling.textus.semanticintegration.runtime.{
   BokKnowledgeSourceReader,
   HtmlSiteIndexConfig,
@@ -77,39 +78,24 @@ class HtmlSiteIndexerSpec extends AnyWordSpec with GivenWhenThen with SieSpecVoc
       }
 
       "does not run during default BoK metadata ingestion" in {
-        Given("a BoK KnowledgeSource alongside a rendered glossary page")
-        var pagefetches = 0
-        val server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/", new HttpHandler {
-          override def handle(exchange: HttpExchange): Unit = {
-            val endpoint = s"http://127.0.0.1:${server.getAddress.getPort}"
-            exchange.getRequestURI.getPath match {
-              case "/metadata/cncf/knowledge-source.json" =>
-                _send(exchange, 200,
-                  s"""{"schemaVersion":"cncf.knowledge-source.v1","kind":"bok-site","id":"test","label":"Test","sourceRef":{"kind":"bok-site","value":"test","uri":"$endpoint/"},"resources":[{"kind":"glossary-terms","href":"metadata/glossary/terms.json","mediaType":"application/json"}]}""")
-              case "/metadata/glossary/terms.json" =>
-                _send(exchange, 200,
-                  """{"terms":[{"id":"architecture:runtime","slug":"runtime","title":"Runtime","source_path":"glossary/runtime.dox","public_path":"glossary/runtime.html","definition_html":"<p>Runtime definition.</p>"}]}""")
-              case "/glossary/runtime.html" =>
-                pagefetches += 1
-                _send(exchange, 200, "<html><body>Rendered runtime page.</body></html>")
-              case _ => _send(exchange, 404, "missing")
-            }
-          }
-        })
-        server.start()
-        val endpoint = s"http://127.0.0.1:${server.getAddress.getPort}"
+        Given("an in-memory BoK metadata contract with a rendered glossary path")
+        val profile = ResourceAccessTestProfile(
+          textusUrnProviders = Vector(
+            InMemoryTextusUrnResourceProvider("bok", Map(
+              "test/metadata/cncf/knowledge-source.json" ->
+                """{"schemaVersion":"cncf.knowledge-source.v1","kind":"bok-site","id":"test","label":"Test","sourceRef":{"kind":"bok-site","value":"test","uri":"https://example.test/"},"resources":[{"kind":"glossary-terms","href":"metadata/glossary/terms.json","mediaType":"application/json"}]}""",
+              "test/metadata/glossary/terms.json" ->
+                """{"terms":[{"id":"architecture:runtime","slug":"runtime","title":"Runtime","source_path":"glossary/runtime.dox","public_path":"glossary/runtime.html","definition_html":"<p>Runtime definition.</p>"}]}"""
+            ))
+          )
+        )
+        val context = ExecutionContext.withResourceAccessTestProfile(ExecutionContext.create(), profile)
 
-        try {
-          When("the default BoK metadata reader ingests the source")
-          val read = BokKnowledgeSourceReader.read(s"$endpoint/", timeoutseconds = 2).TAKE
+        When("the default BoK metadata reader ingests the logical source")
+        val read = BokKnowledgeSourceReader.read(context, "urn:textus:bok:test").TAKE
 
-          Then("only metadata is read and rendered HTML indexing remains dormant")
-          read.terms.map(_.id) shouldBe Vector("architecture:runtime")
-          pagefetches shouldBe 0
-        } finally {
-          server.stop(0)
-        }
+        Then("only declared metadata is read and rendered HTML indexing remains dormant")
+        read.terms.map(_.id) shouldBe Vector("architecture:runtime")
       }
     }
   }

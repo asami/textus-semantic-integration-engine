@@ -4,7 +4,9 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
 
 import org.goldenport.cncf.context.ExecutionContext
+import org.goldenport.cncf.http.FakeHttpDriver
 import org.goldenport.cncf.knowledge.{KnowledgeFrameKind, KnowledgeWorkingSet}
+import org.goldenport.cncf.resource.{ResourceAccess, ResourceUrlPolicy, TextusUrnResourcePolicy}
 import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -50,7 +52,7 @@ class BokKnowledgeSourceSpec
       _write(root.resolve("metadata/glossary/terms.json"), _terms_json)
 
       When("the source is read and materialized")
-      val read = BokKnowledgeSourceReader.read(root.toUri.toString).TAKE
+      val read = BokKnowledgeSourceReader.read(_context(root), _reference(root)).TAKE
       val materialized = BokKnowledgeSourceProjection.materialize(read)
       val workingset = KnowledgeWorkingSet
         .load(materialized.snapshot)(using ExecutionContext.create())
@@ -84,7 +86,7 @@ class BokKnowledgeSourceSpec
       _write(root.resolve("metadata/glossary/terms.json"), _terms_json)
 
       When("the source is read and materialized")
-      val read = BokKnowledgeSourceReader.read(root.toUri.toString).TAKE
+      val read = BokKnowledgeSourceReader.read(_context(root), _reference(root)).TAKE
       val materialized = BokKnowledgeSourceProjection.materialize(read)
 
       Then("the fallback and warning provenance are explicit")
@@ -105,7 +107,7 @@ class BokKnowledgeSourceSpec
       _write(root.resolve("metadata/glossary/terms.json"), """{"terms": []}""")
 
       When("the source is read and materialized")
-      val read = BokKnowledgeSourceReader.read(root.toUri.toString).TAKE
+      val read = BokKnowledgeSourceReader.read(_context(root), _reference(root)).TAKE
       val materialized = BokKnowledgeSourceProjection.materialize(read)
 
       Then("the empty result remains a successful source frame")
@@ -135,7 +137,7 @@ class BokKnowledgeSourceSpec
       )
 
       When("the source is read and materialized")
-      val read = BokKnowledgeSourceReader.read(root.toUri.toString).TAKE
+      val read = BokKnowledgeSourceReader.read(_context(root), _reference(root)).TAKE
       val materialized = BokKnowledgeSourceProjection.materialize(read)
 
       Then("defaults complete the optional semantic fields")
@@ -165,7 +167,7 @@ class BokKnowledgeSourceSpec
 
       When("the source is read")
       val result = BokKnowledgeSourceReader
-        .read(root.toUri.toString)
+        .read(_context(root), _reference(root))
 
       Then("the invalid source is rejected")
       result.isSuccess shouldBe false
@@ -181,7 +183,7 @@ class BokKnowledgeSourceSpec
       _write(root.resolve("metadata/glossary/terms.json"), _terms_json)
 
       When("the source is read")
-      val read = BokKnowledgeSourceReader.read(root.toUri.toString).TAKE
+      val read = BokKnowledgeSourceReader.read(_context(root), _reference(root)).TAKE
 
       Then("only structured glossary metadata determines the result")
       read.terms.map(_.title) shouldBe Vector("Runtime")
@@ -190,6 +192,19 @@ class BokKnowledgeSourceSpec
 
   private def _temp_root(): Path =
     _test_work_root("sie-bok-knowledge-source-")
+
+  private def _context(root: Path): ExecutionContext = {
+    val parent = Option(root.getParent).getOrElse(root)
+    val access = ResourceAccess.standard(
+      ResourceUrlPolicy(),
+      TextusUrnResourcePolicy(Map("bok" -> parent)),
+      FakeHttpDriver.okText("unused")
+    )
+    ExecutionContext.withResourceAccess(ExecutionContext.create(), access)
+  }
+
+  private def _reference(root: Path): String =
+    s"urn:textus:bok:${root.getFileName}"
 
   private def _test_work_root(prefix: String): Path = {
     val parent = Paths.get("target", "test-work", "bok-knowledge-source")

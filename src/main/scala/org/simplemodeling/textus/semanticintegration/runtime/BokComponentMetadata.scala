@@ -1,18 +1,18 @@
 package org.simplemodeling.textus.semanticintegration.runtime
 
 import java.net.URI
-import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Paths}
 import scala.util.control.NonFatal
 
 import io.circe.Json
 import io.circe.parser.parse
 import org.goldenport.Consequence
+import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.knowledge.KnowledgeSourceRef
+import org.goldenport.cncf.resource.ResourceReference
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class BokComponentProfile(
@@ -99,20 +99,21 @@ object BokComponentMetadataReader {
   )
 
   def read(
-    baseuri: String,
-    timeoutseconds: Int = 10
+    context: ExecutionContext,
+    basereference: String
   ): Consequence[Vector[BokComponentProfile]] =
-    _guard(s"Failed to read BoK component metadata from '$baseuri'") {
-      val base = _base_uri(baseuri)
-      val manifesturi = _resolve(base, "metadata/cncf/knowledge-source.json")
+    _guard("Failed to read BoK component metadata") {
       for {
-        manifestbody <- _fetch_required(manifesturi, timeoutseconds)
+        base <- BokResourceAccess.baseC(basereference)
+        manifestreference <- BokResourceAccess.resolveC(base, "metadata/cncf/knowledge-source.json")
+        manifestbody <- BokResourceAccess.readC(context, manifestreference)
+        manifesturi = BokResourceAccess.uri(manifestreference)
         manifest <- _parse_manifest(manifestbody, manifesturi)
-        documents <- _sequence(manifest.resources.filter(x => _resource_types.contains(x.kind)).map(_read_document(base, _, timeoutseconds)))
+        documents <- _sequence(manifest.resources.filter(x => _resource_types.contains(x.kind)).map(_read_document(context, base, _)))
         detailedprofiles <- _profiles(base, manifesturi, manifest.sourceref, documents)
         referenceprofiles <- _sequence(
           manifest.resources.filter(_.kind == _reference_index_kind).
-            map(_read_reference_index(base, manifesturi, manifest.sourceref, _, timeoutseconds))
+            map(_read_reference_index(context, base, manifesturi, manifest.sourceref, _))
         )
       } yield _merge_profiles(detailedprofiles, referenceprofiles.flatten)
     }
@@ -136,15 +137,16 @@ object BokComponentMetadataReader {
     )
 
   private def _read_reference_index(
-    base: URI,
+    context: ExecutionContext,
+    base: ResourceReference,
     manifesturi: URI,
     sourceref: KnowledgeSourceRef,
-    resource: ManifestResource,
-    timeoutseconds: Int
+    resource: ManifestResource
   ): Consequence[Vector[BokComponentProfile]] = {
-    val uri = _resolve(base, resource.href)
     for {
-      body <- _fetch_required(uri, timeoutseconds)
+      reference <- BokResourceAccess.resolveC(base, resource.href)
+      body <- BokResourceAccess.readC(context, reference)
+      uri = BokResourceAccess.uri(reference)
       json <- _parse_json(body, s"${resource.kind} resource $uri")
       schema <- _required_string(json, "schemaVersion")
       _ <- _require(schema == _reference_index_schema, s"Unsupported component reference index schemaVersion '$schema' at $uri")
@@ -155,7 +157,7 @@ object BokComponentMetadataReader {
   }
 
   private def _reference_profile(
-    base: URI,
+    base: ResourceReference,
     manifesturi: URI,
     sourceref: KnowledgeSourceRef,
     indexuri: URI,
@@ -175,8 +177,8 @@ object BokComponentMetadataReader {
       val latestentry = latestrelease.flatMap { latest =>
         _array(json, "versions").find(x => _string(x, "version").contains(latest))
       }
-      val artifacturis = _array(json, "versions").flatMap(x => _string(x, "file")).map(_resolve(base, _)).distinct
-      val bok = _string(json, "public_path").map(_resolve(base, _))
+      val artifacturis = _array(json, "versions").flatMap(x => _string(x, "file")).flatMap(_presentation_uri(base, _)).distinct
+      val bok = _string(json, "public_path").flatMap(_presentation_uri(base, _))
       BokComponentProfile(
         name = name,
         title = _string(json, "title").getOrElse(name),
@@ -254,27 +256,28 @@ object BokComponentMetadataReader {
     }
 
   private def _read_document(
-    base: URI,
-    resource: ManifestResource,
-    timeoutseconds: Int
+    context: ExecutionContext,
+    base: ResourceReference,
+    resource: ManifestResource
   ): Consequence[ComponentDocument] = {
-    val uri = _resolve(base, resource.href)
     for {
-      body <- _fetch_required(uri, timeoutseconds)
+      reference <- BokResourceAccess.resolveC(base, resource.href)
+      body <- BokResourceAccess.readC(context, reference)
+      uri = BokResourceAccess.uri(reference)
       json <- _parse_json(body, s"${resource.kind} resource $uri")
       schema <- _required_string(json, "schema")
       _ <- _require(schema == _publication_schema, s"Unsupported Cozy publication schema '$schema' at $uri")
       actualtype <- _required_string(json, "type")
       expectedtype = _resource_types(resource.kind)
       _ <- _require(actualtype == expectedtype, s"Expected Cozy publication type '$expectedtype' at $uri but found '$actualtype'")
-      expectedname <- _expected_name(resource.kind, uri)
+      expectedname <- _expected_name(resource.kind, reference)
       actualname <- _document_name(resource.kind, json)
       _ <- _require(actualname == expectedname, s"Component identity mismatch at $uri: expected '$expectedname' but found '$actualname'")
     } yield ComponentDocument(resource.kind, actualname, uri, json)
   }
 
   private def _profiles(
-    base: URI,
+    base: ResourceReference,
     manifesturi: URI,
     sourceref: KnowledgeSourceRef,
     documents: Vector[ComponentDocument]
@@ -286,7 +289,7 @@ object BokComponentMetadataReader {
   }
 
   private def _profile(
-    base: URI,
+    base: ResourceReference,
     manifesturi: URI,
     sourceref: KnowledgeSourceRef,
     name: String,
@@ -334,9 +337,9 @@ object BokComponentMetadataReader {
         )
       ).flatten
       val artifacturis = artifact.toVector.flatMap(x => _artifact_uris(base, x.json))
-      val documentation = _string(project.json, "project", "documentation").map(_resolve(base, _))
-      val source = _string(project.json, "project", "source").map(_resolve(base, _))
-      val bok = _string(project.json, "publication", "path").map(_resolve(base, _))
+      val documentation = _string(project.json, "project", "documentation").flatMap(_presentation_uri(base, _))
+      val source = _string(project.json, "project", "source").flatMap(_presentation_uri(base, _))
+      val bok = _string(project.json, "publication", "path").flatMap(_presentation_uri(base, _))
       val evidence = documents.sortBy(_.kind).map(x => BokComponentEvidence(x.kind, x.uri))
       BokComponentProfile(
         name = name,
@@ -383,14 +386,14 @@ object BokComponentMetadataReader {
   ): Consequence[ComponentDocument] =
     Consequence.successOrPropertyNotFound(s"$kind resource for component '$name'", documents.find(_.kind == kind))
 
-  private def _expected_name(kind: String, uri: URI): Consequence[String] = {
-    val path = Paths.get(uri.getPath)
+  private def _expected_name(kind: String, reference: ResourceReference): Consequence[String] = {
+    val segments = BokResourceAccess.pathSegments(reference)
     val value =
       if (kind == "component-project-metadata")
-        Option(path.getParent).flatMap(x => Option(x.getFileName)).map(_.toString)
+        segments.dropRight(1).lastOption
       else
-        Option(path.getFileName).map(_.toString.stripSuffix(".json"))
-    Consequence.successOrPropertyNotFound(s"component identity in resource URI $uri", value.filter(_.nonEmpty))
+        segments.lastOption.map(_.stripSuffix(".json"))
+    Consequence.successOrPropertyNotFound(s"component identity in resource reference ${reference.scheme}", value.filter(_.nonEmpty))
   }
 
   private def _document_name(kind: String, json: Json): Consequence[String] =
@@ -462,9 +465,14 @@ object BokComponentMetadataReader {
       }
     }.distinct
 
-  private def _artifact_uris(base: URI, json: Json): Vector[URI] =
+  private def _artifact_uris(base: ResourceReference, json: Json): Vector[URI] =
     _array(json, "artifact", "files").flatMap(x => _string(x, "publicPath").orElse(_string(x, "warehousePath"))).
-      map(_resolve(base, _)).distinct
+      flatMap(_presentation_uri(base, _)).distinct
+
+  private def _presentation_uri(base: ResourceReference, value: String): Option[URI] =
+    ResourceReference.parseC(value).toOption.map(BokResourceAccess.uri).orElse {
+      BokResourceAccess.resolveC(base, value).toOption.map(BokResourceAccess.uri)
+    }
 
   private def _latest_published_at(json: Json, latestrelease: Option[String]): Option[String] =
     latestrelease.flatMap { latest =>
@@ -520,39 +528,6 @@ object BokComponentMetadataReader {
     } catch {
       case NonFatal(error) => Consequence.failure(s"$message: ${error.getMessage}")
     }
-
-  private def _fetch_required(uri: URI, timeoutseconds: Int): Consequence[String] =
-    uri.getScheme match {
-      case "file" =>
-        val path = Paths.get(uri)
-        if (Files.isRegularFile(path))
-          Consequence.success(Files.readString(path, StandardCharsets.UTF_8))
-        else
-          Consequence.failure(s"BoK component metadata file not found: $uri")
-      case "http" | "https" =>
-        SemanticHttp.get(uri.toString, timeoutseconds = timeoutseconds).flatMap { response =>
-          if (response.statusCode >= 200 && response.statusCode < 300)
-            Consequence.success(response.body)
-          else
-            Consequence.failure(s"HTTP ${response.statusCode} while fetching $uri")
-        }
-      case other =>
-        Consequence.failure(s"Unsupported BoK component metadata URI scheme: $other")
-    }
-
-  private def _base_uri(value: String): URI = {
-    val raw = URI.create(value)
-    val uri =
-      if (raw.getScheme == null)
-        Paths.get(value).toAbsolutePath.normalize().toUri
-      else
-        raw
-    val text = uri.toString
-    if (text.endsWith("/")) uri else URI.create(text + "/")
-  }
-
-  private def _resolve(base: URI, href: String): URI =
-    base.resolve(href.stripPrefix("/"))
 
   private final case class ManifestContract(
     sourceref: KnowledgeSourceRef,

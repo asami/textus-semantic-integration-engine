@@ -342,6 +342,12 @@ dependency, and artifact structure is replaced as one source-owned RDF dataset,
 while searchable component summaries and capabilities are replaced as one
 source-owned Vector dataset. Repeated ingestion is idempotent, and replacement
 or removal of BoK component metadata removes stale provider records.
+
+The request field remains `baseUri` for the current operation schema, but it is
+handled as a CNCF resource reference rather than an ambient filesystem path.
+Production deployments should use `urn:textus:<namespace>:<resource-id>` and
+bind its namespace through CNCF resource configuration. The same logical
+reference can use deterministic in-memory content in executable specifications.
 Provider mutations return `complete` only when both RDF and Vector updates
 succeed. A one-sided failure returns `degraded` with provider-specific errors;
 the same idempotent ingestion request is the recovery operation.
