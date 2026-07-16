@@ -1195,3 +1195,16 @@ Strict-lint time boundary progress recorded on 2026-07-16 JST:
 - This removes the three BoK ambient-clock strict-lint warnings. P5-51 remains
   open for configuration/filesystem boundary work, released ABI baseline, and
   toolchain publication readiness.
+
+Strict-lint configuration boundary progress recorded on 2026-07-16 JST:
+
+- `SemanticRuntimeConfig.load()` now has deterministic defaults and never reads
+  process environment or system properties. Explicit standalone configuration
+  is passed as a map; component execution retains CNCF ActionCall configuration
+  as its only dynamic input.
+- No-argument SIE runtime and component factories use the same explicit default
+  configuration. Provider resilience specifications no longer mutate
+  process-wide system properties.
+- This removes the ambient-environment strict-lint warning. P5-51 remains open
+  for BoK filesystem boundaries, released ABI baseline, and toolchain
+  publication readiness.

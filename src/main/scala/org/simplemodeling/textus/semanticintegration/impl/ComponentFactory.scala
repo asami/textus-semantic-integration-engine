@@ -92,7 +92,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 final class ComponentFactory private[semanticintegration] (
   config: SemanticRuntimeConfig
 ) extends SemanticIntegrationEngineComponent.Factory {
-  def this() = this(SemanticRuntimeConfig.load())
+  def this() = this(SemanticRuntimeConfig())
 
   private val _config = config
   private val _runtime = SemanticIntegrationRuntime.create(_config)

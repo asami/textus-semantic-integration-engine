@@ -837,7 +837,7 @@ final class SemanticIntegrationRuntime(
 
 object SemanticIntegrationRuntime {
   def create(): SemanticIntegrationRuntime =
-    create(SemanticRuntimeConfig.load())
+    create(SemanticRuntimeConfig())
 
   def create(config: SemanticRuntimeConfig): SemanticIntegrationRuntime =
     (for {

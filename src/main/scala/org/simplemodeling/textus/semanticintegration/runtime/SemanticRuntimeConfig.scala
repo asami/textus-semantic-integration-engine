@@ -128,10 +128,7 @@ final case class SemanticRuntimeConfig(
 
 object SemanticRuntimeConfig {
   def load(): SemanticRuntimeConfig =
-    _load(key =>
-      sys.props.get(key)
-        .orElse(sys.env.get(_env_key(key)))
-    )
+    _load(_ => None)
 
   private[semanticintegration] def load(
     properties: Map[String, String]

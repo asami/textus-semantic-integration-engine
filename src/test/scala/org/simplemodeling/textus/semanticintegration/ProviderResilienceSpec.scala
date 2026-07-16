@@ -89,7 +89,7 @@ final class ProviderResilienceSpec
 
     "load component configuration" which {
       "preserves every validated policy value through the provider descriptor" in {
-        Given("explicit bounded provider resilience system properties")
+        Given("explicit bounded provider resilience configuration")
         val properties = Map(
           "textus.sie.provider.timeout-seconds" -> "17",
           "textus.sie.provider.max-retries" -> "4",
@@ -98,13 +98,8 @@ final class ProviderResilienceSpec
           "textus.sie.provider.circuit-failure-threshold" -> "7",
           "textus.sie.provider.circuit-open-millis" -> "45000"
         )
-        val previous = properties.keys.map(x => x -> sys.props.get(x)).toMap
-
-        try {
-          properties.foreach(sys.props.update)
-
-          When("runtime configuration constructs the provider descriptor")
-          val config = SemanticRuntimeConfig.load()
+        When("runtime configuration constructs the provider descriptor")
+        val config = SemanticRuntimeConfig.load(properties)
           val descriptor = config.toDescriptor
 
           Then("the validated policy reaches the provider construction boundary unchanged")
@@ -115,56 +110,29 @@ final class ProviderResilienceSpec
           descriptor.resiliencePolicy.maxBackoff.toMillis shouldBe 4000L
           descriptor.resiliencePolicy.circuitFailureThreshold shouldBe 7
           descriptor.resiliencePolicy.circuitOpenDuration.toMillis shouldBe 45000L
-        } finally {
-          previous.foreach {
-            case (key, Some(value)) => sys.props.update(key, value)
-            case (key, None) => sys.props.remove(key)
-          }
-        }
       }
 
       "rejects malformed or out-of-bound explicit values instead of using defaults" in {
         Given("one malformed retry count and one excessive timeout")
         val retrykey = "textus.sie.provider.max-retries"
         val timeoutkey = "textus.sie.provider.timeout-seconds"
-        val previousretry = sys.props.get(retrykey)
-        val previoustimeout = sys.props.get(timeoutkey)
-
-        try {
-          sys.props.update(retrykey, "many")
-
-          When("the malformed configuration is loaded")
-          val malformed = the[IllegalArgumentException] thrownBy SemanticRuntimeConfig.load()
+        When("the malformed configuration is loaded")
+        val malformed = the[IllegalArgumentException] thrownBy SemanticRuntimeConfig.load(Map(retrykey -> "many"))
 
           Then("the named invalid property is reported")
           malformed.getMessage should include(retrykey)
 
-          sys.props.update(retrykey, "")
-
-          When("an explicitly empty numeric configuration is loaded")
-          val empty = the[IllegalArgumentException] thrownBy SemanticRuntimeConfig.load()
+        When("an explicitly empty numeric configuration is loaded")
+        val empty = the[IllegalArgumentException] thrownBy SemanticRuntimeConfig.load(Map(retrykey -> ""))
 
           Then("the empty value is not reinterpreted as an absent default")
           empty.getMessage should include(retrykey)
 
-          sys.props.update(retrykey, "2")
-          sys.props.update(timeoutkey, "121")
-
-          When("the numeric configuration exceeds the policy bound")
-          val excessive = the[IllegalArgumentException] thrownBy SemanticRuntimeConfig.load()
+        When("the numeric configuration exceeds the policy bound")
+        val excessive = the[IllegalArgumentException] thrownBy SemanticRuntimeConfig.load(Map(retrykey -> "2", timeoutkey -> "121"))
 
           Then("policy validation rejects the explicit value")
           excessive.getMessage should include("timeoutSeconds")
-        } finally {
-          previousretry match {
-            case Some(value) => sys.props.update(retrykey, value)
-            case None => sys.props.remove(retrykey)
-          }
-          previoustimeout match {
-            case Some(value) => sys.props.update(timeoutkey, value)
-            case None => sys.props.remove(timeoutkey)
-          }
-        }
       }
     }
   }
