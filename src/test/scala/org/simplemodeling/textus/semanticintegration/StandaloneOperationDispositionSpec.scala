@@ -22,10 +22,12 @@ final class StandaloneOperationDispositionSpec
     "retain every mapped CAR and administration target without legacy aliases" in {
       Given("the generated CAR operation surface and handwritten MCP-ready policy")
       val retrievalnames = SemanticRetrievalService.operations.operations.toVector.map(_.name).toSet
+      val component = new impl.ComponentFactory().createUninitializedComponent()
+      val retrievaloutputs = component.operationDefinitions.map(x =>
+        x.name -> x.outputType
+      ).toMap
       val administrationnames = KnowledgeStoreAdminService.operations.operations.toVector.map(_.name).toSet
-      val mcpreadynames = new impl.ComponentFactory()
-        .createUninitializedComponent()
-        .mcpReadyOperations
+      val mcpreadynames = component.mcpReadyOperations
 
       When("the approved standalone-operation mapping is evaluated")
       val retainedretrievaloperations = Set(
@@ -44,12 +46,18 @@ final class StandaloneOperationDispositionSpec
         "indexHtmlSite"
       )
       val removedaliases = Set("explainConcept", "getNeighbors")
+      val removedresponsenames = Set("QueryResult", "RagResult", "Concept", "Passage")
 
       Then("all current targets remain in their declared service boundaries")
       retrievalnames should contain allElementsOf retainedretrievaloperations
       administrationnames should contain allElementsOf retainedadministrationoperations
       retrievalnames.intersect(removedaliases) shouldBe empty
       administrationnames.intersect(removedaliases) shouldBe empty
+
+      And("the current retrieval response replaces every standalone response shape")
+      retrievaloutputs.get("query") shouldBe Some("SemanticQueryResponse")
+      retrievaloutputs.get("explain") shouldBe Some("SemanticQueryResponse")
+      retrievaloutputs.values.toSet.intersect(removedresponsenames) shouldBe empty
 
       And("only current knowledge reads remain MCP-ready")
       mcpreadynames should contain("SemanticRetrieval.query")

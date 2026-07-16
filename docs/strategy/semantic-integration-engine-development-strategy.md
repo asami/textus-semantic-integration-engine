@@ -267,11 +267,12 @@ without an SIE CAR, SIE route, or copied SIE storage. This completes `P5-24`
 and Subphase 5.2. Subphase 5.3 now has bounded provider resilience, availability,
 dataset ownership, provider security, retrieval/chunk/capacity/rebuild limits,
 and production embedding compatibility (`P5-30` through `P5-33` and `P5-35`).
-`P5-34` retains its CNCF structured-event and generic component-metric
-dependency. Subphase 5.4 is complete through operation disposition, provider
-dataset rebuild, source-owned administration, and operator migration dry-run
-evidence (`P5-40` through `P5-43`). The next independently executable boundary
-is `P5-34`, structured provider/retrieval events and bounded metrics.
+`P5-34` now has SIE provider/retrieval structured-event and bounded-metric
+bindings. Subphase 5.4 is complete through operation disposition, provider
+dataset rebuild, source-owned administration, operator migration dry-run, and
+the explicit absence of standalone query-response compatibility (`P5-40`
+through `P5-44`). The remaining Phase 5 work is release readiness
+(`P5-50` through `P5-55`).
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:

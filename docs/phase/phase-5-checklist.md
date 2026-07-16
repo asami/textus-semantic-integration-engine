@@ -84,7 +84,7 @@ Closure condition:
 - [x] `P5-43` Configuration, credentials, startup, staged rollout, coexistence,
   rollback, and cleanup are covered by an operator migration guide and dry run.
   The guide and isolated lifecycle have live KS-14 evidence.
-- [ ] `P5-44` Breaking changes and the absence of exact standalone query-response
+- [x] `P5-44` Breaking changes and the absence of exact standalone query-response
   compatibility are explicit.
 
 ## Release Readiness

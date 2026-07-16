@@ -26,6 +26,23 @@ does not affect the source inventory below.
 | manifest-only `tools.sie.getNeighbors` | `src/main/resources/mcp.json`; absent from `SieOperation` and the executable service | REMOVED | Use `SemanticRetrieval.query` or `explain` for evidence-bearing retrieval; there is no graph-neighborhood response alias |
 | legacy `QueryResult`, `RagResult`, `Concept`, `Passage`, and graph JSON | standalone interaction and RAG result models | REMOVED | Use generated `SemanticQueryResponse` and optional CNCF KnowledgeFrame output |
 
+## Query Response Breaking Change
+
+`SemanticRetrieval.query` and `SemanticRetrieval.explain` both return the CML
+value type `SemanticQueryResponse`. Its current fields are `query`, `results`,
+`rdfResults`, `knowledgeFrameId`, `knowledgeSpaceState`, `knowledgeCounts`, and
+optional `knowledgeFrame`. The `results` entries use the current
+`SemanticChunk` fields; `rdfResults` uses the current `RdfConcept` fields.
+
+There is no response adapter, field alias, or shape-preserving translation for
+standalone `QueryResult`, `RagResult`, `Concept`, `Passage`, or graph JSON.
+Likewise, no legacy REST `/api/query` or `/api/explain` response, standalone CLI
+response, or legacy MCP response is part of the CAR compatibility contract.
+Clients must consume the generated CML/OpenAPI/Help contract for the selected
+CNCF transport. A caller that needs a reusable knowledge artifact requests the
+current optional CNCF KnowledgeFrame output; it does not receive a legacy RAG
+response envelope.
+
 ## Runtime And Administration
 
 | Former surface | Disposition | Current route |
@@ -56,8 +73,8 @@ changes that boundary.
 ## Closure Evidence
 
 `StandaloneOperationDispositionSpec` proves that every retained CAR/ADMIN target
-exists in the generated operation definitions and that legacy
-`explainConcept`/`getNeighbors` aliases are absent from both generated operations
-and SIE MCP-ready declarations. This closes operation disposition only. Dataset
-migration, operator procedures, and complete breaking-change guidance remain
-`P5-41` through `P5-44`.
+exists in the generated operation definitions, that `query` and `explain` both
+declare `SemanticQueryResponse`, and that legacy operation and response names
+are absent from generated declarations and SIE MCP-ready policy. This closes
+`P5-40` and `P5-44`. Dataset migration and operator procedures are closed by
+`P5-41` through `P5-43`.

@@ -3,7 +3,7 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Current step: Subphase 5.3 Runtime and provider hardening. `P5-30`, `P5-31`,
-  `P5-32`, `P5-33`, and `P5-34` are complete. The `P5-35` query-limit,
+  `P5-32`, `P5-33`, `P5-34`, and `P5-44` are complete. The `P5-35` query-limit,
   chunk-size/overlap, per-document indexing-capacity, and aggregate provider-
   capacity, complete rebuild lifecycle, and production embedding slices are
   complete. `P5-35` and `P5-43` are closed.
@@ -1151,3 +1151,17 @@ Provider observability completion recorded on 2026-07-16 JST:
   observability binding.
 - The normative event, metric, clock, and sensitive-data contract is recorded
   in `docs/spec/provider-observability.md`. This completes `P5-34`.
+
+Standalone query-response disposition completion recorded on 2026-07-16 JST:
+
+- `SemanticRetrieval.query` and `SemanticRetrieval.explain` explicitly return
+  generated `SemanticQueryResponse`; the optional CNCF KnowledgeFrame is the
+  current reusable knowledge artifact.
+- Standalone `QueryResult`, `RagResult`, `Concept`, `Passage`, graph JSON, and
+  their REST, CLI, and MCP response routes have no adapter, field alias, or
+  shape-preserving compatibility contract. Current generated CML/OpenAPI/Help
+  output is authoritative.
+- `StandaloneOperationDispositionSpec` verifies both generated output types and
+  the absence of legacy operation/response names. The authoritative migration
+  text is `docs/spec/standalone-operation-disposition.md`. This completes
+  `P5-44`.
