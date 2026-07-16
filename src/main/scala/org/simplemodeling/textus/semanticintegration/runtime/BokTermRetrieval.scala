@@ -20,7 +20,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class BokTermPublicationResult(
@@ -138,7 +138,7 @@ final class BokTermCatalog {
   def replaceDataset(
     datasetid: String,
     read: BokKnowledgeSourceReadResult,
-    observedat: Instant = Instant.now()
+    observedat: Instant = Instant.EPOCH
   ): Unit = synchronized {
     _datasets = _datasets.updated(datasetid, CatalogDataset(read, observedat))
   }
@@ -146,7 +146,7 @@ final class BokTermCatalog {
   def commitVectorDataset(
     publication: BokTermPublicationResult,
     read: BokKnowledgeSourceReadResult,
-    observedat: Instant = Instant.now()
+    observedat: Instant = Instant.EPOCH
   ): Boolean = synchronized {
     val status = publication.vector.status.trim.toLowerCase
     val failed = Set("failed", "unavailable", "degraded").contains(status)

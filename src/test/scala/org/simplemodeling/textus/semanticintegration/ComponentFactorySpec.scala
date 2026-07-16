@@ -3,6 +3,7 @@ package org.simplemodeling.textus.semanticintegration
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
+import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
 import com.sun.net.httpserver.{HttpExchange, HttpHandler, HttpServer}
 
@@ -1245,6 +1246,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         Given("a BoK KnowledgeSource with an explicit CNCF manifest")
         val root = _bok_root(withmanifest = true)
+        val observedat = Instant.parse("2031-02-03T04:05:06Z")
         val factory = new impl.ComponentFactory()
         val component = SemanticIntegrationEngineComponent()
         val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
@@ -1257,7 +1259,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         )
         val core = ActionCall.Core(
           action,
-          ExecutionContext.create(),
+          ExecutionContext.create(Clock.fixed(observedat, ZoneOffset.UTC)),
           Some(component),
           None
         )
@@ -1277,6 +1279,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         record should have_record_int_value("termCount", 1)
         record should have_record_int_value("warningCount", 0)
         record should have_record_string("knowledgeFrame")
+        record.getString("knowledgeFrame").get should include(observedat.toString)
         component.knowledgeSpace.counts.frameCount shouldBe 0
       }
 

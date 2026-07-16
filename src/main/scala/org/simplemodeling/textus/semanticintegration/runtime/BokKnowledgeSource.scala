@@ -12,7 +12,7 @@ import org.goldenport.cncf.knowledge.*
 
 /*
  * @since   Jun. 28, 2026
- * @version Jul. 14, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class BokKnowledgeSourceReadResult(
@@ -346,9 +346,9 @@ object BokKnowledgeSourceReader {
 object BokKnowledgeSourceProjection {
   def materialize(
     read: BokKnowledgeSourceReadResult,
-    operation: String = "bok-knowledge-source.ingest"
+    operation: String = "bok-knowledge-source.ingest",
+    observedat: Instant = Instant.EPOCH
   ): KnowledgeMaterializationResult = {
-    val now = Instant.now()
     val provenance = KnowledgeProvenance(
       KnowledgeProvenanceId(_safe_id("prov", operation, read.sourceRef.value)),
       origin = "textus-sie",
@@ -402,7 +402,7 @@ object BokKnowledgeSourceProjection {
       ),
       sourceRefs = (Vector(read.sourceRef) ++ evidence.map(_.source)).distinct,
       purpose = Some(KnowledgeFramePurpose("bok-knowledge-source-ingestion")),
-      materializedAt = Some(now),
+      materializedAt = Some(observedat),
       attributes = KnowledgeAttributes(
         "term_count" -> read.terms.size.toString,
         "warning_count" -> read.warnings.size.toString,

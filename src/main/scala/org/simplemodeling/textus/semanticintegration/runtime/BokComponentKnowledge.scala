@@ -16,7 +16,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 15, 2026
+ * @version Jul. 16, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class BokComponentPublicationResult(
@@ -35,9 +35,9 @@ object BokComponentKnowledgeProjection {
     profiles: Vector[BokComponentProfile],
     sourceref: KnowledgeSourceRef,
     baseuri: URI,
-    operation: String = "bok-component-metadata.ingest"
+    operation: String = "bok-component-metadata.ingest",
+    observedat: Instant = Instant.EPOCH
   ): KnowledgeMaterializationResult = {
-    val now = Instant.now()
     val datasetprovenance = KnowledgeProvenance(
       KnowledgeProvenanceId(_safe_id("prov", operation, sourceref.value)),
       origin = "textus-sie",
@@ -77,7 +77,7 @@ object BokComponentKnowledgeProjection {
       ),
       sourceRefs = (Vector(sourceref) ++ evidence.map(_.source)).distinct,
       purpose = Some(KnowledgeFramePurpose("bok-component-metadata-ingestion")),
-      materializedAt = Some(now),
+      materializedAt = Some(observedat),
       attributes = KnowledgeAttributes(
         "component_count" -> profiles.size.toString,
         "warning_count" -> profiles.map(_.warnings.size).sum.toString,

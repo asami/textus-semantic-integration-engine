@@ -1374,8 +1374,9 @@ final class ComponentFactory private[semanticintegration] (
         case Some(_) => BokComponentMetadataReader.read(baseuri, _config.timeoutSeconds)
         case None => Consequence.success(Vector.empty[BokComponentProfile])
       }
-      termknowledge = BokKnowledgeSourceProjection.materialize(read)
-      componentknowledge = BokComponentKnowledgeProjection.materialize(profiles, read.sourceRef, read.baseUri)
+      observedat = core.executionContext.clock.instant()
+      termknowledge = BokKnowledgeSourceProjection.materialize(read, observedat = observedat)
+      componentknowledge = BokComponentKnowledgeProjection.materialize(profiles, read.sourceRef, read.baseUri, observedat = observedat)
       knowledge = termknowledge.append(componentknowledge)
       _ <- KnowledgeWorkingSet.load(knowledge.snapshot)(using core.executionContext).map(_ => ())
       componentdatasetid = BokComponentProviderProjection.datasetId(read.sourceRef)
@@ -1383,7 +1384,7 @@ final class ComponentFactory private[semanticintegration] (
       _ = _component_catalog.commitVectorDataset(componentpublication, profiles)
       termdatasetid = BokTermProviderProjection.datasetId(read.sourceRef)
       termpublication <- BokTermProviderPublisher.replace(_runtime, termdatasetid, read, termknowledge)
-      _ = _term_catalog.commitVectorDataset(termpublication, read)
+      _ = _term_catalog.commitVectorDataset(termpublication, read, observedat = observedat)
       knowledgestate <- _materialize_knowledge(core, record, knowledge)
     } yield BokIngestionResult(read, profiles, knowledge, componentpublication, termpublication, knowledgestate)
   }

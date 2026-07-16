@@ -1183,3 +1183,15 @@ Dependency and runtime compatibility audit recorded on 2026-07-16 JST:
   boundaries and release preconditions. `ProjectRuntimeCompatibilitySpec`
   verifies the current declaration separation. This completes `P5-50` without
   publishing any artifact.
+
+Strict-lint time boundary progress recorded on 2026-07-16 JST:
+
+- BoK term and component projection now receive an explicit observation time;
+  direct non-ActionCall projection is deterministic at `Instant.EPOCH`.
+- `KnowledgeStoreAdmin.ingestBokKnowledgeSource` obtains that time exclusively
+  from `ActionCall.Core.executionContext.clock`. The fixed-clock ActionCall
+  executable specification observes the same instant in the returned
+  KnowledgeFrame.
+- This removes the three BoK ambient-clock strict-lint warnings. P5-51 remains
+  open for configuration/filesystem boundary work, released ABI baseline, and
+  toolchain publication readiness.
