@@ -2,11 +2,11 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 5.3 Runtime and provider hardening. `P5-30`, `P5-31`,
-  `P5-32`, `P5-33`, `P5-34`, and `P5-44` are complete. The `P5-35` query-limit,
-  chunk-size/overlap, per-document indexing-capacity, and aggregate provider-
-  capacity, complete rebuild lifecycle, and production embedding slices are
-  complete. `P5-35` and `P5-43` are closed.
+- Current step: Subphase 5.5 Release readiness. `P5-50` has completed the
+  dependency/runtime audit and records the development SNAPSHOT publication
+  prerequisites. Strict lint/ABI, current-artifact workflows, documentation
+  agreement, publish-readiness, and final evidence remain `P5-51` through
+  `P5-55`.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -1165,3 +1165,21 @@ Standalone query-response disposition completion recorded on 2026-07-16 JST:
   the absence of legacy operation/response names. The authoritative migration
   text is `docs/spec/standalone-operation-disposition.md`. This completes
   `P5-44`.
+
+Dependency and runtime compatibility audit recorded on 2026-07-16 JST:
+
+- `project.yaml` declares the current SIE `0.2.0-SNAPSHOT` development
+  coordinate, Scala `3.3.8`, Cozy `0.3.0-SNAPSHOT`, exact CNCF
+  `0.5.1-SNAPSHOT` compile/test dependency, and independent CNCF runtime
+  minimum/tested declarations. It declares `jsoup:1.18.1` as the only
+  component-local runtime library and no component ABI dependency.
+- The resolved development classpath also contains CNCF-owned
+  `goldenport-core:0.4.1-SNAPSHOT` and
+  `simplemodeling-model:0.2.0-SNAPSHOT`. The current artifact is therefore
+  intentionally not ready for final publication; released CNCF and toolchain
+  choices, remote-repository resolution, and a released SIE coordinate remain
+  explicit prerequisites.
+- `docs/spec/dependency-runtime-compatibility-audit.md` defines the ownership
+  boundaries and release preconditions. `ProjectRuntimeCompatibilitySpec`
+  verifies the current declaration separation. This completes `P5-50` without
+  publishing any artifact.

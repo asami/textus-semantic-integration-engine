@@ -89,7 +89,7 @@ Closure condition:
 
 ## Release Readiness
 
-- [ ] `P5-50` Dependency versions and CNCF runtime compatibility ranges are
+- [x] `P5-50` Dependency versions and CNCF runtime compatibility ranges are
   audited, with unresolved SNAPSHOT/publication prerequisites identified.
 - [ ] `P5-51` Strict CAR lint and ABI compatibility lint pass with only explicitly
   allowed first-release baseline notes.
