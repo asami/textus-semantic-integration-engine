@@ -91,8 +91,8 @@ Closure condition:
 
 - [x] `P5-50` Dependency versions and CNCF runtime compatibility ranges are
   audited, with unresolved SNAPSHOT/publication prerequisites identified.
-- [ ] `P5-51` Strict CAR lint and ABI compatibility lint pass with only explicitly
-  allowed first-release baseline notes.
+- [x] `P5-51` Strict CAR lint and ABI compatibility lint pass with only explicitly
+  allowed first-release baseline and development-toolchain notes.
 - [ ] `P5-52` Complete tests, `cozyBuildCAR`, all three Phase 4 modes, and the
   multi-component composition workflow pass from current artifacts.
 - [ ] `P5-53` Manual, user guide, Help, OpenAPI, MCP, descriptors, catalog

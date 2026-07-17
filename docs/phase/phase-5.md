@@ -1208,3 +1208,23 @@ Strict-lint configuration boundary progress recorded on 2026-07-16 JST:
 - This removes the ambient-environment strict-lint warning. P5-51 remains open
   for BoK filesystem boundaries, released ABI baseline, and toolchain
   publication readiness.
+
+Resource DSL migration and P5-51 evidence recorded on 2026-07-17 JST:
+
+- CNCF now provides the read-only `ExecutionContext.resources` internal DSL.
+  `BokKnowledgeSourceReader` and `BokComponentMetadataReader` accept the
+  caller-owned execution context, parse an absolute resource reference, derive
+  only safe child references, and read text only through that DSL. The BoK
+  readers no longer call host filesystem or direct HTTP APIs.
+- SIE resolves the local `goldenport-cncf:0.5.1-SNAPSHOT` development artifact
+  containing the Resource Reference DSL. `BokKnowledgeSourceSpec`,
+  `BokComponentMetadataSpec`, `HtmlSiteIndexerSpec`, and
+  `ComponentFactorySpec` passed 51 tests with the same logical reference
+  contract used by configured and in-memory resource providers.
+- Strict CAR lint reported no internal-DSL or direct filesystem warning. Its
+  only warnings are the documented first-release `abi.baseline.missing` note
+  and the explicit development-toolchain `sbt-cozy 0.1.15-SNAPSHOT` note.
+  The generated ABI manifest and CAR descriptor both passed. This completes
+  `P5-51`; creating a released ABI baseline and replacing development
+  SNAPSHOT toolchain dependencies remain publication prerequisites, not a
+  reason to fabricate a first-release baseline.
