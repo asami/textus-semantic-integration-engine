@@ -185,12 +185,17 @@ Composition revalidation evidence recorded on 2026-07-17 JST:
   profile returned the 12 CBD tools even though both descriptor bindings set
   `cncf.mcp.enabled: "false"`; SIE tools were absent. This is a CNCF SAR
   descriptor-binding/runtime defect, not evidence that the global disable
-  control works.
+  control works. A diagnostic `cncf.mcp.disabled-services: "CbdRetrieval"`
+  binding also left the same CBD tools public, establishing that the CBD
+  binding is not materialized rather than that only the global flag is parsed
+  incorrectly.
 - The normal `cncf --runtime 0.5.1-SNAPSHOT` resolution currently reports the
   0.5.0 runtime descriptor and fails MCP calls with a missing
   `UnitOfWork$` class. The local CNCF development runtime avoids that
-  resolution failure, but its current worktree cannot compile because of an
-  existing `ActionCallFeaturePart.scala`/stale `ActionCall.class` mismatch.
+  resolution failure. After restoring its generated Information CML sources
+  with `sbt --batch generateInformationCmlModel`, its
+  `GenericSubsystemFactorySpec` passed all eight tests; this does not repair
+  the composed CBD binding failure.
 - Therefore `P5-52` remains open. The next evidence run must use a repaired,
   version-consistent CNCF 0.5.1-SNAPSHOT runtime and pass all four SAR
   profiles before Phase 5 closure can be considered.
