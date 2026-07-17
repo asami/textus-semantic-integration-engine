@@ -171,6 +171,30 @@ Each repository remains an independent commit and validation unit.
 
 ## Planning Evidence
 
+Composition revalidation evidence recorded on 2026-07-17 JST:
+
+- The current SIE CAR and CBD Support CAR build successfully as
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car` and
+  `../textus-cbd-support/target/textus-cbd-support-0.1.0-SNAPSHOT.car`.
+- The representative SAR baseline, invoked with
+  `CNCF_RUNTIME_DEV_DIR=/Users/asami/src/dev2025/cloud-native-component-framework`,
+  passed the composed MCP contract: 12 CBD retrieval tools, seven SIE
+  retrieval tools, 15 denied non-public tools, source-aware ownership
+  evidence, and the terminology-to-CBD design flow.
+- The full four-profile policy matrix remains open. Its `global-disabled`
+  profile returned the 12 CBD tools even though both descriptor bindings set
+  `cncf.mcp.enabled: "false"`; SIE tools were absent. This is a CNCF SAR
+  descriptor-binding/runtime defect, not evidence that the global disable
+  control works.
+- The normal `cncf --runtime 0.5.1-SNAPSHOT` resolution currently reports the
+  0.5.0 runtime descriptor and fails MCP calls with a missing
+  `UnitOfWork$` class. The local CNCF development runtime avoids that
+  resolution failure, but its current worktree cannot compile because of an
+  existing `ActionCallFeaturePart.scala`/stale `ActionCall.class` mismatch.
+- Therefore `P5-52` remains open. The next evidence run must use a repaired,
+  version-consistent CNCF 0.5.1-SNAPSHOT runtime and pass all four SAR
+  profiles before Phase 5 closure can be considered.
+
 Planning evidence recorded on 2026-07-14 JST:
 
 - Phase 4 is DONE and records the canonical ABI generation handoff.
