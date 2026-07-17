@@ -93,7 +93,7 @@ Closure condition:
   audited, with unresolved SNAPSHOT/publication prerequisites identified.
 - [x] `P5-51` Strict CAR lint and ABI compatibility lint pass with only explicitly
   allowed first-release baseline and development-toolchain notes.
-- [ ] `P5-52` Complete tests, `cozyBuildCAR`, all three Phase 4 modes, and the
+- [x] `P5-52` Complete tests, `cozyBuildCAR`, all three Phase 4 modes, and the
   multi-component composition workflow pass from current artifacts.
 - [x] `P5-53` Manual, user guide, Help, OpenAPI, MCP, descriptors, catalog
   metadata, provider operations, and migration guidance agree.

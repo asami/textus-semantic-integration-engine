@@ -3,9 +3,9 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Current step: Subphase 5.5 Release readiness. Dependency/runtime audit,
-  strict lint/ABI, and documentation agreement are complete. Current-artifact
-  workflows, publish-readiness, and final evidence remain `P5-52`, `P5-54`,
-  and `P5-55`.
+  strict lint/ABI, documentation agreement, and current-artifact workflows
+  are complete. Publish-readiness and final evidence remain `P5-54` and
+  `P5-55`.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -176,29 +176,27 @@ Composition revalidation evidence recorded on 2026-07-17 JST:
 - The current SIE CAR and CBD Support CAR build successfully as
   `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car` and
   `../textus-cbd-support/target/textus-cbd-support-0.1.0-SNAPSHOT.car`.
-- The representative SAR baseline, invoked with
+- The representative SAR script now passes `--textus.subsystem` before the
+  `server` command, so CNCF resolves the temporary SAR descriptor before it
+  discovers its component artifacts. Descriptor MCP policy now applies to both
+  CARs instead of only the SIE artifact selected through the later bootstrap
+  path.
+- The full policy matrix, invoked with
   `CNCF_RUNTIME_DEV_DIR=/Users/asami/src/dev2025/cloud-native-component-framework`,
-  passed the composed MCP contract: 12 CBD retrieval tools, seven SIE
-  retrieval tools, 15 denied non-public tools, source-aware ownership
-  evidence, and the terminology-to-CBD design flow.
-- The full four-profile policy matrix remains open. Its `global-disabled`
-  profile returned the 12 CBD tools even though both descriptor bindings set
-  `cncf.mcp.enabled: "false"`; SIE tools were absent. This is a CNCF SAR
-  descriptor-binding/runtime defect, not evidence that the global disable
-  control works. A diagnostic `cncf.mcp.disabled-services: "CbdRetrieval"`
-  binding also left the same CBD tools public, establishing that the CBD
-  binding is not materialized rather than that only the global flag is parsed
-  incorrectly.
+  passed: baseline `12/7`, global disable `0/0`, SIE service disable `12/0`,
+  and status-operation disable `11/6` CBD/SIE tools. It also passed the 15
+  non-public tool denials, source-aware ownership evidence, terminology-to-CBD
+  design flow, stable tool identity, and runtime compatibility declaration.
 - The normal `cncf --runtime 0.5.1-SNAPSHOT` resolution currently reports the
   0.5.0 runtime descriptor and fails MCP calls with a missing
   `UnitOfWork$` class. The local CNCF development runtime avoids that
   resolution failure. After restoring its generated Information CML sources
   with `sbt --batch generateInformationCmlModel`, its
-  `GenericSubsystemFactorySpec` passed all eight tests; this does not repair
-  the composed CBD binding failure.
-- Therefore `P5-52` remains open. The next evidence run must use a repaired,
-  version-consistent CNCF 0.5.1-SNAPSHOT runtime and pass all four SAR
-  profiles before Phase 5 closure can be considered.
+  `GenericSubsystemFactorySpec` passed all eight tests.
+- `sbt --batch test cozyBuildCAR` passed 172 tests in 30 suites and built
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`. Together
+  with the existing three Phase 4 runtime-mode records and the successful
+  four-profile SAR matrix, this completes `P5-52`.
 
 Planning evidence recorded on 2026-07-14 JST:
 
