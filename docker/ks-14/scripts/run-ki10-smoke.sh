@@ -6,6 +6,11 @@ KS14_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 BASE_URL="${CNCF_HTTP_BASEURL:-http://127.0.0.1:${CNCF_SERVER_PORT:-19532}}"
 CHROMA_COLLECTION="${TEXTUS_SIE_CHROMA_COLLECTION:-simplemodeling}"
+export TEXTUS_SIE_EMBEDDING_PROTOCOL_VERSION="${TEXTUS_SIE_EMBEDDING_PROTOCOL_VERSION:-textus.sie.embedding.v1}"
+export TEXTUS_SIE_EMBEDDING_MODEL="${TEXTUS_SIE_EMBEDDING_MODEL:-deterministic-sha256-v1}"
+export TEXTUS_SIE_EMBEDDING_DIMENSIONS="${TEXTUS_SIE_EMBEDDING_DIMENSIONS:-128}"
+export TEXTUS_SIE_EMBEDDING_REQUEST_BATCH_SIZE="${TEXTUS_SIE_EMBEDDING_REQUEST_BATCH_SIZE:-128}"
+export TEXTUS_SIE_EMBEDDING_TIMEOUT_SECONDS="${TEXTUS_SIE_EMBEDDING_TIMEOUT_SECONDS:-30}"
 RUNTIME_DIR="$KS14_DIR/.runtime"
 SERVER_LOG="$RUNTIME_DIR/server.log"
 SERVER_PID_FILE="$RUNTIME_DIR/server.pid"
@@ -92,7 +97,7 @@ import json, sys
 data=json.load(sys.stdin)
 assert data["knowledge_frame_id"], data
 assert data["knowledge_space_state"] == "ready", data
-current=[x for x in data.get("results", []) if x.get("source_id") == "information-info-item-1"]
+current=[x for x in data.get("results", []) if x.get("metadata") == "domain=paper"]
 assert current, data
 text=" ".join(x.get("text", "") for x in current)
 assert "Knowledge Import Paper Decoded" in text, data

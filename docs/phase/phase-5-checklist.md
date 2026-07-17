@@ -95,7 +95,7 @@ Closure condition:
   allowed first-release baseline and development-toolchain notes.
 - [ ] `P5-52` Complete tests, `cozyBuildCAR`, all three Phase 4 modes, and the
   multi-component composition workflow pass from current artifacts.
-- [ ] `P5-53` Manual, user guide, Help, OpenAPI, MCP, descriptors, catalog
+- [x] `P5-53` Manual, user guide, Help, OpenAPI, MCP, descriptors, catalog
   metadata, provider operations, and migration guidance agree.
 - [ ] `P5-54` CAR publish-readiness passes and records the exact manual and skill
   procedure without automatically publishing the CAR.

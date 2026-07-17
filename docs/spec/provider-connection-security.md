@@ -31,6 +31,12 @@ textus.sie.fuseki.endpoint=https://fuseki.example/service
 textus.sie.chroma.endpoint=https://chroma.example/service
 ```
 
+KS-14 packaged-CAR verification is the narrow sidecar exception. Its Compose
+override places CNCF, Fuseki, and the embedding adapter in one network
+namespace and configures `127.0.0.1` provider endpoints through mounted CNCF
+configuration. It does not admit Docker service names or other non-loopback
+HTTP origins.
+
 ## Sensitive Data
 
 - User information embedded in an endpoint URI is rejected. User names,

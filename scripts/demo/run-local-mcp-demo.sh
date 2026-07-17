@@ -19,6 +19,7 @@ esac
 runtime_dir="$(mktemp -d "${TMPDIR:-/tmp}/sie-local-mcp-demo.XXXXXX")"
 server_log="$runtime_dir/server.log"
 server_pid=""
+knowledge_source_root="$PROJECT_ROOT/demo/knowledge-source"
 
 cleanup() {
   local cleanup_failed=false
@@ -67,15 +68,19 @@ if curl -fsS "$CNCF_HTTP_BASEURL/openapi.json" >/dev/null 2>&1; then
   exit 1
 fi
 
-"$PROJECT_ROOT/scripts/update-runtime-classpath.sh"
+if [[ ! -d "$knowledge_source_root" ]]; then
+  echo "The checked-in BoK knowledge source is missing: $knowledge_source_root" >&2
+  exit 1
+fi
 
-export TEXTUS_SIE_RDF_DB="in-memory"
-export TEXTUS_SIE_VECTOR_DB="in-memory"
-export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dtextus.sie.rdf-db=in-memory -Dtextus.sie.vector-db=in-memory"
+"$PROJECT_ROOT/scripts/update-runtime-classpath.sh"
 
 CNCF_SERVER_PORT="$CNCF_SERVER_PORT" \
 CNCF_HTTP_BASEURL="$CNCF_HTTP_BASEURL" \
-  "$PROJECT_ROOT/scripts/run-server.sh" >"$server_log" 2>&1 &
+  "$PROJECT_ROOT/scripts/run-server.sh" \
+    "--textus.resource.url.file.roots=$knowledge_source_root" \
+    "--textus.sie.rdf-db=in-memory" \
+    "--textus.sie.vector-db=in-memory" >"$server_log" 2>&1 &
 server_pid=$!
 
 deadline=$((SECONDS + SIE_MCP_DEMO_STARTUP_TIMEOUT_SECONDS))

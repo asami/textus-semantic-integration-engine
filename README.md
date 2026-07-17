@@ -62,8 +62,15 @@ Provider-backed validation is available for KS-14:
 - vector: Chroma through the `sie-embedding` adapter
 - embedding: deterministic adapter-local similarity representation
 
-Runtime provider selection is controlled with system properties or equivalent
-environment variables:
+CAR/SAR provider selection uses the CNCF resolved-configuration keys below.
+Pass them as `--textus.sie.*=...` arguments or through a CNCF configuration
+file. The KS-14 local launcher accepts the matching `TEXTUS_SIE_*` environment
+variables and translates them to those resolved-configuration keys:
+
+The direct JVM launcher accepts those command-line arguments. The packaged
+Docker `textus` launcher instead reads the mounted `.textus/config.yaml` file;
+KS-14 supplies that file so provider selection remains CNCF configuration rather
+than JVM process state.
 
 - `textus.sie.rdf-db` / `TEXTUS_SIE_RDF_DB`
 - `textus.sie.vector-db` / `TEXTUS_SIE_VECTOR_DB`
@@ -291,10 +298,15 @@ same BoK fixture probe. Expected final markers include
 `SIE_PACKAGED_CAR_ROUTES_OK`, `SIE_BOK_FIXTURE_PROBE_OK`, and
 `SIE_PACKAGED_CAR_MCP_OK`.
 
-The lifecycle removes its CNCF container, temporary runtime bundle, and fixture
-provider datasets. It leaves the reusable Fuseki and embedding-store containers
-running. Override the warehouse with `TEXTUS_SIE_WAREHOUSE` and the default
-packaged server port `19536` with `TEXTUS_SIE_CNCF_PORT`.
+The lifecycle activates a packaged-only Compose override: CNCF, Fuseki, the
+seed task, and the embedding adapter share one network namespace, with provider
+endpoints configured as literal loopback addresses in the mounted CNCF config.
+This permits development HTTP only inside that sidecar boundary; non-loopback
+provider endpoints still require HTTPS. The lifecycle removes its CNCF
+container, temporary runtime bundle, and fixture provider datasets while leaving
+the reusable Fuseki and embedding-store containers running. Override the
+warehouse with `TEXTUS_SIE_WAREHOUSE` and the default packaged server port
+`19536` with `TEXTUS_SIE_CNCF_PORT`.
 
 ### 4. Representative Multi-Component SAR
 

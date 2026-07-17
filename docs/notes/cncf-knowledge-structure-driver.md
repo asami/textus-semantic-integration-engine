@@ -118,8 +118,12 @@ on the local JVM.
 - RDF seed data is loaded into Fuseki through the Graph Store Protocol.
 - Vector seed data is loaded through SIE-compatible source/document adapter
   endpoints, never by editing Chroma database files.
-- Runtime provider selection is controlled by `textus.sie.*` system properties
-  or matching `TEXTUS_SIE_*` environment variables.
+- Runtime provider selection is controlled by CNCF resolved
+  `textus.sie.*` configuration. The KS-14 launcher translates its matching
+  `TEXTUS_SIE_*` environment variables into CNCF configuration arguments for
+  the local-JVM stores-only mode. The packaged Docker `textus` launcher uses
+  its mounted `.textus/config.yaml` configuration instead, because its command
+  surface does not forward arbitrary provider arguments to the CAR runtime.
 
 The validation bundle lives under `docker/ks-14/` and is intentionally a dev
 driver. Production store lifecycle, retention, authorization, and deployment

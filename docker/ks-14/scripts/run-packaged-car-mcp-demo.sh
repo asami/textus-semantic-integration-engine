@@ -93,6 +93,7 @@ fi
 export TEXTUS_SIE_WAREHOUSE="$WAREHOUSE"
 export TEXTUS_SIE_CNCF_PORT="$CNCF_PORT"
 export TEXTUS_SIE_CAR_SELECTOR="$car_selector"
+export COMPOSE_FILE="$KS14_DIR/docker-compose.yml:$KS14_DIR/docker-compose.packaged.yml"
 
 cd "$PROJECT_ROOT"
 sbt --batch 'set cozyLocalWarehouseDir := file(sys.env("TEXTUS_SIE_WAREHOUSE"))' cozyPublishLocalCar

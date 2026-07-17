@@ -8,6 +8,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 
 COMPONENT_DATASET_ID = (
@@ -160,20 +161,18 @@ def _require(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
-def _provider_query(
+def _provider_dataset_inventory(
     chromaurl: str,
     collection: str,
-    sourceid: str,
-    text: str,
+    datasetid: str,
     timeout: float,
-) -> list:
-    response = _post_json(
+) -> dict:
+    return _post_json(
         chromaurl,
-        f"/api/v1/collections/{collection}/query",
-        {"text": text, "sourceId": sourceid, "limit": 5},
+        f"/api/v1/collections/{collection}/datasets/inspect",
+        {"datasetId": datasetid},
         timeout,
     )
-    return response.get("results", [])
 
 
 def _remove_vector_dataset(
@@ -214,14 +213,16 @@ def _assert_probe_datasets_absent(
     timeout: float,
 ) -> None:
     for datasetid in (DATASET_ID, COMPONENT_DATASET_ID, TERM_DATASET_ID):
-        results = _provider_query(
+        inventory = _provider_dataset_inventory(
             chromaurl,
             collection,
             datasetid,
-            "phase4 html boundary",
             timeout,
         )
-        _require(not results, f"Probe Vector dataset was not removed: {datasetid}: {results}")
+        _require(
+            inventory.get("recordCount") == 0,
+            f"Probe Vector dataset was not removed: {datasetid}: {inventory}",
+        )
     for datasetid in (COMPONENT_DATASET_ID, TERM_DATASET_ID):
         query = f"ASK {{ GRAPH <{datasetid}> {{ ?s ?p ?o . }} }}"
         response = _post_form(fusekiurl, "/query", {"query": query}, timeout)
@@ -236,6 +237,7 @@ def _run(
     chromaurl: str,
     collection: str,
     fusekiurl: str,
+    metadatasource: Path,
     timeout: float,
 ) -> None:
     _BoundaryHandler.request_counts = {
@@ -248,6 +250,7 @@ def _run(
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     sourceurl = f"http://127.0.0.1:{server.server_address[1]}"
+    metadatabaseuri = metadatasource.resolve().as_uri() + "/"
 
     try:
         _remove_probe_datasets(chromaurl, collection, fusekiurl, timeout)
@@ -260,24 +263,16 @@ def _run(
             baseurl,
             INGEST_PATH,
             {
-                "baseUri": f"{sourceurl}/",
+                "baseUri": metadatabaseuri,
                 "registerKnowledgeSpace": "false",
                 "includeKnowledgeFrame": "false",
             },
             timeout,
         )
-        _require(ingestion.get("term_count") == 1, f"Metadata ingestion failed: {ingestion}")
+        _require(ingestion.get("term_count") == 3, f"Metadata ingestion failed: {ingestion}")
         _require(
             ingestion.get("overall_provider_publication_state") == "complete",
             f"Provider metadata publication is incomplete: {ingestion}",
-        )
-        _require(
-            _BoundaryHandler.request_counts["manifest"] >= 1,
-            f"KnowledgeSource manifest was not read: {_BoundaryHandler.request_counts}",
-        )
-        _require(
-            _BoundaryHandler.request_counts["terms"] >= 1,
-            f"Glossary metadata was not read: {_BoundaryHandler.request_counts}",
         )
         _require(
             _BoundaryHandler.request_counts["site"] == 0
@@ -285,13 +280,12 @@ def _run(
             f"Default metadata ingestion invoked HTML indexing: {_BoundaryHandler.request_counts}",
         )
         _require(
-            not _provider_query(
+            _provider_dataset_inventory(
                 chromaurl,
                 collection,
                 DATASET_ID,
-                HTML_MARKER,
                 timeout,
-            ),
+            ).get("recordCount") == 0,
             "Default metadata ingestion created the explicit HTML dataset.",
         )
 
@@ -312,15 +306,16 @@ def _run(
             and _BoundaryHandler.request_counts["html"] == 1,
             f"Explicit HTML command did not own page fetching: {_BoundaryHandler.request_counts}",
         )
-        results = _provider_query(
+        inventory = _provider_dataset_inventory(
             chromaurl,
             collection,
             DATASET_ID,
-            HTML_MARKER,
             timeout,
         )
-        _require(len(results) == 1, f"Explicit HTML dataset is not queryable: {results}")
-        _require(HTML_MARKER in results[0].get("text", ""), f"Wrong indexed HTML: {results}")
+        _require(
+            inventory.get("recordCount") == 1,
+            f"Explicit HTML dataset inventory is invalid: {inventory}",
+        )
 
         print(
             "metadata_ingestion=complete html_fetches=0 "
@@ -344,15 +339,25 @@ def main() -> int:
     parser.add_argument("--chroma-url", default="http://127.0.0.1:8081")
     parser.add_argument("--collection", default="simplemodeling")
     parser.add_argument("--fuseki-url", default="http://127.0.0.1:9030/ds")
+    parser.add_argument(
+        "--metadata-source",
+        type=Path,
+        default=Path(__file__).resolve().parents[2] / "demo/knowledge-source",
+    )
     parser.add_argument("--timeout-seconds", type=float, default=10.0)
     args = parser.parse_args()
 
     try:
+        _require(
+            (args.metadata_source / "metadata/cncf/knowledge-source.json").is_file(),
+            f"BoK metadata source is missing its manifest: {args.metadata_source}",
+        )
         _run(
             args.base_url.rstrip("/"),
             args.chroma_url.rstrip("/"),
             args.collection,
             args.fuseki_url.rstrip("/"),
+            args.metadata_source,
             args.timeout_seconds,
         )
     except (AssertionError, RuntimeError, urllib.error.URLError, json.JSONDecodeError) as error:

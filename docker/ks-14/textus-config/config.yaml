@@ -3,6 +3,31 @@ runtime:
   catalog:
     url: https://www.simplemodeling.org/repository/textus/runtime-catalog.yaml
 
+textus:
+  server:
+    port: 19532
+  resource:
+    url:
+      file:
+        roots: /workspace/demo/knowledge-source
+  sie:
+    rdf-db: fuseki
+    vector-db: chroma
+    fuseki:
+      endpoint: http://127.0.0.1:3030
+      dataset: ds
+    chroma:
+      endpoint: http://127.0.0.1:8081
+      collection: simplemodeling
+    provider:
+      timeout-seconds: 10
+    embedding:
+      protocol-version: textus.sie.embedding.v1
+      model: deterministic-sha256-v1
+      dimensions: 128
+      request-batch-size: 128
+      timeout-seconds: 30
+
 repositories:
   car:
     - /warehouse/repository/car

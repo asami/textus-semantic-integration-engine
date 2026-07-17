@@ -53,6 +53,24 @@ def _require(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
+def _embedding_contract() -> dict:
+    return {
+        "protocolVersion": os.getenv(
+            "TEXTUS_SIE_EMBEDDING_PROTOCOL_VERSION", "textus.sie.embedding.v1"
+        ),
+        "model": os.getenv(
+            "TEXTUS_SIE_EMBEDDING_MODEL", "deterministic-sha256-v1"
+        ),
+        "dimensions": int(os.getenv("TEXTUS_SIE_EMBEDDING_DIMENSIONS", "128")),
+        "requestBatchSize": int(
+            os.getenv("TEXTUS_SIE_EMBEDDING_REQUEST_BATCH_SIZE", "128")
+        ),
+        "timeoutSeconds": int(
+            os.getenv("TEXTUS_SIE_EMBEDDING_TIMEOUT_SECONDS", "30")
+        ),
+    }
+
+
 def _replace_sentinel() -> None:
     result = _post_json(
         "http://127.0.0.1:8081",
@@ -66,6 +84,7 @@ def _replace_sentinel() -> None:
                     "metadata": "kind=phase4-ownership-probe",
                 }
             ],
+            "embedding": _embedding_contract(),
         },
     )
     _require(result.get("recordCount") == 1, f"Vector sentinel was not written: {result}")
@@ -86,7 +105,12 @@ def _sentinel_present() -> bool:
     vector = _post_json(
         "http://127.0.0.1:8081",
         f"/api/v1/collections/{COLLECTION}/query",
-        {"text": MARKER, "sourceId": DATASET_ID, "limit": 1},
+        {
+            "text": MARKER,
+            "sourceId": DATASET_ID,
+            "limit": 1,
+            "embedding": _embedding_contract(),
+        },
     )
     query = f"ASK {{ GRAPH <{DATASET_ID}> {{ ?s <urn:textus:sie:marker> {json.dumps(MARKER)} . }} }}"
     rdf = json.loads(

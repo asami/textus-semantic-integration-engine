@@ -1,0 +1,25 @@
+services:
+  # The packaged-CAR workflow uses explicit loopback provider endpoints. This
+  # keeps development HTTP inside one network namespace and retains the normal
+  # non-loopback HTTPS policy for deployment-shaped provider endpoints.
+  cncf:
+    depends_on: !reset []
+    networks: !reset []
+    ports:
+      - "${TEXTUS_SIE_CNCF_PORT:-19532}:19532"
+      - "9030:3030"
+      - "8081:8081"
+
+  fuseki:
+    network_mode: "service:cncf"
+    networks: !reset []
+    ports: !reset []
+
+  init-fuseki:
+    network_mode: "service:cncf"
+    networks: !reset []
+
+  sie-embedding:
+    network_mode: "service:cncf"
+    networks: !reset []
+    ports: !reset []

@@ -133,10 +133,20 @@ warehouse archives. It then starts Dockerized Textus with the project-resolved
 CNCF runtime classpath (currently `0.5.1-SNAPSHOT`) and loads the packaged CAR
 by exact selector.
 
-The CNCF container uses service-network endpoints:
+The lifecycle automatically combines `docker-compose.yml` with
+`docker-compose.packaged.yml`. In this packaged-only topology, CNCF, Fuseki,
+the seed task, and `sie-embedding` share the CNCF network namespace. The
+mounted `.textus/config.yaml` is therefore the provider configuration source and
+uses these literal loopback endpoints:
 
-- `TEXTUS_SIE_FUSEKI_ENDPOINT=http://fuseki:3030`
-- `TEXTUS_SIE_CHROMA_ENDPOINT=http://sie-embedding:8081`
+- `textus.sie.fuseki.endpoint=http://127.0.0.1:3030`
+- `textus.sie.chroma.endpoint=http://127.0.0.1:8081`
+
+This is a development sidecar boundary, not a relaxation of the deployment
+security policy: a provider outside the shared namespace must use HTTPS. The
+`textus` Docker launcher does not forward arbitrary `--textus.sie.*` arguments
+to the CAR runtime, so the mounted CNCF configuration is intentionally the
+single source for these values.
 
 The lifecycle checks canonical Help, Manual, OpenAPI, JSON-RPC MCP discovery,
 and the same BoK fixture outcomes as local mode.

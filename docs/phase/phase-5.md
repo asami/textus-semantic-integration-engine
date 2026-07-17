@@ -2,11 +2,10 @@
 
 Stage Status:
 - Current status: IN_PROGRESS
-- Current step: Subphase 5.5 Release readiness. `P5-50` has completed the
-  dependency/runtime audit and records the development SNAPSHOT publication
-  prerequisites. Strict lint/ABI, current-artifact workflows, documentation
-  agreement, publish-readiness, and final evidence remain `P5-51` through
-  `P5-55`.
+- Current step: Subphase 5.5 Release readiness. Dependency/runtime audit,
+  strict lint/ABI, and documentation agreement are complete. Current-artifact
+  workflows, publish-readiness, and final evidence remain `P5-52`, `P5-54`,
+  and `P5-55`.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
@@ -1228,3 +1227,46 @@ Resource DSL migration and P5-51 evidence recorded on 2026-07-17 JST:
   `P5-51`; creating a released ABI baseline and replacing development
   SNAPSHOT toolchain dependencies remain publication prerequisites, not a
   reason to fabricate a first-release baseline.
+
+Documentation agreement evidence recorded on 2026-07-17 JST:
+
+- `README.md` and `docker/ks-14/README.md` identify the same three lifecycle
+  modes, seven public read-only MCP operations, provider-administration
+  exclusion, and CBD Support ownership of component detail and usage guidance.
+- The packaged-CAR lifecycle printed `SIE_PACKAGED_CAR_ROUTES_OK`,
+  `SIE_BOK_FIXTURE_PROBE_OK`, and `SIE_PACKAGED_CAR_MCP_OK` after loading the
+  current archive from the local warehouse. It exercised canonical Help,
+  Manual, OpenAPI, JSON-RPC MCP discovery, and the generated descriptor route
+  from the packaged runtime.
+- Packaged Docker execution uses mounted CNCF configuration and a dedicated
+  loopback sidecar Compose topology. The reference manual, KS-14 guide,
+  provider connection-security contract, and knowledge-structure driver now
+  state that boundary consistently; Docker service names are not admitted as
+  plaintext provider origins.
+- `cncf_car_lint.py --strict` reported no failure. The only warnings remain the
+  explicitly allowed first-release ABI baseline absence and the intentional
+  `sbt-cozy 0.1.15-SNAPSHOT` development-toolchain note.
+- This completes `P5-53`. The current-artifact SAR composition rerun is still
+  required for `P5-52`; it is not implied by this documentation check.
+
+CAR publish-readiness assessment recorded on 2026-07-17 JST:
+
+- `sbt --batch test` passed 172 tests in 30 suites. `git diff --check` passed.
+  Strict CAR lint has no failure, with only the already accepted first-release
+  ABI baseline and development `sbt-cozy 0.1.15-SNAPSHOT` warnings.
+- The current `0.2.0-SNAPSHOT` CAR is usable for intentional local development
+  publication: the Phase 5 packaged-CAR lifecycle has published and consumed
+  the exact archive from the configured local warehouse.
+- It is not ready for public release. `project.yaml` selects Cozy
+  `0.3.0-SNAPSHOT` and CNCF `0.5.1-SNAPSHOT`; the resolved classpath also uses
+  `goldenport-core 0.4.1-SNAPSHOT` and
+  `simplemodeling-model 0.2.0-SNAPSHOT`. `project/plugins.sbt` selects
+  `sbt-cozy 0.1.15-SNAPSHOT`, and no released SIE ABI baseline exists yet.
+- Public-release order is: publish the prerequisite CNCF/toolchain libraries
+  through their respective readiness workflows, update this CAR to their
+  released coordinates, choose a non-SNAPSHOT SIE version, retain that version's
+  ABI manifest as the baseline, rerun CAR publish-readiness, then invoke
+  `cncf-car-publish` for this CAR. Recursive publication requires the explicit
+  `cncf-car-publish-recursive` workflow after prerequisite readiness passes.
+- `P5-54` remains open because this assessment is intentionally not a passing
+  public-release readiness result and does not publish any artifact.

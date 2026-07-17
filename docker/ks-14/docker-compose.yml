@@ -60,21 +60,6 @@ services:
     ports:
       - "${TEXTUS_SIE_CNCF_PORT:-19532}:19532"
     environment:
-      JAVA_TOOL_OPTIONS: >-
-        -Dtextus.server.port=19532
-        -Dtextus.http.baseurl=http://127.0.0.1:19532
-      TEXTUS_SIE_RDF_DB: fuseki
-      TEXTUS_SIE_VECTOR_DB: chroma
-      TEXTUS_SIE_FUSEKI_ENDPOINT: http://fuseki:3030
-      TEXTUS_SIE_FUSEKI_DATASET: ds
-      TEXTUS_SIE_CHROMA_ENDPOINT: http://sie-embedding:8081
-      TEXTUS_SIE_CHROMA_COLLECTION: simplemodeling
-      TEXTUS_SIE_PROVIDER_TIMEOUT_SECONDS: "10"
-      TEXTUS_SIE_EMBEDDING_PROTOCOL_VERSION: textus.sie.embedding.v1
-      TEXTUS_SIE_EMBEDDING_MODEL: deterministic-sha256-v1
-      TEXTUS_SIE_EMBEDDING_DIMENSIONS: "128"
-      TEXTUS_SIE_EMBEDDING_REQUEST_BATCH_SIZE: "128"
-      TEXTUS_SIE_EMBEDDING_TIMEOUT_SECONDS: "30"
       TEXTUS_RUNTIME_DEV_DIR: ${TEXTUS_RUNTIME_DEV_DIR:-}
     volumes:
       - ./textus-config:/workspace/.textus:ro

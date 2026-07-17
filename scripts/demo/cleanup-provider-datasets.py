@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 import urllib.error
 import urllib.parse
@@ -51,6 +52,24 @@ def _require(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
+def _embedding_contract() -> dict:
+    return {
+        "protocolVersion": os.getenv(
+            "TEXTUS_SIE_EMBEDDING_PROTOCOL_VERSION", "textus.sie.embedding.v1"
+        ),
+        "model": os.getenv(
+            "TEXTUS_SIE_EMBEDDING_MODEL", "deterministic-sha256-v1"
+        ),
+        "dimensions": int(os.getenv("TEXTUS_SIE_EMBEDDING_DIMENSIONS", "128")),
+        "requestBatchSize": int(
+            os.getenv("TEXTUS_SIE_EMBEDDING_REQUEST_BATCH_SIZE", "128")
+        ),
+        "timeoutSeconds": int(
+            os.getenv("TEXTUS_SIE_EMBEDDING_TIMEOUT_SECONDS", "30")
+        ),
+    }
+
+
 def _cleanup(
     chromaurl: str,
     collection: str,
@@ -82,6 +101,7 @@ def _cleanup(
                 "text": "provider dataset cleanup verification",
                 "sourceId": datasetid,
                 "limit": 1,
+                "embedding": _embedding_contract(),
             },
             timeout,
         )
