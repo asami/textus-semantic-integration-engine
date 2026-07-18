@@ -57,6 +57,15 @@ The component exposes five provider-neutral behaviors:
 5. `status` / rebuild lifecycle: operate and inspect runtime readiness and
    bounded index maintenance jobs.
 
+### SERVICE
+
+#### Scrapers
+
+- spi-direction :: requires
+- spi-component-api :: org.simplemodeling.textus.scraper.api.TextusScraperApi
+- spi-multiplicity :: "*"
+- spi-required :: true
+
 ### EXTENSION POINT
 
 #### semantic_runtime_providers

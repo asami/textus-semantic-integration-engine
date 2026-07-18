@@ -10,6 +10,8 @@ project:
     className: "SemanticIntegrationEngine"
     displayName: "Textus Semantic Integration Engine"
     version: "0.2.0-SNAPSHOT"
+    config:
+      textus.server.default-port: "18005"
   summary: "Semantic retrieval and knowledge integration component for Textus applications."
   summary_i18n:
     ja: Textus アプリケーション向けの意味検索・知識統合コンポーネントです。
@@ -25,9 +27,8 @@ build:
   dependencies:
     compile:
       - "org.goldenport::goldenport-cncf:0.5.1-SNAPSHOT"
-      - "org.jsoup:jsoup:1.18.1"
     test:
-      - "org.scalatest::scalatest:3.2.10"
+      - "org.scalatest::scalatest:3.2.19"
 
 publication:
   source_manifest:
@@ -41,9 +42,6 @@ packaging:
     manifest_metadata:
       boundedContext: "knowledge"
       domain: "semantic-integration"
-    dependencies:
-      local:
-        - "org.jsoup:jsoup:1.18.1"
     runtime:
       cncf:
         minimum: "0.5.1-SNAPSHOT"

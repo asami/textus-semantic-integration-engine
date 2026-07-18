@@ -27,6 +27,8 @@ import io.circe.parser.parse
 import org.scalatest.GivenWhenThen
 import org.scalatest.wordspec.AnyWordSpec
 import org.simplemodeling.textus.semanticintegration.runtime.SemanticRuntimeConfig
+import org.simplemodeling.textus.scraper.datatype.{ScrapeUrl, ScrapedHtml, ScrapedText, ScrapedTitle}
+import org.simplemodeling.textus.scraper.value.{FetchPageRequest, FetchPageResult, SelectDomElementsRequest, SelectDomElementsResult}
 
 /*
  * @since   May. 18, 2026
@@ -35,6 +37,38 @@ import org.simplemodeling.textus.semanticintegration.runtime.SemanticRuntimeConf
  * @author  ASAMI, Tomoharu
  */
 class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVocabulary {
+  private val _textus_scraper = new TextusScraperApiStub {
+    override def fetchPage(
+      request: FetchPageRequest
+    )(using ExecutionContext): Consequence[FetchPageResult] =
+      Consequence.success(FetchPageResult(
+        url = Some(ScrapeUrl.create(request.url.value)),
+        status = Some(200),
+        title = Some(ScrapedTitle.create("Runtime provider documentation")),
+        text = Some(ScrapedText.create("Runtime provider documentation.")),
+        body = Some(ScrapedHtml.create("<html><body><article>Runtime provider documentation.</article></body></html>")),
+        links = Vector.empty
+      ))
+
+    override def selectDomElements(
+      request: SelectDomElementsRequest
+    )(using ExecutionContext): Consequence[SelectDomElementsResult] = {
+      val body = request.body.value
+      val fixturetext =
+        if (body.startsWith("<p>") && body.endsWith("</p>"))
+          body.substring(3, body.length - 4)
+        else
+          body
+      Consequence.success(SelectDomElementsResult(
+        elements = Vector(Record.dataAuto("definition" -> fixturetext)),
+        diagnostics = Vector.empty
+      ))
+    }
+  }
+
+  private def _scraper_factory(): impl.ComponentFactory =
+    new impl.ComponentFactory(_textus_scraper)
+
   "Component factory surface" should {
     "expose generated service accessors" which {
       "expose a primary factory" in {
@@ -604,7 +638,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
       Given("two curated BoK terms sharing one alias and definition")
       val root = _demo_bok_root()
       val subsystem = DefaultSubsystemFactory.default(Some("server"))
-      val factory = new impl.ComponentFactory()
+      val factory = _scraper_factory()
       val bundle = factory.create(
         ComponentCreate(subsystem, ComponentOrigin.Repository("sie-term-mcp-scenario"))
       )
@@ -683,7 +717,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
       Given("BoK metadata for one reusable CAR and one reusable SAR")
       val root = _demo_bok_root()
       val subsystem = DefaultSubsystemFactory.default(Some("server"))
-      val factory = new impl.ComponentFactory()
+      val factory = _scraper_factory()
       val bundle = factory.create(
         ComponentCreate(subsystem, ComponentOrigin.Repository("sie-component-mcp-scenario"))
       )
@@ -874,7 +908,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         Given("a manifest-backed BoK KnowledgeSource and MCP service")
         val root = _bok_root(withmanifest = true)
-        val factory = new impl.ComponentFactory()
+        val factory = _scraper_factory()
         val component = SemanticIntegrationEngineComponent()
 
         When("MCP tools are listed")
@@ -937,7 +971,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         Given("an MCP service and BoK metadata for one CAR and one SAR")
         val root = _demo_bok_root()
-        val factory = new impl.ComponentFactory()
+        val factory = _scraper_factory()
         val component = SemanticIntegrationEngineComponent()
 
         def _call_(toolname: String, arguments: String) = {
@@ -1062,7 +1096,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         Given("an MCP service with one ingested glossary term and reusable component")
         val root = _demo_bok_root()
-        val factory = new impl.ComponentFactory()
+        val factory = _scraper_factory()
         val component = SemanticIntegrationEngineComponent()
 
         def _call_(toolname: String, arguments: String) = {
@@ -1210,7 +1244,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
             case _ => _send(exchange, 404, "missing")
           }
         }
-        val factory = new impl.ComponentFactory()
+        val factory = _scraper_factory()
         val component = SemanticIntegrationEngineComponent()
         val action = HtmlSiteIndexRequest.unsafeForTest(
           null,
@@ -1248,7 +1282,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         Given("a BoK KnowledgeSource with an explicit CNCF manifest")
         val root = _bok_root(withmanifest = true)
         val observedat = Instant.parse("2031-02-03T04:05:06Z")
-        val factory = new impl.ComponentFactory()
+        val factory = _scraper_factory()
         val component = SemanticIntegrationEngineComponent()
         val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
           null,
@@ -1289,7 +1323,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         Given("a BoK KnowledgeSource containing glossary and reusable CAR/SAR metadata")
         val root = _demo_bok_root()
-        val factory = new impl.ComponentFactory()
+        val factory = _scraper_factory()
         val component = SemanticIntegrationEngineComponent()
         val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
           null,
@@ -1333,7 +1367,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         Given("a current Cozy BoK layout without a CNCF manifest")
         val root = _bok_root(withmanifest = false)
-        val factory = new impl.ComponentFactory()
+        val factory = _scraper_factory()
         val component = SemanticIntegrationEngineComponent()
         val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
           null,
@@ -1373,7 +1407,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           root.resolve("metadata/glossary/terms.json"),
           """{"terms":[{"id":"broken"}]}"""
         )
-        val factory = new impl.ComponentFactory()
+        val factory = _scraper_factory()
         val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
           null,
           Record.dataAuto(

@@ -7,13 +7,16 @@ import java.time.Instant
 import com.sun.net.httpserver.{HttpExchange, HttpHandler, HttpServer}
 
 import org.goldenport.Consequence
+import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.knowledge.KnowledgeSourceRef
+import org.goldenport.record.Record
 import org.scalatest.GivenWhenThen
 import org.scalatest.wordspec.AnyWordSpec
 import org.simplemodeling.textus.semanticintegration.runtime.{
   BokGlossaryTerm,
   BokKnowledgeSourceProjection,
   BokKnowledgeSourceReadResult,
+  BokTermHtmlNormalizer,
   BokTermCatalog,
   BokTermProviderProjection,
   BokTermProviderPublisher,
@@ -22,6 +25,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
   BokTermReference,
   SemanticIntegrationRuntime
 }
+import org.simplemodeling.textus.scraper.value.{SelectDomElementsRequest, SelectDomElementsResult}
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ChromaVectorDbConfig,
   ChromaVectorDbProvider,
@@ -103,7 +107,21 @@ class BokTermRetrievalSpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
             |</head>
             |<body><article><p>Embedding maps content into a semantic vector space.</p></article></body>
             |</html>""".stripMargin
-        val read = _read(Vector(_term("technology:embedding", "Embedding", definition)))
+        val scraper = new TextusScraperApiStub {
+          override def selectDomElements(
+            request: SelectDomElementsRequest
+          )(using ExecutionContext): Consequence[SelectDomElementsResult] = {
+            request.body.value shouldBe definition
+            Consequence.success(SelectDomElementsResult(
+              Vector(Record.dataAuto("definition" -> "Embedding maps content into a semantic vector space.")),
+              Vector.empty
+            ))
+          }
+        }
+        val read = BokTermHtmlNormalizer.normalize(
+          _read(Vector(_term("technology:embedding", "Embedding", definition))),
+          scraper
+        )(using ExecutionContext.create()).TAKE
         val term = read.terms.head
         val catalog = new BokTermCatalog()
         catalog.replaceDataset("urn:test:visible-term-definition", read)
@@ -372,7 +390,8 @@ class BokTermRetrievalSpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
       termRefs = termrefs,
       rdfRefs = Vector.empty,
       videoRefs = Vector.empty,
-      quality = BokTermQuality()
+      quality = BokTermQuality(),
+      definitionText = Some(definition.stripPrefix("<p>").stripSuffix("</p>"))
     )
 
   private def _send(

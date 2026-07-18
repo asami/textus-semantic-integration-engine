@@ -7,7 +7,6 @@ import java.util.Base64
 
 import org.goldenport.Consequence
 import org.goldenport.cncf.knowledge.{KnowledgeNodeId, KnowledgeSourceRef}
-import org.jsoup.Jsoup
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderMutationResult,
   RdfConcept,
@@ -526,7 +525,7 @@ object BokTermProviderProjection {
     s"bok-term-${Base64.getUrlEncoder.withoutPadding().encodeToString(term.id.trim.getBytes(StandardCharsets.UTF_8))}"
 
   def plainDefinition(term: BokGlossaryTerm): String =
-    Jsoup.parse(term.definitionHtml).body().text().trim
+    term.definitionText.map(_.trim).filter(_.nonEmpty).getOrElse("")
 
   private def _term_text(term: BokGlossaryTerm): String =
     Vector(

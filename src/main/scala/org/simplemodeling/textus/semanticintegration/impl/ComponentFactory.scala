@@ -22,7 +22,7 @@ import org.goldenport.record.Record
 import org.goldenport.record.io.RecordEncoder
 import io.circe.{Json, JsonObject}
 import io.circe.parser.parse
-import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent
+import org.simplemodeling.textus.semanticintegration.{SemanticIntegrationEngineComponent, SemanticIntegrationPrimaryComponent}
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.InformationImportService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.KnowledgeStoreAdminService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.McpService
@@ -42,6 +42,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
   BokComponentSearchFilters,
   BokComponentSearchResult,
   BokTermCatalog,
+  BokTermHtmlNormalizer,
   BokTermGrounding,
   BokTermInference,
   BokTermMatch,
@@ -83,6 +84,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   VectorDataset,
   VectorDocument
 }
+import org.simplemodeling.textus.scraper.api.TextusScraperApi
 
 /*
  * @since   May. 15, 2026
@@ -91,9 +93,12 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
  * @author  ASAMI, Tomoharu
  */
 final class ComponentFactory private[semanticintegration] (
-  config: SemanticRuntimeConfig
+  config: SemanticRuntimeConfig,
+  scraperOverride: Option[TextusScraperApi]
 ) extends SemanticIntegrationEngineComponent.Factory {
-  def this() = this(SemanticRuntimeConfig())
+  def this() = this(SemanticRuntimeConfig(), None)
+  private[semanticintegration] def this(config: SemanticRuntimeConfig) = this(config, None)
+  private[semanticintegration] def this(scraper: TextusScraperApi) = this(SemanticRuntimeConfig(), Some(scraper))
 
   private val _config = config
   private val _runtime = SemanticIntegrationRuntime.create(_config)
@@ -361,17 +366,7 @@ final class ComponentFactory private[semanticintegration] (
     createUninitializedComponent()
 
   private[semanticintegration] def createUninitializedComponent(): Component =
-    new SemanticIntegrationEngineComponent {
-      override def mcpReadyOperations: Set[String] = Set(
-        "SemanticRetrieval.query",
-        "SemanticRetrieval.explain",
-        "SemanticRetrieval.status",
-        "SemanticRetrieval.searchTerms",
-        "SemanticRetrieval.explainTerm",
-        "SemanticRetrieval.searchComponentReferences",
-        "SemanticRetrieval.getComponentReference"
-      )
-    }
+    new SemanticIntegrationPrimaryComponent
 
   private final class SemanticRetrievalServiceFactoryImpl
     extends SemanticIntegrationEngineComponent.SemanticRetrievalServiceFactory {
@@ -952,12 +947,15 @@ final class ComponentFactory private[semanticintegration] (
   ) extends KnowledgeStoreAdminService.IndexHtmlSiteActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        HtmlSiteIndexer.index_controlled(provider_runtime, HtmlSiteIndexConfig(
-          siteJsonldUrl = _required_string(action.record, "siteJsonldUrl"),
-          datasetId = _optional_string(action.record, "datasetId").getOrElse("urn:textus:sie:html-site"),
-          pageLimit = _optional_int(action.record, "pageLimit").getOrElse(100),
-          timeoutSeconds = _config.timeoutSeconds
-        ), provider_invocation).map(result => OperationResponse(_job_result_record(result)))
+        given ExecutionContext = core.executionContext
+        _textus_scraper(core).flatMap { scraper =>
+          HtmlSiteIndexer.index_controlled(provider_runtime, HtmlSiteIndexConfig(
+            siteJsonldUrl = _required_string(action.record, "siteJsonldUrl"),
+            datasetId = _optional_string(action.record, "datasetId").getOrElse("urn:textus:sie:html-site"),
+            pageLimit = _optional_int(action.record, "pageLimit").getOrElse(100),
+            timeoutSeconds = _config.timeoutSeconds
+          ), provider_invocation, scraper).map(result => OperationResponse(_job_result_record(result)))
+        }
       }
   }
 
@@ -1408,14 +1406,35 @@ final class ComponentFactory private[semanticintegration] (
       _bok_ingestion_response_record(result, _include_knowledge_frame(record))
     }
 
+  private def _textus_scraper(
+    core: ActionCall.Core
+  )(using ExecutionContext): Consequence[TextusScraperApi] =
+    scraperOverride match {
+      case Some(scraper) => Consequence.success(scraper)
+      case None =>
+        core.component match {
+          case Some(component: SemanticIntegrationPrimaryComponent) => component.textusScraper()
+          case _ => Consequence.serviceUnavailable(
+            "TextusScraperApi socket is not available on the Semantic Integration component"
+          )
+        }
+    }
+
   private def _ingest_bok_knowledge_source_result(
     core: ActionCall.Core,
     record: Record,
     runtime: SemanticIntegrationRuntime
   ): Consequence[BokIngestionResult] = {
     val baseuri = _required_string(record, "baseUri")
+    given ExecutionContext = core.executionContext
     for {
-      read <- BokKnowledgeSourceReader.read(core.executionContext, baseuri)
+      component <- core.component match {
+        case Some(x) => Consequence.success(x)
+        case None => Consequence.serviceUnavailable("Semantic Integration component is unavailable")
+      }
+      scraper <- _textus_scraper(core)
+      rawread <- BokKnowledgeSourceReader.read(core.executionContext, baseuri)
+      read <- BokTermHtmlNormalizer.normalize(rawread, scraper)
       profiles <- read.manifestUri match {
         case Some(_) => BokComponentMetadataReader.read(core.executionContext, baseuri)
         case None => Consequence.success(Vector.empty[BokComponentProfile])

@@ -1,6 +1,6 @@
 # Dependency and Runtime Compatibility Audit
 
-This specification records the Phase 5 `P5-50` audit for the current
+This specification records the Phase 5 `P5-50` audit, updated for the current
 `0.2.0-SNAPSHOT` development line. `project.yaml` is the sole source of truth
 for direct build dependencies, CAR-local libraries, and CNCF runtime
 compatibility. `build.sbt` only projects that metadata into SBT.
@@ -13,17 +13,18 @@ compatibility. `build.sbt` only projects that metadata into SBT.
 | Language toolchain | Scala `3.3.8` | Compile/runtime binary target | Released |
 | CNCF compile/test | `org.goldenport::goldenport-cncf:0.5.1-SNAPSHOT` | Exact API and runtime used for this development line | Development prerequisite owned by CNCF |
 | CNCF CAR runtime | minimum/tested `0.5.1-SNAPSHOT` | Runtime contract declared by the current development metadata | Development-only compatibility declaration |
-| Component-local runtime | `org.jsoup:jsoup:1.18.1` | BoK and HTML projection library resolved by the component classloader | Released dependency; listed in `component-dependencies.yaml` and not bundled under `lib/` |
-| Test only | `org.scalatest::scalatest:3.2.10` | Executable specification framework | Not a CAR runtime dependency |
-| CAR ABI dependencies | empty | Component-to-component ABI contract | No component dependency is currently declared |
+| Scraping component API | `textus-scraper:0.1.1-SNAPSHOT` | HTML fetch and visible-text extraction through `TextusScraperApi` | Development CAR dependency declared by sbt-cozy and the assembly descriptor |
+| Test only | `org.scalatest::scalatest:3.2.19` | Executable specification framework | Not a CAR runtime dependency |
+| CAR ABI dependencies | `TextusScraperApi` | Component-to-component HTML processing contract | Required socket resolved from the assembled scraper CAR |
 | Generator toolchain | Cozy `0.3.0-SNAPSHOT`, sbt-cozy `0.1.15-SNAPSHOT` | CML generation, ABI generation, and CAR packaging | Development prerequisite; not a CAR runtime dependency |
 
 The generated CAR descriptor carries component identity. `project.yaml` carries
 the current development-line CNCF runtime compatibility contract; the CAR
 catalog records that contract for published versions.
-`component-dependencies.yaml` carries `jsoup` only. The CNCF runtime and its
-transitive libraries are platform-provided; they are neither CAR ABI
-dependencies nor component-local libraries.
+The component API descriptor carries the required `TextusScraperApi` socket.
+`jsoup` is owned by the scraper CAR and is neither a direct SIE dependency nor
+an SIE-bundled library. The CNCF runtime and its transitive libraries are
+platform-provided.
 
 ## Resolved Development Evidence
 
@@ -31,14 +32,13 @@ On 2026-07-16 JST,
 `sbt "show Compile / dependencyClasspath"` resolved the direct CNCF
 development artifact from the local development repository and showed its
 transitive development artifacts `goldenport-core_3:0.4.1-SNAPSHOT` and
-`simplemodeling-model_3:0.2.0-SNAPSHOT`. The same classpath resolved
-`jsoup:1.18.1` from the normal dependency cache.
+`simplemodeling-model_3:0.2.0-SNAPSHOT`. HTML interpretation is resolved through
+the scraper component API rather than an SIE-local parser dependency.
 
 The current CAR archive contains `component-descriptor.json`,
 `component-dependencies.yaml`, and `abi-manifest.json`; it contains no runtime
 JAR under `lib/`. This is intentional: the selected CNCF runtime supplies its
-own libraries, and a deployment must make the declared component-local `jsoup`
-artifact available to the component classloader.
+own libraries, while the assembled scraper component supplies HTML behavior.
 
 ## Release Preconditions
 
@@ -57,8 +57,8 @@ the release owner must make and verify these decisions:
 4. Select published, compatible Cozy and sbt-cozy toolchain versions for the
    release build, or explicitly record an approved toolchain publication
    prerequisite before running CAR publish-readiness.
-5. Verify that a clean runtime can resolve `org.jsoup:jsoup:1.18.1` for the
-   component-local classloader without bundling it into the CAR.
+5. Verify that a clean assembly resolves `TextusScraperApi` from the declared
+   scraper CAR and that SIE contains no direct `jsoup` dependency.
 
 No action in this audit publishes a CAR, a library, a plugin, or a toolchain.
 `P5-54` owns the later publish-readiness check and `P5-55` owns the explicit
@@ -67,7 +67,7 @@ publication decision record.
 ## Executable Evidence
 
 `ProjectRuntimeCompatibilitySpec` verifies the current `project.yaml`
-development/toolchain/runtime separation and the one component-local library.
+development/toolchain/runtime separation and the scraper component boundary.
 `sbt test`, `cozyBuildCAR`, strict lint, runtime workflow, and
 publish-readiness remain separate Phase 5 closure evidence; this audit does not
 substitute for them.

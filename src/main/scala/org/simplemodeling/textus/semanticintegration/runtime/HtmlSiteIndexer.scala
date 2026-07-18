@@ -9,7 +9,9 @@ import io.circe.Json
 import io.circe.parser.parse
 import org.goldenport.Consequence
 import org.goldenport.cncf.context.ExecutionContext
-import org.jsoup.Jsoup
+import org.simplemodeling.textus.scraper.api.TextusScraperApi
+import org.simplemodeling.textus.scraper.datatype.ScrapeUrl
+import org.simplemodeling.textus.scraper.value.{FetchPageRequest, FetchPageResult}
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   ProviderInvocation,
   VectorDataset,
@@ -32,21 +34,24 @@ object HtmlSiteIndexer {
   def index(
     runtime: SemanticIntegrationRuntime,
     config: HtmlSiteIndexConfig,
-    executioncontext: ExecutionContext
+    executioncontext: ExecutionContext,
+    scraper: TextusScraperApi
   ): Consequence[JobResult] =
-    _index(runtime, config, executioncontext, None, None)
+    _index(runtime, config, executioncontext, None, None, scraper)
 
   private[semanticintegration] def index_controlled(
     runtime: SemanticIntegrationRuntime,
     config: HtmlSiteIndexConfig,
-    invocation: ProviderInvocation
+    invocation: ProviderInvocation,
+    scraper: TextusScraperApi
   ): Consequence[JobResult] =
     _index(
       runtime,
       config,
       invocation.executioncontext,
       Some(invocation),
-      Some(invocation.executioncontext)
+      Some(invocation.executioncontext),
+      scraper
     )
 
   private def _index(
@@ -54,13 +59,14 @@ object HtmlSiteIndexer {
     config: HtmlSiteIndexConfig,
     executioncontext: ExecutionContext,
     invocation: Option[ProviderInvocation],
-    httpexecutioncontext: Option[ExecutionContext]
+    httpexecutioncontext: Option[ExecutionContext],
+    scraper: TextusScraperApi
   ): Consequence[JobResult] =
     for {
       manifesturi <- _manifest_uri(config.siteJsonldUrl)
       manifest <- _fetch(manifesturi, config.timeoutSeconds, httpexecutioncontext)
       pageuris <- _page_uris(manifesturi, manifest, config.pageLimit)
-      documents <- _documents(pageuris, config, httpexecutioncontext)
+      documents <- _documents(pageuris, config, executioncontext, scraper)
       dataset = VectorDataset(config.datasetId, documents)
       mutation <- invocation match {
         case Some(x) => runtime.replaceVectorDataset(x, dataset)
@@ -107,28 +113,24 @@ object HtmlSiteIndexer {
   private def _documents(
     pageuris: Vector[URI],
     config: HtmlSiteIndexConfig,
-    executioncontext: Option[ExecutionContext]
+    executioncontext: ExecutionContext,
+    scraper: TextusScraperApi
   ): Consequence[Vector[VectorDocument]] =
     _sequence(pageuris.map { pageuri =>
-      _fetch(pageuri, config.timeoutSeconds, executioncontext)
+      given ExecutionContext = executioncontext
+      scraper.fetchPage(FetchPageRequest(ScrapeUrl(pageuri.toString)))
         .map(_document(pageuri, _, config.siteJsonldUrl))
     }).map(_.filter(_.content.nonEmpty))
 
   private def _document(
     pageuri: URI,
-    html: String,
+    page: FetchPageResult,
     sitejsonldurl: String
   ): VectorDocument = {
-    val document = Jsoup.parse(html, pageuri.toString)
-    val content = Vector("article", "main", "div#content")
-      .flatMap(x => Option(document.selectFirst(x)))
-      .headOption
-      .orElse(Option(document.body()))
-      .map(_.text().trim)
-      .getOrElse("")
+    val content = page.text.map(_.value.trim).getOrElse("")
     VectorDocument(
       documentId = s"html-${_sha256(pageuri.toString)}",
-      title = Option(document.title()).filter(_.trim.nonEmpty),
+      title = page.title.map(_.value.trim).filter(_.nonEmpty),
       uri = Some(pageuri.toString),
       content = content,
       metadata = Some(s"source=html-site;site_jsonld=$sitejsonldurl")

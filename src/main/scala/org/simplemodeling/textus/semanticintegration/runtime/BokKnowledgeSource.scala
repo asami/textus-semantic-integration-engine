@@ -43,7 +43,8 @@ final case class BokGlossaryTerm(
   termRefs: Vector[BokTermReference],
   rdfRefs: Vector[BokTermRdfReference],
   videoRefs: Vector[BokTermReference],
-  quality: BokTermQuality
+  quality: BokTermQuality,
+  definitionText: Option[String] = None
 )
 
 final case class BokTermReference(
@@ -310,7 +311,7 @@ object BokKnowledgeSourceReader {
       rdfrefs <- c.downField("rdf_refs").as[Option[Vector[BokTermRdfReference]]]
       videorefs <- c.downField("video_refs").as[Option[Vector[BokTermReference]]]
       quality <- c.downField("quality").as[Option[BokTermQuality]]
-    } yield BokGlossaryTerm(id, slug, title, reading, category, sourcepath, publicpath, definitionhtml, summary, aliases.getOrElse(Vector.empty), termtype.getOrElse("concept"), event, actor, role, articlerefs.getOrElse(Vector.empty), termrefs.getOrElse(Vector.empty), rdfrefs.getOrElse(Vector.empty), videorefs.getOrElse(Vector.empty), quality.getOrElse(BokTermQuality()))
+    } yield BokGlossaryTerm(id, slug, title, reading, category, sourcepath, publicpath, definitionhtml, summary, aliases.getOrElse(Vector.empty), termtype.getOrElse("concept"), event, actor, role, articlerefs.getOrElse(Vector.empty), termrefs.getOrElse(Vector.empty), rdfrefs.getOrElse(Vector.empty), videorefs.getOrElse(Vector.empty), quality.getOrElse(BokTermQuality()), None)
 
   private given Decoder[BokTermIndex] = (c: HCursor) =>
     for {

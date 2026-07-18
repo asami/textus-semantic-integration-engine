@@ -8,6 +8,9 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.wordspec.AnyWordSpec
 import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.resource.{InMemoryTextusUrnResourceProvider, ResourceAccessTestProfile}
+import org.goldenport.Consequence
+import org.simplemodeling.textus.scraper.datatype.{ScrapedText, ScrapedTitle}
+import org.simplemodeling.textus.scraper.value.{FetchPageRequest, FetchPageResult}
 import org.simplemodeling.textus.semanticintegration.runtime.{
   BokKnowledgeSourceReader,
   HtmlSiteIndexConfig,
@@ -55,6 +58,24 @@ class HtmlSiteIndexerSpec extends AnyWordSpec with GivenWhenThen with SieSpecVoc
           new InMemoryRdfDbProvider(),
           new InMemoryVectorDbProvider()
         )
+        val scraper = new TextusScraperApiStub {
+          override def fetchPage(request: FetchPageRequest)(using ExecutionContext): Consequence[FetchPageResult] = {
+            pagefetches += 1
+            val (title, text) =
+              if (request.url.value.endsWith("/one.html"))
+                "Runtime" -> "Semantic runtime execution."
+              else
+                "Provider" -> "Vector provider contract."
+            Consequence.success(FetchPageResult(
+              Some(request.url),
+              Some(200),
+              Some(ScrapedTitle(title)),
+              Some(ScrapedText(text)),
+              None,
+              Vector.empty
+            ))
+          }
+        }
 
         try {
           When("the optional HTML indexing command is invoked explicitly")
@@ -63,7 +84,7 @@ class HtmlSiteIndexerSpec extends AnyWordSpec with GivenWhenThen with SieSpecVoc
             datasetId = datasetid,
             pageLimit = 10,
             timeoutSeconds = 2
-          ), ExecutionContext.create()).TAKE
+          ), ExecutionContext.create(), scraper).TAKE
           val query = runtime.query("semantic runtime", Some(datasetid), Some(10)).TAKE
 
           Then("only distinct local HTML documents replace the source-owned Vector dataset")

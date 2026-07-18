@@ -1,0 +1,7 @@
+subsystem: textus-semantic-integration-engine
+version: 0.2.0-SNAPSHOT
+components:
+  - name: textus-semantic-integration-engine
+    version: 0.2.0-SNAPSHOT
+  - name: textus-scraper
+    version: 0.1.1-SNAPSHOT

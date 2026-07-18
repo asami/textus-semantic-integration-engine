@@ -22,6 +22,7 @@ final class ProjectRuntimeCompatibilitySpec
       Given("the canonical project metadata")
       val projectpath = Paths.get("project.yaml")
       val projectyaml = Files.readString(projectpath, StandardCharsets.UTF_8)
+      val buildsbt = Files.readString(Paths.get("build.sbt"), StandardCharsets.UTF_8)
 
       When("the current development and runtime declarations are evaluated")
 
@@ -35,17 +36,11 @@ final class ProjectRuntimeCompatibilitySpec
       projectyaml should include("minimum: \"0.5.1-SNAPSHOT\"")
       projectyaml should include("- \"0.5.1-SNAPSHOT\"")
 
-      And("only jsoup is a component-local runtime dependency")
-      val localdependencies = projectyaml
-        .split("    dependencies:\\n      local:\\n", 2)
-        .lift(1)
-        .toVector
-        .flatMap(_.linesIterator.collect {
-          case line if line.startsWith("        - ") => line.trim.stripPrefix("- ").stripPrefix("\"").stripSuffix("\"")
-        })
-      localdependencies shouldBe Vector("org.jsoup:jsoup:1.18.1")
+      And("HTML interpretation is delegated to the Textus Scraper component API")
+      projectyaml should not include "org.jsoup:jsoup"
+      buildsbt should include("CarDependency(\"textus-scraper\", \"0.1.1-SNAPSHOT\")")
       projectyaml should include("abi:\n      dependencies: []")
-      projectyaml should include("test:\n      - \"org.scalatest::scalatest:3.2.10\"")
+      projectyaml should include("test:\n      - \"org.scalatest::scalatest:3.2.19\"")
     }
   }
 }

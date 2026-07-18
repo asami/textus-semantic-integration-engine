@@ -1,13 +1,20 @@
 import org.goldenport.cozy.CozyProjectConfig
 import sbt.*
 
-object ProjectYamlBuild {
+object SemanticIntegrationProjectYamlBuild {
   def requiredValue(config: CozyProjectConfig, path: String): String =
     config.value(path).getOrElse(sys.error(s"$path is required in project.yaml"))
 
   def dependencies(config: CozyProjectConfig): Seq[ModuleID] =
     _dependencies(config, "compile", None) ++
       _dependencies(config, "test", Some(Test))
+
+  def dependencyVersion(config: CozyProjectConfig, organization: String, artifact: String): String =
+    config.list("build.dependencies.compile")
+      .map(_module)
+      .find(x => x.organization == organization && x.name == artifact)
+      .map(_.revision)
+      .getOrElse(sys.error(s"Compile dependency is required in project.yaml: $organization:$artifact"))
 
   private def _dependencies(
     config: CozyProjectConfig,

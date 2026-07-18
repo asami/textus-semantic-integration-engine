@@ -5,23 +5,24 @@ lazy val root = project
   .in(file("."))
   .enablePlugins(org.goldenport.cozy.CozyPlugin)
   .settings(
-    organization := ProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "project.organization"),
-    name := ProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "project.name"),
-    version := ProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "project.component.version"),
-    scalaVersion := ProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "build.scalaVersion"),
+    organization := SemanticIntegrationProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "project.organization"),
+    name := SemanticIntegrationProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "project.name"),
+    version := SemanticIntegrationProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "project.component.version"),
+    scalaVersion := SemanticIntegrationProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "build.scalaVersion"),
     useCoursier := false,
 
     resolvers += "SimpleModeling Maven Repository" at "https://www.simplemodeling.org/repository/maven",
-    libraryDependencies ++= ProjectYamlBuild.dependencies(cozyProjectMetadata.value),
+    libraryDependencies ++= SemanticIntegrationProjectYamlBuild.dependencies(cozyProjectMetadata.value),
 
     cozyGeneratorBackend := "cozy",
+    cozyCarDependencies += CarDependency("textus-scraper", "0.1.1-SNAPSHOT"),
     cozyDelegateProjectDir := None,
     cozyDelegateCommand := Seq(
       "cozy",
       "--runtime",
-      ProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "build.cozyVersion")
+      SemanticIntegrationProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "build.cozyVersion")
     ),
     cozyManifestMetadata ++=
       cozyProjectMetadata.value.mapUnder("packaging.car.manifest_metadata") ++
-        Map("component" -> ProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "project.component.name"))
+        Map("component" -> SemanticIntegrationProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "project.component.name"))
   )

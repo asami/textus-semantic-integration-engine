@@ -228,13 +228,13 @@ sbt test cozyBuildCar
 jar tf target/textus-semantic-integration-engine-*.car | sort
 ```
 
-The normal CAR includes `component-dependencies.yaml` for the component-local
-`org.jsoup:jsoup` library used by BoK and HTML projection, but it does not bundle
-that library under `lib/`. The declared dependency must resolve into the
-component-local classloader; representative packaged-CAR verification is the
-release gate for that runtime boundary. CNCF runtime compatibility remains
-recorded separately in `project.yaml` and the CAR catalog; runtime libraries
-are provided by the selected CNCF runtime.
+HTML fetching and visible-text extraction are provided through the
+`TextusScraperApi` socket. The assembly descriptor and sbt-cozy CAR dependency
+therefore include `textus-scraper`; SIE does not depend on or bundle `jsoup`.
+Representative packaged-CAR verification is the release gate for this
+component API boundary. CNCF runtime compatibility remains recorded separately
+in `project.yaml` and the CAR catalog; runtime libraries are provided by the
+selected CNCF runtime.
 
 Phase 3 does not publish the `0.2.0-SNAPSHOT` CAR. During the later `0.2.0`
 release, publish with:
