@@ -94,8 +94,12 @@ final class SemanticManagedServiceRuntimeSpec
         case x: ServiceContainerReadinessProbe.Http => x.path
       } shouldBe Vector("/$/ping", "/api/v1/heartbeat")
       definitions.map(_.persistence).collect {
-        case x: ServiceContainerPersistence.NamedVolumes => x.volumes.map(_.print)
-      } shouldBe Vector(Vector("textus-sie-fuseki"), Vector("textus-sie-vector"))
+        case x: ServiceContainerPersistence.NamedVolumes =>
+          x.volumes.map(volume => volume.name.print -> volume.target.print)
+      } shouldBe Vector(
+        Vector("textus-sie-fuseki" -> "/fuseki/databases"),
+        Vector("textus-sie-vector" -> "/data")
+      )
     }
 
     "preserve deterministic managed resolution across repeated requests" in {

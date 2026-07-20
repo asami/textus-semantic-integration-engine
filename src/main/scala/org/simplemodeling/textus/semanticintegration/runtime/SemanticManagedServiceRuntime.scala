@@ -16,6 +16,8 @@ import org.goldenport.cncf.servicecontainer.{
   ServiceContainerReadinessProbe,
   ServiceContainerReusePolicy,
   ServiceContainerRuntime,
+  ServiceContainerMountPath,
+  ServiceContainerVolume,
   ServiceContainerVolumeName
 }
 
@@ -58,6 +60,7 @@ private[semanticintegration] final class SemanticManagedServiceRuntime private (
         FUSEKI_SERVICE_ID,
         config.fusekiServiceImage,
         config.fusekiServiceVolumeName,
+        "/fuseki/databases",
         FUSEKI_PORT_NAME,
         3030,
         "/$/ping",
@@ -75,6 +78,7 @@ private[semanticintegration] final class SemanticManagedServiceRuntime private (
         VECTOR_SERVICE_ID,
         config.chromaServiceImage,
         config.chromaServiceVolumeName,
+        "/data",
         VECTOR_PORT_NAME,
         8081,
         "/api/v1/heartbeat",
@@ -88,6 +92,7 @@ private[semanticintegration] final class SemanticManagedServiceRuntime private (
     serviceidtext: String,
     image: Option[String],
     volumenametext: String,
+    volumetargettext: String,
     portnametext: String,
     containerport: Int,
     readinesspath: String,
@@ -107,7 +112,9 @@ private[semanticintegration] final class SemanticManagedServiceRuntime private (
       timeoutmillis <- _timeout_millis_c(timeoutseconds, policy)
       readiness <- ServiceContainerReadinessPolicy.createC(probe, timeoutmillis, 1000L)
       volumename <- ServiceContainerVolumeName.parseC(volumenametext)
-      persistence <- ServiceContainerPersistence.namedVolumesC(Vector(volumename))
+      volumetarget <- ServiceContainerMountPath.parseC(volumetargettext)
+      volume <- ServiceContainerVolume.createC(volumename, volumetarget)
+      persistence <- ServiceContainerPersistence.namedVolumesC(Vector(volume))
       definition <- ServiceContainerDefinition.runtimeOwnedC(
         serviceid,
         ServiceContainerOwner(ServiceContainerOwnerKind.ComponentRuntime, ownerid),
