@@ -235,8 +235,9 @@ Prepare the component for broader Textus integration and stable runtime use.
 - exploratory provider experiments not promoted from earlier phases
 
 **Status**
-In progress. Phase 4.5 is complete and the accepted entry gate starts with
-Subphase 5.1 canonical full-surface CAR ABI generation.
+Complete. Public CAR publication is deferred to the post-Phase-5 release track;
+it requires released compatible prerequisites, a non-SNAPSHOT SIE version, and
+a retained first-release ABI baseline before a new publish-readiness assessment.
 
 **Artifact**
 - `docs/phase/phase-5.md`
@@ -252,9 +253,10 @@ dataset initialization, embedding policy, and provider behavior remain outside
 CNCF core. See
 [`managed-service-provider-runtime.md`](../design/managed-service-provider-runtime.md).
 
-Phase 4: Development/Demo Verification Surface and Phase 4.5: Operational Smoke
-Trial are complete. Phase 5: Product Integration and Runtime Hardening is the
-active development focus, and Subphase 5.1 is complete. Canonical Cozy
+Phase 4: Development/Demo Verification Surface, Phase 4.5: Operational Smoke
+Trial, and Phase 5: Product Integration and Runtime Hardening are complete.
+Phase 5 closes with public CAR publication explicitly deferred to a later
+release track. Canonical Cozy
 model-to-ABI generation, full service/type/field/dependency surfaces,
 byte-equivalent sbt-cozy/CAR transport, non-skeletal current ABI lint, and
 qualifier-aware released-baseline comparison all have executable evidence. The
@@ -280,9 +282,9 @@ bindings. Subphase 5.4 is complete through operation disposition, provider
 dataset rebuild, source-owned administration, operator migration dry-run, and
 the explicit absence of standalone query-response compatibility (`P5-40`
 through `P5-44`). The Phase 5 dependency/runtime audit (`P5-50`) records the
-current development SNAPSHOT and released-artifact prerequisites without
-claiming publication readiness. The remaining release-readiness evidence is
-`P5-51` through `P5-55`.
+current development SNAPSHOT and released-artifact prerequisites. The final
+readiness assessment is recorded, while public publication remains a deferred
+release-track responsibility rather than a Phase 5 completion condition.
 
 Phase 1 through Phase 4 are complete. The repeatable Phase 4 development and
 demo surfaces build on the following established contracts:

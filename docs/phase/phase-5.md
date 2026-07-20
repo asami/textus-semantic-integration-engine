@@ -1,18 +1,17 @@
 # Phase 5: Product Integration and Runtime Hardening
 
 Stage Status:
-- Current status: IN_PROGRESS
-- Current step: Subphase 5.5 Release readiness. Dependency/runtime audit,
-  strict lint/ABI, documentation agreement, and current-artifact workflows
-  are complete. Publish-readiness and final evidence remain `P5-54` and
-  `P5-55`.
+- Current status: DONE
+- Current step: Phase closed. Public CAR publication is deferred to the
+  post-Phase-5 release track by explicit owner decision.
 - Owner: Textus Semantic Integration Engine maintainers
 - Update rule: Update this block when the Phase 4.5 gate changes, when the active
   subphase changes, when an item in `phase-5-checklist.md` changes, or when
   verification evidence is added.
 - Closure basis: This phase is DONE only when every item in
   `phase-5-checklist.md` is checked and final ABI, composition, hardening,
-  migration, and release-readiness evidence is recorded in this document.
+  migration, and release-readiness or explicitly deferred-release evidence is
+  recorded in this document.
 
 ## Purpose
 
@@ -1323,3 +1322,21 @@ CAR publish-readiness rerun recorded on 2026-07-20 JST:
 - `P5-54` remains unchecked. The earlier P5-53 evidence sentence that said a
   current-artifact SAR rerun was still required is superseded by the checked
   `P5-52` ledger evidence; it is not an additional release-readiness task.
+
+Phase closure decision recorded on 2026-07-21 JST:
+
+- The owner explicitly defers public CAR publication. Phase 5 therefore closes
+  on verified integration, hardening, migration, and readiness assessment; it
+  does not claim that the current development CAR is publicly publishable.
+- `P5-54` is complete as a documented public-readiness assessment and defer
+  decision. The retained release prerequisites are published compatible CNCF,
+  Cozy, sbt-cozy, and `textus-scraper` artifacts; a non-SNAPSHOT SIE version;
+  and a retained first-release ABI baseline. A future release track must update
+  the declared coordinates and rerun CAR publish-readiness before invoking a
+  CAR publish workflow.
+- `P5-55` is complete. The recorded evidence includes the 2026-07-20 full
+  test result (172 tests in 30 suites), generated ABI and CAR artifact paths,
+  strict-lint warning state, current runtime/provider evidence, and the
+  explicit decision that publication ownership is outside this phase.
+- No public artifact publication, dependency publication, version normalization,
+  or release-baseline fabrication occurred during Phase 5.

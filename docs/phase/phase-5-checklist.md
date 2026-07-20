@@ -97,8 +97,9 @@ Closure condition:
   multi-component composition workflow pass from current artifacts.
 - [x] `P5-53` Manual, user guide, Help, OpenAPI, MCP, descriptors, catalog
   metadata, provider operations, and migration guidance agree.
-- [ ] `P5-54` CAR publish-readiness passes and records the exact manual and skill
-  procedure without automatically publishing the CAR.
-- [ ] `P5-55` Final Phase 5 evidence records commands, dates, test counts,
-  artifact paths, ABI status, runtime evidence, residual warnings, and explicit
-  publication decision ownership.
+- [x] `P5-54` CAR public-release readiness is assessed and explicitly deferred
+  to the post-Phase-5 release track without publishing the CAR. The retained
+  prerequisites and manual/skill procedure are recorded in `phase-5.md`.
+- [x] `P5-55` Final Phase 5 evidence records commands, dates, test counts,
+  artifact paths, ABI status, runtime evidence, residual warnings, and the
+  explicit deferred-publication ownership decision.
