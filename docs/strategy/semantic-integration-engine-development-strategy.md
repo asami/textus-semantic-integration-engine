@@ -244,6 +244,14 @@ Subphase 5.1 canonical full-surface CAR ABI generation.
 
 ## Current Priority
 
+Phase 44 integration follow-up (Jul. 20, 2026): Textus SIE validates optional
+runtime-owned Fuseki and Chroma-compatible services through CNCF's managed
+service-container runtime. External endpoints remain the default. Provider
+images, readiness, and named persistence are declared by SIE, while Compose,
+dataset initialization, embedding policy, and provider behavior remain outside
+CNCF core. See
+[`managed-service-provider-runtime.md`](../design/managed-service-provider-runtime.md).
+
 Phase 4: Development/Demo Verification Surface and Phase 4.5: Operational Smoke
 Trial are complete. Phase 5: Product Integration and Runtime Hardening is the
 active development focus, and Subphase 5.1 is complete. Canonical Cozy

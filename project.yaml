@@ -29,6 +29,7 @@ build:
       - "org.goldenport::goldenport-cncf:0.5.1-SNAPSHOT"
     test:
       - "org.scalatest::scalatest:3.2.19"
+      - "org.scalacheck::scalacheck:1.18.1"
 
 publication:
   source_manifest:

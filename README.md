@@ -76,8 +76,16 @@ than JVM process state.
 - `textus.sie.vector-db` / `TEXTUS_SIE_VECTOR_DB`
 - `textus.sie.fuseki.endpoint` / `TEXTUS_SIE_FUSEKI_ENDPOINT`
 - `textus.sie.fuseki.dataset` / `TEXTUS_SIE_FUSEKI_DATASET`
+- `textus.sie.fuseki.service.mode` (`external` or `managed`)
+- `textus.sie.fuseki.service.image` (required for `managed`)
+- `textus.sie.fuseki.service.volume-name`
+- `textus.sie.fuseki.service.startup-timeout-seconds`
 - `textus.sie.chroma.endpoint` / `TEXTUS_SIE_CHROMA_ENDPOINT`
 - `textus.sie.chroma.collection` / `TEXTUS_SIE_CHROMA_COLLECTION`
+- `textus.sie.chroma.service.mode` (`external` or `managed`)
+- `textus.sie.chroma.service.image` (required for `managed`)
+- `textus.sie.chroma.service.volume-name`
+- `textus.sie.chroma.service.startup-timeout-seconds`
 - `textus.sie.provider.timeout-seconds` /
   `TEXTUS_SIE_PROVIDER_TIMEOUT_SECONDS`
 - `textus.sie.retrieval.default-limit` /

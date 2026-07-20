@@ -16,6 +16,8 @@ import org.goldenport.cncf.information.{
   InformationSpace
 }
 import org.goldenport.cncf.knowledge.{KnowledgeRecordCodec, KnowledgeWorkingSet, KnowledgeWorkingSetSnapshot}
+import org.goldenport.cncf.servicecontainer.ServiceContainerDiagnostics
+import org.goldenport.cncf.subsystem.Subsystem
 import org.goldenport.cncf.unitofwork.ExecUowM
 import org.goldenport.protocol.operation.OperationResponse
 import org.goldenport.record.Record
@@ -62,6 +64,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
   SemanticChunk,
   SemanticHttp,
   SemanticIntegrationRuntime,
+  SemanticManagedServiceRuntime,
   SemanticRuntimeConfig,
   SemanticSource
 }
@@ -89,7 +92,7 @@ import org.simplemodeling.textus.scraper.api.TextusScraperApi
 /*
  * @since   May. 15, 2026
  *  version Jun. 28, 2026
- * @version Jul. 17, 2026
+ * @version Jul. 20, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ComponentFactory private[semanticintegration] (
@@ -101,7 +104,7 @@ final class ComponentFactory private[semanticintegration] (
   private[semanticintegration] def this(scraper: TextusScraperApi) = this(SemanticRuntimeConfig(), Some(scraper))
 
   private val _config = config
-  private val _runtime = SemanticIntegrationRuntime.create(_config)
+  private lazy val _runtime = SemanticIntegrationRuntime.create(_config)
   private val _provider_runtimes = mutable.Map.empty[SemanticRuntimeConfig, SemanticIntegrationRuntime]
   private val _component_catalog = new BokComponentCatalog()
   private val _term_catalog = new BokTermCatalog()
@@ -112,8 +115,16 @@ final class ComponentFactory private[semanticintegration] (
     "textus.sie.vector-db",
     "textus.sie.fuseki.endpoint",
     "textus.sie.fuseki.dataset",
+    "textus.sie.fuseki.service.mode",
+    "textus.sie.fuseki.service.image",
+    "textus.sie.fuseki.service.volume-name",
+    "textus.sie.fuseki.service.startup-timeout-seconds",
     "textus.sie.chroma.endpoint",
     "textus.sie.chroma.collection",
+    "textus.sie.chroma.service.mode",
+    "textus.sie.chroma.service.image",
+    "textus.sie.chroma.service.volume-name",
+    "textus.sie.chroma.service.startup-timeout-seconds",
     "textus.sie.provider.timeout-seconds",
     "textus.sie.provider.max-retries",
     "textus.sie.provider.initial-backoff-millis",
@@ -134,8 +145,12 @@ final class ComponentFactory private[semanticintegration] (
   private trait ProviderActionCallSupport extends ProviderBehaviorFeaturePart {
     self: ActionCall.Core.Holder =>
 
-    protected final def provider_runtime: SemanticIntegrationRuntime =
-      _runtime_for_provider_configuration(_provider_runtime_properties)
+    protected final def provider_runtime_c: Consequence[SemanticIntegrationRuntime] =
+      resolveProviderRuntimeC(
+        _provider_runtime_properties,
+        execution_context,
+        core.component.flatMap(_.subsystem)
+      )
 
     protected final def provider_runtime_for_chroma(
       endpoint: String,
@@ -144,7 +159,8 @@ final class ComponentFactory private[semanticintegration] (
       _runtime_for_provider_configuration(_provider_runtime_properties ++ Map(
         "textus.sie.vector-db" -> "chroma",
         "textus.sie.chroma.endpoint" -> endpoint,
-        "textus.sie.chroma.collection" -> collection
+        "textus.sie.chroma.collection" -> collection,
+        "textus.sie.chroma.service.mode" -> "external"
       ))
 
     protected final def provider_invocation: ProviderInvocation =
@@ -535,7 +551,7 @@ final class ComponentFactory private[semanticintegration] (
           mediaType = _optional_string(action.record, "mediaType"),
           metadata = _optional_string(action.record, "metadata")
         )
-        provider_runtime.registerSource(provider_invocation, source).map { status =>
+        provider_runtime_c.flatMap(_.registerSource(provider_invocation, source)).map { status =>
           OperationResponse(Record.dataAuto(
             "sourceId" -> sourceid,
             "status" -> status
@@ -550,17 +566,17 @@ final class ComponentFactory private[semanticintegration] (
   ) extends SemanticRetrievalService.IndexDocumentActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        provider_runtime.indexDocument(
-          provider_invocation,
-          sourceid = _required_string(action.record, "sourceId"),
-          documentid = _optional_string(action.record, "documentId"),
-          title = _optional_string(action.record, "title"),
-          uri = _optional_string(action.record, "uri"),
-          content = _optional_string(action.record, "content"),
-          chunksize = _optional_int(action.record, "chunkSize"),
-          overlap = _optional_int(action.record, "overlap"),
-          metadata = _optional_string(action.record, "metadata")
-        ).map { result =>
+        provider_runtime_c.flatMap(_.indexDocument(
+            provider_invocation,
+            sourceid = _required_string(action.record, "sourceId"),
+            documentid = _optional_string(action.record, "documentId"),
+            title = _optional_string(action.record, "title"),
+            uri = _optional_string(action.record, "uri"),
+            content = _optional_string(action.record, "content"),
+            chunksize = _optional_int(action.record, "chunkSize"),
+            overlap = _optional_int(action.record, "overlap"),
+            metadata = _optional_string(action.record, "metadata")
+          )).map { result =>
           OperationResponse(Record.dataAuto(
             "documentId" -> result.documentId,
             "chunkCount" -> result.chunkCount,
@@ -577,12 +593,12 @@ final class ComponentFactory private[semanticintegration] (
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
         val query = _required_string(action.record, "text")
-        provider_runtime.query(
-          provider_invocation,
-          text = query,
-          sourceid = _optional_string(action.record, "sourceId"),
-          limit = _optional_int(action.record, "limit")
-        ).flatMap { result =>
+        provider_runtime_c.flatMap(_.query(
+            provider_invocation,
+            text = query,
+            sourceid = _optional_string(action.record, "sourceId"),
+            limit = _optional_int(action.record, "limit")
+          )).flatMap { result =>
           val knowledge = KnowledgeProjection.query(query, result)(using core.executionContext)
           _materialize_knowledge(core, action.record, knowledge).map { status =>
             OperationResponse(_query_response_record(
@@ -608,12 +624,12 @@ final class ComponentFactory private[semanticintegration] (
         val entitytype = _required_string(action.record, "entityType")
         val id = _required_string(action.record, "id")
         val query = s"$entitytype $id"
-        provider_runtime.explain(
-          provider_invocation,
-          entitytype,
-          id,
-          _optional_int(action.record, "limit")
-        ).flatMap { result =>
+        provider_runtime_c.flatMap(_.explain(
+            provider_invocation,
+            entitytype,
+            id,
+            _optional_int(action.record, "limit")
+          )).flatMap { result =>
           val knowledge = KnowledgeProjection.explain(query, result)(using core.executionContext)
           _materialize_knowledge(core, action.record, knowledge).map { status =>
             OperationResponse(_query_response_record(
@@ -636,17 +652,19 @@ final class ComponentFactory private[semanticintegration] (
   ) extends SemanticRetrievalService.RebuildActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        val result = provider_runtime.rebuild(
-          provider_invocation,
-          sourceid = _optional_string(action.record, "sourceId"),
-          chunksize = _optional_int(action.record, "chunkSize"),
-          overlap = _optional_int(action.record, "overlap")
-        )
-        Consequence.success(OperationResponse(Record.dataAuto(
-          "jobId" -> result.jobId,
-          "status" -> result.status,
-          "processedCount" -> result.processedCount
-        )))
+        provider_runtime_c.map { runtime =>
+          val result = runtime.rebuild(
+            provider_invocation,
+            sourceid = _optional_string(action.record, "sourceId"),
+            chunksize = _optional_int(action.record, "chunkSize"),
+            overlap = _optional_int(action.record, "overlap")
+          )
+          OperationResponse(Record.dataAuto(
+            "jobId" -> result.jobId,
+            "status" -> result.status,
+            "processedCount" -> result.processedCount
+          ))
+        }
       }
   }
 
@@ -656,11 +674,13 @@ final class ComponentFactory private[semanticintegration] (
   ) extends SemanticRetrievalService.GetRebuildStatusActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        val result = provider_runtime.getRebuildStatus(
-          provider_invocation,
-          _required_string(action.record, "jobId")
-        )
-        Consequence.success(OperationResponse(_job_result_record(result)))
+        provider_runtime_c.map { runtime =>
+          val result = runtime.getRebuildStatus(
+            provider_invocation,
+            _required_string(action.record, "jobId")
+          )
+          OperationResponse(_job_result_record(result))
+        }
       }
   }
 
@@ -670,11 +690,13 @@ final class ComponentFactory private[semanticintegration] (
   ) extends SemanticRetrievalService.CancelRebuildActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        val result = provider_runtime.cancelRebuild(
-          provider_invocation,
-          _required_string(action.record, "jobId")
-        )
-        Consequence.success(OperationResponse(_job_result_record(result)))
+        provider_runtime_c.map { runtime =>
+          val result = runtime.cancelRebuild(
+            provider_invocation,
+            _required_string(action.record, "jobId")
+          )
+          OperationResponse(_job_result_record(result))
+        }
       }
   }
 
@@ -684,11 +706,13 @@ final class ComponentFactory private[semanticintegration] (
   ) extends SemanticRetrievalService.RetryRebuildActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        val result = provider_runtime.retryRebuild(
-          provider_invocation,
-          _required_string(action.record, "jobId")
-        )
-        Consequence.success(OperationResponse(_job_result_record(result)))
+        provider_runtime_c.map { runtime =>
+          val result = runtime.retryRebuild(
+            provider_invocation,
+            _required_string(action.record, "jobId")
+          )
+          OperationResponse(_job_result_record(result))
+        }
       }
   }
 
@@ -698,19 +722,21 @@ final class ComponentFactory private[semanticintegration] (
   ) extends SemanticRetrievalService.StatusActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        val status = provider_runtime.status(
-          provider_invocation,
-          _optional_string(action.record, "detail")
-        )
-        Consequence.success(OperationResponse(Record.dataAuto(
-          "overall" -> status.overall,
-          "graph" -> status.graph,
-          "vector" -> status.vector,
-          "embedding" -> status.embedding,
-          "detail" -> status.detail,
-          "knowledgeSpaceState" -> core.component.map(_.knowledgeSpace.status.state.label).getOrElse("unavailable"),
-          "knowledgeCounts" -> core.component.map(x => _knowledge_counts_record(x.knowledgeSpace.counts)).getOrElse(Record.dataAuto())
-        )))
+        provider_runtime_c.map { runtime =>
+          val status = runtime.status(
+            provider_invocation,
+            _optional_string(action.record, "detail")
+          )
+          OperationResponse(Record.dataAuto(
+            "overall" -> status.overall,
+            "graph" -> status.graph,
+            "vector" -> status.vector,
+            "embedding" -> status.embedding,
+            "detail" -> status.detail,
+            "knowledgeSpaceState" -> core.component.map(_.knowledgeSpace.status.state.label).getOrElse("unavailable"),
+            "knowledgeCounts" -> core.component.map(x => _knowledge_counts_record(x.knowledgeSpace.counts)).getOrElse(Record.dataAuto())
+          ))
+        }
       }
   }
 
@@ -721,12 +747,14 @@ final class ComponentFactory private[semanticintegration] (
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
         val query = _required_string(action.record, "query")
-        _term_catalog.searchTerms(
-          provider_runtime,
-          query,
-          _optional_string(action.record, "category"),
-          _optional_int(action.record, "limit").getOrElse(10)
-        ).map(result => OperationResponse(_term_search_response_record(result)))
+        provider_runtime_c.flatMap { runtime =>
+          _term_catalog.searchTerms(
+            runtime,
+            query,
+            _optional_string(action.record, "category"),
+            _optional_int(action.record, "limit").getOrElse(10)
+          )
+        }.map(result => OperationResponse(_term_search_response_record(result)))
       }
   }
 
@@ -744,16 +772,18 @@ final class ComponentFactory private[semanticintegration] (
   private final case class SearchComponentReferencesActionCallImpl(
     core: ActionCall.Core,
     override val action: SemanticRetrievalService.ComponentReferenceSearchRequest
-  ) extends SemanticRetrievalService.SearchComponentReferencesActionCall {
+  ) extends SemanticRetrievalService.SearchComponentReferencesActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
         val query = _required_string(action.record, "query")
-        _component_catalog.searchComponents(
-          _runtime,
-          query,
-          BokComponentSearchFilters(kind = _optional_string(action.record, "kind")),
-          _optional_int(action.record, "limit").getOrElse(10)
-        ).map(result => OperationResponse(_component_reference_search_record(query, result)))
+        provider_runtime_c.flatMap { runtime =>
+          _component_catalog.searchComponents(
+            runtime,
+            query,
+            BokComponentSearchFilters(kind = _optional_string(action.record, "kind")),
+            _optional_int(action.record, "limit").getOrElse(10)
+          )
+        }.map(result => OperationResponse(_component_reference_search_record(query, result)))
       }
   }
 
@@ -814,11 +844,12 @@ final class ComponentFactory private[semanticintegration] (
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
         val name = _required_string(action.record, "name")
-        val response = _parse_arguments(_optional_string(action.record, "arguments")).toOption match {
-          case Some(a) => _call_mcp_tool(core, provider_invocation, provider_runtime, name, a)
-          case None => _mcp_error(name, "invalid arguments")
+        _parse_arguments(_optional_string(action.record, "arguments")).toOption match {
+          case Some(a) => provider_runtime_c.map { runtime =>
+            OperationResponse(_call_mcp_tool(core, provider_invocation, runtime, name, a))
+          }
+          case None => Consequence.success(OperationResponse(_mcp_error(name, "invalid arguments")))
         }
-        Consequence.success(OperationResponse(response))
       }
   }
 
@@ -949,12 +980,14 @@ final class ComponentFactory private[semanticintegration] (
       exec_from {
         given ExecutionContext = core.executionContext
         _textus_scraper(core).flatMap { scraper =>
-          HtmlSiteIndexer.index_controlled(provider_runtime, HtmlSiteIndexConfig(
-            siteJsonldUrl = _required_string(action.record, "siteJsonldUrl"),
-            datasetId = _optional_string(action.record, "datasetId").getOrElse("urn:textus:sie:html-site"),
-            pageLimit = _optional_int(action.record, "pageLimit").getOrElse(100),
-            timeoutSeconds = _config.timeoutSeconds
-          ), provider_invocation, scraper).map(result => OperationResponse(_job_result_record(result)))
+          provider_runtime_c.flatMap { runtime =>
+            HtmlSiteIndexer.index_controlled(runtime, HtmlSiteIndexConfig(
+              siteJsonldUrl = _required_string(action.record, "siteJsonldUrl"),
+              datasetId = _optional_string(action.record, "datasetId").getOrElse("urn:textus:sie:html-site"),
+              pageLimit = _optional_int(action.record, "pageLimit").getOrElse(100),
+              timeoutSeconds = _config.timeoutSeconds
+            ), provider_invocation, scraper)
+          }.map(result => OperationResponse(_job_result_record(result)))
         }
       }
   }
@@ -965,7 +998,9 @@ final class ComponentFactory private[semanticintegration] (
   ) extends KnowledgeStoreAdminService.IngestBokKnowledgeSourceActionCall with ProviderActionCallSupport {
     protected def build_Program: ExecUowM[OperationResponse] =
       exec_from {
-        _ingest_bok_knowledge_source(core, action.record, provider_runtime).map(OperationResponse(_))
+        provider_runtime_c.flatMap { runtime =>
+          _ingest_bok_knowledge_source(core, action.record, runtime)
+        }.map(OperationResponse(_))
       }
   }
 
@@ -980,11 +1015,9 @@ final class ComponentFactory private[semanticintegration] (
             given ExecutionContext = core.executionContext
             val information = component.informationSpace
             val record = _paper_record(action.record)
-            val provider = new InformationKnowledgeEngineProvider(
-              provider_runtime,
-              core.executionContext
-            )
             for {
+              runtime <- provider_runtime_c
+              provider = new InformationKnowledgeEngineProvider(runtime, core.executionContext)
               registered <- information.registerInformation("paper", Vector(record))
               imported <- Consequence.fromOption(
                 registered.headOption,
@@ -1991,6 +2024,39 @@ final class ComponentFactory private[semanticintegration] (
         )
       }
   }
+
+  private[semanticintegration] def resolveProviderRuntimeC(
+    properties: Map[String, String],
+    executioncontext: ExecutionContext,
+    subsystem: Option[Subsystem]
+  ): Consequence[SemanticIntegrationRuntime] = {
+    val runtimeconfigc = Consequence.fromTry(scala.util.Try(
+      if (properties.isEmpty) _config
+      else SemanticRuntimeConfig.load(properties)
+    ))
+    runtimeconfigc.flatMap { runtimeconfig =>
+      given ExecutionContext = executioncontext
+      val managedruntime = SemanticManagedServiceRuntime.create { serviceid =>
+        subsystem
+          .map(_.serviceContainerRuntimeC(serviceid))
+          .getOrElse(ServiceContainerDiagnostics.gatewayUnavailableC(serviceid))
+      }
+      managedruntime.resolveC(runtimeconfig).map(_cached_provider_runtime)
+    }
+  }
+
+  private def _cached_provider_runtime(
+    runtimeconfig: SemanticRuntimeConfig
+  ): SemanticIntegrationRuntime =
+    if (_is_in_memory_provider_configuration(runtimeconfig))
+      _runtime
+    else
+      this.synchronized {
+        _provider_runtimes.getOrElseUpdate(
+          runtimeconfig,
+          SemanticIntegrationRuntime.create(runtimeconfig)
+        )
+      }
 
   private def _is_in_memory_provider_configuration(
     runtimeconfig: SemanticRuntimeConfig

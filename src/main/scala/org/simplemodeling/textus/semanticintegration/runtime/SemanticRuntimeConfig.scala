@@ -16,7 +16,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   May. 18, 2026
- * @version Jul. 16, 2026
+ * @version Jul. 20, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class SemanticRuntimeConfig(
@@ -52,7 +52,15 @@ final case class SemanticRuntimeConfig(
   embeddingRequestBatchSize: Int = 128,
   embeddingTimeoutSeconds: Int = 30,
   fusekiAuthentication: Option[ProviderAuthentication] = None,
-  chromaAuthentication: Option[ProviderAuthentication] = None
+  chromaAuthentication: Option[ProviderAuthentication] = None,
+  fusekiServiceMode: String = "external",
+  fusekiServiceImage: Option[String] = None,
+  fusekiServiceVolumeName: String = "textus-sie-fuseki",
+  fusekiServiceStartupTimeoutSeconds: Long = 120L,
+  chromaServiceMode: String = "external",
+  chromaServiceImage: Option[String] = None,
+  chromaServiceVolumeName: String = "textus-sie-vector",
+  chromaServiceStartupTimeoutSeconds: Long = 120L
 ) {
   def resiliencePolicy: Consequence[ProviderResiliencePolicy] =
     ProviderResiliencePolicy.create(
@@ -221,7 +229,29 @@ object SemanticRuntimeConfig {
         30
       ),
       fusekiAuthentication = _authentication(lookup, "fuseki"),
-      chromaAuthentication = _authentication(lookup, "chroma")
+      chromaAuthentication = _authentication(lookup, "chroma"),
+      fusekiServiceMode = _string(lookup, "textus.sie.fuseki.service.mode").getOrElse("external"),
+      fusekiServiceImage = _string(lookup, "textus.sie.fuseki.service.image"),
+      fusekiServiceVolumeName = _string(
+        lookup,
+        "textus.sie.fuseki.service.volume-name"
+      ).getOrElse("textus-sie-fuseki"),
+      fusekiServiceStartupTimeoutSeconds = _long(
+        lookup,
+        "textus.sie.fuseki.service.startup-timeout-seconds",
+        120L
+      ),
+      chromaServiceMode = _string(lookup, "textus.sie.chroma.service.mode").getOrElse("external"),
+      chromaServiceImage = _string(lookup, "textus.sie.chroma.service.image"),
+      chromaServiceVolumeName = _string(
+        lookup,
+        "textus.sie.chroma.service.volume-name"
+      ).getOrElse("textus-sie-vector"),
+      chromaServiceStartupTimeoutSeconds = _long(
+        lookup,
+        "textus.sie.chroma.service.startup-timeout-seconds",
+        120L
+      )
     )
     config.resiliencePolicy match {
       case Consequence.Success(_) => config
