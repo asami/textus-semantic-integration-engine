@@ -3,8 +3,8 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Complete generic federation failure/lifecycle specifications and
-  the full non-BoK fixture for `P6-12` and `P6-13`.
+- Current step: Verify the generic federation contract in the provider-backed
+  mode for `P6-14`, then finalize the generic MCP allowlist for `P6-15`.
 - Update rule: Update this block when the active subphase changes, an item in
   `phase-6-checklist.md` changes, or verification evidence is recorded.
 - Closure basis: This phase is CLOSED only when every item in
@@ -167,3 +167,18 @@ Federation baseline review fixes recorded on 2026-07-21 JST:
 - Review confirmed that private class names remain UpperCamelCase under the
   class-name rule; underscore naming applies to private methods and values, whose
   touched-file scan passed.
+
+Generic executable semantics recorded on 2026-07-21 JST:
+
+- `KnowledgeFederationRuntimeSpec` now proves process-wrapper recovery,
+  validation-before-mutation for a reused generation, provider inventory-loss
+  degradation, fail-once Vector replacement followed by idempotent convergence,
+  and removal without rebuild resurrection.
+- Its non-BoK architecture fixture publishes generic documents, assertions, and
+  evidence, then passes source-scoped query, entity explanation, rebuild, and
+  healthy status checks while preserving score, evidence URI, observed time,
+  and freshness metadata.
+- The focused specification passed six tests. This completes `P6-12` and
+  `P6-13`; provider-backed parity remains open as `P6-14`.
+- Release-commit validation passed the complete 186-test, 33-suite SIE test
+  suite with 72 generated Scala sources reused.

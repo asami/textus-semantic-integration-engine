@@ -8,18 +8,29 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import org.simplemodeling.textus.semanticintegration.runtime.{
+  FederatedAssertion,
   FederatedDocument,
   FederatedEvidence,
   FederationDatasetReplacement,
+  IndexDocumentResult,
+  JobResult,
   KnowledgeFederationRuntime,
   SemanticIntegrationRuntime
 }
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
   InMemoryRdfDbProvider,
   InMemoryVectorDbProvider,
+  ProviderDatasetInventory,
   ProviderExecutionControl,
   ProviderInvocation,
-  SemanticProviderSet
+  ProviderMutationResult,
+  ProviderStatus,
+  SemanticIndexingParameters,
+  SemanticProviderCapacityParameters,
+  SemanticRebuildExecutionParameters,
+  SemanticProviderSet,
+  VectorDataset,
+  VectorDbProvider
 }
 
 /*
@@ -108,6 +119,108 @@ class KnowledgeFederationRuntimeSpec
       providers.vectorDb.inspectDataset("urn:test:federation:runtime").TAKE.metadata should not be empty
       providers.rdfDb.inspectDataset("urn:test:federation:runtime").TAKE.metadata should not be empty
     }
+
+    "complete an idempotent retry after one provider fails" in {
+      Given("a Vector provider that rejects the first complete replacement")
+      val rdf = new InMemoryRdfDbProvider()
+      val vector = new FailOnceVectorDbProvider(new InMemoryVectorDbProvider())
+      val runtime = SemanticIntegrationRuntime.create(SemanticProviderSet(rdf, vector))
+      val invocation = _invocation()
+      val federation = new KnowledgeFederationRuntime(runtime)
+      val replacement = _replacement("generation-1", "retryable federation content")
+
+      When("the same complete generation is retried after degraded publication")
+      val degraded = federation.replaceDataset(invocation, replacement).TAKE
+      val completed = federation.replaceDataset(invocation, replacement).TAKE
+      val repeated = federation.replaceDataset(invocation, replacement).TAKE
+
+      Then("the retry converges without duplicate logical records")
+      degraded.state shouldBe "degraded"
+      degraded.failedProviders should contain("vector")
+      completed.state shouldBe "complete"
+      repeated.state shouldBe "complete"
+      vector.inspectDataset(replacement.datasetId).TAKE.recordIds shouldBe Vector("document-1")
+      rdf.inspectDataset(replacement.datasetId).TAKE.recordIds shouldBe Vector.empty
+    }
+
+    "remove stale provider material without rebuild resurrection" in {
+      Given("one complete generic documentation generation")
+      val providers = SemanticProviderSet(
+        new InMemoryRdfDbProvider(),
+        new InMemoryVectorDbProvider()
+      )
+      val runtime = SemanticIntegrationRuntime.create(providers)
+      val invocation = _invocation()
+      val federation = new KnowledgeFederationRuntime(runtime)
+      val replacement = _replacement("generation-1", "stale federation phrase")
+      federation.replaceDataset(invocation, replacement).TAKE.state shouldBe "complete"
+
+      When("the owned dataset is removed and a scoped rebuild is requested")
+      federation.removeDataset(
+        invocation,
+        replacement.datasetId,
+        replacement.sourceId
+      ).TAKE.state shouldBe "complete"
+      val rebuilt = runtime.rebuild(Some(replacement.sourceId), Some(120), Some(0))
+      val queried = runtime.query(
+        "stale federation phrase",
+        Some(replacement.sourceId),
+        Some(5)
+      ).TAKE
+
+      Then("removed dataset content cannot be recreated by the rebuild")
+      rebuilt.status shouldBe "rebuilt"
+      rebuilt.processedCount shouldBe 0
+      queried.results shouldBe empty
+      federation.inspectDataset(
+        invocation,
+        replacement.datasetId,
+        replacement.sourceId
+      ).TAKE.state shouldBe "absent"
+    }
+
+    "run the complete generic retrieval workflow without BoK domain types" in {
+      Given("a non-BoK architecture document, assertion, and attributable evidence")
+      val runtime = SemanticIntegrationRuntime.create(SemanticProviderSet(
+        new InMemoryRdfDbProvider(),
+        new InMemoryVectorDbProvider()
+      ))
+      val invocation = _invocation()
+      val federation = new KnowledgeFederationRuntime(runtime)
+      val replacement = _workflow_replacement()
+
+      When("the generation is published, queried, explained, rebuilt, and observed")
+      val published = federation.replaceDataset(invocation, replacement).TAKE
+      val queried = runtime.query(
+        "provider neutral architecture",
+        Some(replacement.sourceId),
+        Some(5)
+      ).TAKE
+      val explained = runtime.explain(
+        "architecture",
+        "urn:example:federation-engine",
+        Some(5)
+      ).TAKE
+      val rebuilt = runtime.rebuild(Some(replacement.sourceId), Some(120), Some(0))
+      val status = runtime.status(Some("fixture"))
+
+      Then("every generic operation preserves evidence, freshness, score, and readiness")
+      published.state shouldBe "complete"
+      queried.results should have size 1
+      queried.results.head.sourceId shouldBe replacement.sourceId
+      queried.results.head.score should not be empty
+      queried.results.head.metadata.get should include("2026-07-21T00:00:00Z")
+      queried.results.head.metadata.get should include("current")
+      explained.map(_.sourceId) should contain("in-memory-rdf")
+      explained.flatMap(_.metadata).mkString should include("https://example.com/federation")
+      rebuilt.status shouldBe "rebuilt"
+      status.overall shouldBe "healthy"
+      runtime.query(
+        "provider neutral architecture",
+        Some(replacement.sourceId),
+        Some(5)
+      ).TAKE.results should have size 1
+    }
   }
 
   private def _replacement(
@@ -147,4 +260,120 @@ class KnowledgeFederationRuntimeSpec
       },
       ExecutionContext.create()
     )
+
+  private def _workflow_replacement(): FederationDatasetReplacement =
+    FederationDatasetReplacement(
+      datasetId = "urn:test:federation:workflow",
+      sourceId = "architecture-documentation",
+      generation = "generation-1",
+      documents = Vector(FederatedDocument(
+        id = "architecture-document",
+        sourceId = "architecture-documentation",
+        title = Some("Federation Architecture"),
+        uri = Some("https://example.com/federation"),
+        content = "Provider neutral architecture preserves attributable knowledge evidence.",
+        mediaType = Some("text/plain"),
+        metadata = Some("{\"audience\":\"developer\"}"),
+        evidenceIds = Vector("architecture-evidence")
+      )),
+      assertions = Vector(FederatedAssertion(
+        id = "architecture-assertion",
+        subject = "urn:example:federation-engine",
+        predicate = "urn:example:preserves",
+        objectValue = "urn:example:evidence",
+        objectType = Some("iri"),
+        metadata = Some("{\"confidence\":\"curated\"}"),
+        evidenceIds = Vector("architecture-evidence")
+      )),
+      evidence = Vector(FederatedEvidence(
+        id = "architecture-evidence",
+        uri = "https://example.com/federation",
+        sourceVersion = Some("1"),
+        observedAt = Some("2026-07-21T00:00:00Z"),
+        freshness = Some("current")
+      ))
+    )
+
+  private final class FailOnceVectorDbProvider(delegate: VectorDbProvider)
+      extends VectorDbProvider {
+    private var _replace_failures = 1
+
+    def name: String = delegate.name
+
+    def status(detail: Option[String]): ProviderStatus = delegate.status(detail)
+
+    def registerSource(
+      source: org.simplemodeling.textus.semanticintegration.runtime.SemanticSource
+    ): Consequence[String] = delegate.registerSource(source)
+
+    def indexDocument(
+      sourceid: String,
+      documentid: Option[String],
+      title: Option[String],
+      uri: Option[String],
+      content: Option[String],
+      chunksize: Option[Int],
+      overlap: Option[Int],
+      metadata: Option[String]
+    ): Consequence[IndexDocumentResult] =
+      delegate.indexDocument(
+        sourceid,
+        documentid,
+        title,
+        uri,
+        content,
+        chunksize,
+        overlap,
+        metadata
+      )
+
+    def replaceDataset(dataset: VectorDataset): Consequence[ProviderMutationResult] =
+      _replace(dataset, delegate.replaceDataset(dataset))
+
+    private[semanticintegration] override def replaceDataset(
+      dataset: VectorDataset,
+      indexing: SemanticIndexingParameters,
+      providercapacity: SemanticProviderCapacityParameters
+    ): Consequence[ProviderMutationResult] =
+      _replace(dataset, delegate.replaceDataset(dataset, indexing, providercapacity))
+
+    def removeDataset(datasetid: String): Consequence[ProviderMutationResult] =
+      delegate.removeDataset(datasetid)
+
+    override def inspectDataset(datasetid: String): Consequence[ProviderDatasetInventory] =
+      delegate.inspectDataset(datasetid)
+
+    def search(
+      text: String,
+      sourceid: Option[String],
+      limit: Option[Int]
+    ): Consequence[Vector[org.simplemodeling.textus.semanticintegration.runtime.SemanticChunk]] =
+      delegate.search(text, sourceid, limit)
+
+    def rebuild(
+      sourceid: Option[String],
+      chunksize: Option[Int],
+      overlap: Option[Int]
+    ): JobResult = delegate.rebuild(sourceid, chunksize, overlap)
+
+    private[semanticintegration] override def rebuild(
+      sourceid: Option[String],
+      indexing: SemanticIndexingParameters,
+      providercapacity: SemanticProviderCapacityParameters,
+      rebuildexecution: SemanticRebuildExecutionParameters
+    ): JobResult =
+      delegate.rebuild(sourceid, indexing, providercapacity, rebuildexecution)
+
+    private def _replace(
+      dataset: VectorDataset,
+      result: => Consequence[ProviderMutationResult]
+    ): Consequence[ProviderMutationResult] = synchronized {
+      if (_replace_failures > 0) {
+        _replace_failures -= 1
+        Consequence.failure(s"simulated Vector replacement failure: ${dataset.datasetId}")
+      } else {
+        result
+      }
+    }
+  }
 }

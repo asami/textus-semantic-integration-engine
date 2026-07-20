@@ -47,9 +47,9 @@ Closure condition:
   and generated CAR ABI without exposing concrete provider SPI types.
 - [x] `P6-11` SIE runtime executes generic publication and retrieval through the
   new component boundary while preserving provider selection and lifecycle.
-- [ ] `P6-12` Generic evidence, provenance, freshness, score, source identity,
+- [x] `P6-12` Generic evidence, provenance, freshness, score, source identity,
   replacement, and degraded-status semantics have executable specifications.
-- [ ] `P6-13` A non-BoK fixture passes index, query, explain, rebuild, and status
+- [x] `P6-13` A non-BoK fixture passes index, query, explain, rebuild, and status
   behavior in the in-memory mode.
 - [ ] `P6-14` The same generic contract is verified in the required
   provider-backed mode without leaking Fuseki/Chroma behavior into CML.
