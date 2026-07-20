@@ -26,19 +26,19 @@ scope = internal development strategy
   operation surface.
 - In-memory providers are maintained for connection tests, baseline runtime
   behavior, and provider contract coverage.
-- BoK integration consumes explicit metadata contracts instead of scraping
-  rendered HTML.
 - MCP results carry source references, evidence, provenance, version, and
   freshness so generative AI can distinguish curated knowledge from inference.
-- BoK terminology grounds generative AI context; it does not train or modify
-  model weights.
-- SIE publishes CAR/SAR existence as a minimal `ComponentReference`; detailed
-  Component-Based Development catalog search and usage guidance belongs to the
-  independent `textus-cbd-support` CAR.
-- SIE and CBD Support own separate MCP tool sets so generative AI can choose
-  terminology/knowledge grounding independently from component contract
-  investigation. When both CARs are main components of one SAR, CNCF projects
-  those tool sets through the SAR's shared `/mcp` endpoint.
+- SIE is a knowledge-domain-neutral federation engine. Domain models and
+  interpretation rules belong to components built on its generic contracts.
+- `textus-bok` owns BoK terminology, CAR/SAR existence metadata, and BoK MCP
+  semantics. It uses SIE federation services without accessing concrete RDF or
+  Vector providers directly.
+- `textus-cbd-support` owns detailed Component-Based Development catalog search,
+  contract investigation, and usage guidance. BoK and CBD data must not be
+  copied into SIE-owned domain state.
+- SIE, `textus-bok`, and CBD Support own separate MCP tool sets. When they are
+  main components of one SAR, CNCF projects those tool sets through the SAR's
+  shared `/mcp` endpoint.
 - CNCF MCP publication is deny-by-default and selected at service or operation
   granularity; CAR/SAR runtime configuration may narrow but not broaden it.
 - Legacy SIE providers integrated in stages, not copied wholesale into the
@@ -243,7 +243,44 @@ a retained first-release ABI baseline before a new publish-readiness assessment.
 - `docs/phase/phase-5.md`
 - `docs/phase/phase-5-checklist.md`
 
+### Phase 6: Knowledge Federation Boundary and BoK Extraction
+
+**Goal**
+Establish SIE as a knowledge-domain-neutral federation engine and move BoK
+terminology and CAR/SAR existence knowledge into a new `textus-bok` CAR.
+
+**Scope**
+- define a generic SIE federation contract above the RDF DB and Vector DB SPI
+- remove BoK domain models, ingestion, retrieval, and MCP operations from SIE
+- scaffold and implement the `textus-bok` CAR with Cozy
+- preserve BoK term and component-reference behavior through executable specs
+- compose SIE, `textus-bok`, and `textus-cbd-support` through a representative
+  SAR and migrate `cncf-bok-*` skills to the BoK-owned MCP surface
+- remove the old SIE BoK surface only after parity and consumer migration
+
+**Non-goals**
+- public CAR publication or normalization of deferred release prerequisites
+- redesign of the established provider SPI and provider hardening behavior
+- moving CBD detail or usage guidance into `textus-bok`
+- a permanent SIE-to-`textus-bok` compatibility dependency
+
+**Status**
+In progress. The ownership boundary and closure contract are defined; generic
+SIE contract implementation and `textus-bok` scaffolding remain open.
+
+**Artifact**
+- `docs/phase/phase-6.md`
+- `docs/phase/phase-6-checklist.md`
+
 ## Current Priority
+
+Phase 6 is the current development priority. SIE must become a generic
+knowledge federation engine, while the new `textus-bok` CAR becomes the owner
+of BoK terminology, CAR/SAR existence metadata, ingestion rules, and BoK MCP
+operations. The migration uses a one-way dependency from `textus-bok` to SIE's
+generic component contract. Compatibility is proven through parallel SAR
+composition before the BoK-specific SIE surface is removed. The authoritative
+execution ledger is `docs/phase/phase-6-checklist.md`.
 
 Phase 44 integration follow-up (Jul. 20, 2026): Textus SIE validates optional
 runtime-owned Fuseki and Chroma-compatible services through CNCF's managed
