@@ -118,8 +118,8 @@ final class KnowledgeFederationRuntime(runtime: SemanticIntegrationRuntime) {
         validated.documents.size,
         validated.assertions.size,
         validated.evidence.size,
-        lifecycle.rdf.status,
-        lifecycle.vector.status,
+        _lifecycle_status(lifecycle, "rdf"),
+        _lifecycle_status(lifecycle, "vector"),
         lifecycle.failedProviders,
         _lifecycle_detail(lifecycle)
       )
@@ -150,8 +150,8 @@ final class KnowledgeFederationRuntime(runtime: SemanticIntegrationRuntime) {
               manifest.documentcount,
               manifest.assertioncount,
               manifest.evidencecount,
-              lifecycle.rdf.status,
-              lifecycle.vector.status,
+              _lifecycle_status(lifecycle, "rdf"),
+              _lifecycle_status(lifecycle, "vector"),
               lifecycle.failedProviders,
               _lifecycle_detail(lifecycle)
             )
@@ -591,6 +591,12 @@ final class KnowledgeFederationRuntime(runtime: SemanticIntegrationRuntime) {
     ).flatten
     Option.when(failures.nonEmpty)(failures.mkString("; "))
   }
+
+  private def _lifecycle_status(
+    lifecycle: ProviderDatasetLifecycleResult,
+    providerkind: String
+  ): String =
+    if (lifecycle.failedProviders.contains(providerkind)) "degraded" else "ready"
 
   private def _replacement_json(replacement: FederationDatasetReplacement): Json =
     Json.obj(

@@ -121,6 +121,29 @@ KI10_SMOKE_OK
 The owned CNCF process and probe datasets are removed. Fuseki and
 `sie-embedding` remain running for subsequent provider tests.
 
+### Generic Federation Contract
+
+```sh
+export COZY_RUNTIME_DEV_DIR=/absolute/path/to/cozy
+docker/ks-14/scripts/run-generic-federation-smoke.sh
+```
+
+This focused path starts and checks the stores, then runs the generated
+`KnowledgeFederation` ActionCall contract against Fuseki and the
+Chroma-compatible adapter. It verifies replacement, fresh-runtime inspection,
+query, RDF explanation, status, rebuild retention, and removal for a non-BoK
+dataset. Success prints:
+
+```text
+SIE_GENERIC_FEDERATION_PROVIDER_OK
+```
+
+The dedicated ScalaTest suite is canceled during normal test discovery when
+`TEXTUS_SIE_PROVIDER_BACKED_TEST` is not enabled, so the ordinary unit-test path
+does not require Docker. Until the declared Cozy `0.3.0-SNAPSHOT` artifact route
+is repaired, `COZY_RUNTIME_DEV_DIR` is a required explicit source-runtime
+dependency and the runner fails before starting stores when it is absent.
+
 ### Packaged CAR Full Stack
 
 ```sh

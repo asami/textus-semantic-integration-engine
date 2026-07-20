@@ -137,7 +137,10 @@ class KnowledgeFederationRuntimeSpec
       Then("the retry converges without duplicate logical records")
       degraded.state shouldBe "degraded"
       degraded.failedProviders should contain("vector")
+      degraded.vectorStatus shouldBe "degraded"
       completed.state shouldBe "complete"
+      completed.rdfStatus shouldBe "ready"
+      completed.vectorStatus shouldBe "ready"
       repeated.state shouldBe "complete"
       vector.inspectDataset(replacement.datasetId).TAKE.recordIds shouldBe Vector("document-1")
       rdf.inspectDataset(replacement.datasetId).TAKE.recordIds shouldBe Vector.empty

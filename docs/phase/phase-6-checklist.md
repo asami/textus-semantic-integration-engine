@@ -51,7 +51,7 @@ Closure condition:
   replacement, and degraded-status semantics have executable specifications.
 - [x] `P6-13` A non-BoK fixture passes index, query, explain, rebuild, and status
   behavior in the in-memory mode.
-- [ ] `P6-14` The same generic contract is verified in the required
+- [x] `P6-14` The same generic contract is verified in the required
   provider-backed mode without leaking Fuseki/Chroma behavior into CML.
 - [ ] `P6-15` SIE's final MCP-ready surface contains only the approved generic
   read operations, while administration and mutation remain denied.

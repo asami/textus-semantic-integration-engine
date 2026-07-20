@@ -292,6 +292,22 @@ and the explicit HtmlIndexer boundary. Expected markers include
 The owned local CNCF server is removed; the external store containers remain
 available for subsequent provider tests.
 
+To verify only the provider-neutral `KnowledgeFederation` component contract
+against those stores, run:
+
+```sh
+export COZY_RUNTIME_DEV_DIR=/absolute/path/to/cozy
+docker/ks-14/scripts/run-generic-federation-smoke.sh
+```
+
+This explicit suite covers replacement, restart inspection, query, explain,
+status, rebuild, and removal through generated ActionCalls. Expected final
+marker: `SIE_GENERIC_FEDERATION_PROVIDER_OK`. Normal `sbt test` does not require
+the external stores; it cancels this dedicated suite unless the runner enables
+the provider-backed profile. The Cozy source runtime is currently explicit
+because the declared `0.3.0-SNAPSHOT` artifact route has a known binary-linkage
+failure; the runner fails before starting stores when the override is absent.
+
 ### 3. Packaged CAR Full Stack
 
 ```sh

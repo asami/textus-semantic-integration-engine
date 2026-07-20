@@ -3,8 +3,8 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Verify the generic federation contract in the provider-backed
-  mode for `P6-14`, then finalize the generic MCP allowlist for `P6-15`.
+- Current step: Finalize the generic MCP allowlist for `P6-15`, then scaffold
+  the independent `textus-bok` CAR for `P6-20`.
 - Update rule: Update this block when the active subphase changes, an item in
   `phase-6-checklist.md` changes, or verification evidence is recorded.
 - Closure basis: This phase is CLOSED only when every item in
@@ -182,3 +182,30 @@ Generic executable semantics recorded on 2026-07-21 JST:
   `P6-13`; provider-backed parity remains open as `P6-14`.
 - Release-commit validation passed the complete 186-test, 33-suite SIE test
   suite with 72 generated Scala sources reused.
+
+Provider-backed federation parity recorded on 2026-07-21 JST:
+
+- `run-generic-federation-smoke.sh` starts the KS-14 Fuseki and
+  Chroma-compatible stores, checks readiness, and explicitly executes the
+  provider-backed generated-ActionCall specification. The suite is canceled
+  during normal discovery unless its dedicated environment gate is enabled.
+- The non-BoK fixture passed replacement, fresh-runtime inspection,
+  source-scoped query, RDF explanation, healthy status, rebuild followed by
+  retrieval, removal, and fresh-runtime absence checks as one test. It ended
+  with `SIE_GENERIC_FEDERATION_PROVIDER_OK`.
+- The first run exposed physical provider mutation values (`replaced`) through
+  the federation response. `KnowledgeFederationRuntime` now maps successful
+  RDF and Vector lifecycle outcomes to provider-neutral `ready` and failed
+  outcomes to `degraded`, while retaining physical SPI results internally.
+- The KS-14 Fuseki initialization container now addresses the Compose service
+  name by default instead of its own loopback interface. This makes clean
+  `start-stores.sh` runs terminate after seed inspection or loading.
+- Release-commit validation passed 186 normal tests in 34 suites; the one
+  provider-backed suite was canceled by design in that mode and had already
+  passed once through the dedicated runner.
+- Validation used 72 generated Scala sources and explicit
+  `COZY_RUNTIME_DEV_DIR=/Users/asami/src/dev2025/cozy` because the declared Cozy
+  artifact route still has the previously recorded binary-linkage failure. The
+  dedicated runner now requires this input and fails before starting stores if
+  it is absent. This completes `P6-14`; artifact-route repair remains required
+  by Phase 6 closure.
