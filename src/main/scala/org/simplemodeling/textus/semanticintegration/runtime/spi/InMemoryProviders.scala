@@ -21,7 +21,7 @@ private final case class InMemoryRebuildRequest(
 /*
  * @since   May. 15, 2026
  *  version May. 20, 2026
- * @version Jul. 16, 2026
+ * @version Jul. 21, 2026
  * @author  ASAMI, Tomoharu
  */
 final class InMemoryRdfDbProvider(
@@ -83,7 +83,8 @@ final class InMemoryRdfDbProvider(
     Consequence.success(ProviderDatasetInventory(
       datasetid,
       recordids,
-      dataset.concepts.size + dataset.relations.size
+      dataset.concepts.size + dataset.relations.size,
+      dataset.metadata
     ))
   }
 
@@ -380,7 +381,8 @@ final class InMemoryVectorDbProvider private[semanticintegration] (
     Consequence.success(ProviderDatasetInventory(
       datasetid,
       dataset.documents.map(_.documentId).distinct.sorted,
-      _dataset_chunks.getOrElse(datasetid, Vector.empty).size
+      _dataset_chunks.getOrElse(datasetid, Vector.empty).size,
+      dataset.metadata
     ))
   }
 
@@ -765,7 +767,7 @@ final class InMemoryVectorDbProvider private[semanticintegration] (
       builder ++= batches.next().flatMap { document =>
         _chunk(
           SemanticSource(
-            sourceId = dataset.datasetId,
+            sourceId = document.sourceId.getOrElse(dataset.datasetId),
             title = document.title,
             uri = document.uri,
             content = document.content,

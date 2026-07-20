@@ -21,7 +21,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 16, 2026
+ * @version Jul. 21, 2026
  * @author  ASAMI, Tomoharu
  */
 class ProviderDatasetLifecycleSpec
@@ -126,8 +126,10 @@ class ProviderDatasetLifecycleSpec
         ))
         val dataset = VectorDataset(
           datasetId = "urn:textus:sie:bok-components:knowledgehub",
+          metadata = Some("{\"generation\":\"1\"}"),
           documents = Vector(VectorDocument(
             documentId = "bok-component-textus-account",
+            sourceId = Some("catalog-source"),
             title = Some("Textus Account"),
             uri = Some("https://example.com/components/textus-account"),
             content = "Reusable account signup capability",
@@ -149,6 +151,8 @@ class ProviderDatasetLifecycleSpec
         removed.recordCount shouldBe 1
         replacebody should include("\"datasetId\":\"urn:textus:sie:bok-components:knowledgehub\"")
         replacebody should include("\"documentId\":\"bok-component-textus-account\"")
+        replacebody should include("\"sourceId\":\"catalog-source\"")
+        replacebody should include("\"metadata\":\"{\\\"generation\\\":\\\"1\\\"}\"")
         rebuildbody should include("\"sourceId\":\"urn:textus:sie:bok-components:knowledgehub\"")
         rebuildbody should include("\"chunkSize\":120")
         rebuildbody should include("\"overlap\":0")

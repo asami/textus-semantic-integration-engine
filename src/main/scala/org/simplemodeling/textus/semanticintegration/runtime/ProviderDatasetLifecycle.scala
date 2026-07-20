@@ -2,6 +2,7 @@ package org.simplemodeling.textus.semanticintegration.runtime
 
 import org.goldenport.Consequence
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
+  ProviderInvocation,
   ProviderMutationResult,
   RdfDataset,
   VectorDataset
@@ -9,7 +10,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   Jul. 15, 2026
- * @version Jul. 16, 2026
+ * @version Jul. 21, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class ProviderDatasetLifecycleResult(
@@ -43,6 +44,20 @@ object ProviderDatasetLifecycle {
       )
     }
 
+  private[semanticintegration] def replace(
+    runtime: SemanticIntegrationRuntime,
+    invocation: ProviderInvocation,
+    rdfdataset: RdfDataset,
+    vectordataset: VectorDataset
+  ): Consequence[ProviderDatasetLifecycleResult] =
+    _validate_dataset_ids(rdfdataset.datasetId, vectordataset.datasetId).map { datasetid =>
+      _result(
+        datasetid,
+        _capture(datasetid, "rdf", runtime.replaceRdfDataset(invocation, rdfdataset)),
+        _capture(datasetid, "vector", runtime.replaceVectorDataset(invocation, vectordataset))
+      )
+    }
+
   def remove(
     runtime: SemanticIntegrationRuntime,
     datasetid: String
@@ -54,6 +69,20 @@ object ProviderDatasetLifecycle {
         datasetid,
         _capture(datasetid, "rdf", runtime.removeRdfDataset(datasetid)),
         _capture(datasetid, "vector", runtime.removeVectorDataset(datasetid))
+      ))
+
+  private[semanticintegration] def remove(
+    runtime: SemanticIntegrationRuntime,
+    invocation: ProviderInvocation,
+    datasetid: String
+  ): Consequence[ProviderDatasetLifecycleResult] =
+    if (datasetid.trim.isEmpty)
+      Consequence.stateInvalid("Provider dataset ID must not be empty")
+    else
+      Consequence.success(_result(
+        datasetid,
+        _capture(datasetid, "rdf", runtime.removeRdfDataset(invocation, datasetid)),
+        _capture(datasetid, "vector", runtime.removeVectorDataset(invocation, datasetid))
       ))
 
   private def _validate_dataset_ids(

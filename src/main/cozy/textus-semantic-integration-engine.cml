@@ -395,6 +395,80 @@ ComponentReferenceLookupResponse
 
 Return one CAR or SAR existence reference suitable for handoff to textus-cbd-support. Pass the kind returned by search when CAR and SAR share a name and version.
 
+## KnowledgeFederation
+
+### DESCRIPTION
+
+KnowledgeFederation provides provider-neutral source-owned dataset lifecycle operations for knowledge domain components. These operations are component APIs and are not MCP Ready.
+
+### OPERATION
+
+#### replaceDataset
+
+##### TYPE
+
+COMMAND
+
+##### INPUT
+
+###### TYPE
+
+FederationDatasetReplacementRequest
+
+##### OUTPUT
+
+###### TYPE
+
+FederationDatasetResponse
+
+##### DESCRIPTION
+
+Replace one complete source generation across the applicable RDF and Vector providers without exposing provider configuration.
+
+#### removeDataset
+
+##### TYPE
+
+COMMAND
+
+##### INPUT
+
+###### TYPE
+
+FederationDatasetRemovalRequest
+
+##### OUTPUT
+
+###### TYPE
+
+FederationDatasetResponse
+
+##### DESCRIPTION
+
+Remove one source-owned dataset from every applicable provider.
+
+#### inspectDataset
+
+##### TYPE
+
+QUERY
+
+##### INPUT
+
+###### TYPE
+
+FederationDatasetInspectionRequest
+
+##### OUTPUT
+
+###### TYPE
+
+FederationDatasetResponse
+
+##### DESCRIPTION
+
+Inspect provider-neutral ownership, generation, counts, and aggregate dataset state.
+
 ## Mcp
 
 ### DESCRIPTION
@@ -803,6 +877,70 @@ Import, validate, resolve, confirm, publish, and optionally materialize one pape
 |------|------|--------------|
 | value | string | 1 |
 
+## FederationGeneration
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## FederationAssertionId
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## FederationStatementTerm
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## FederationObjectType
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## FederationEvidenceId
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## FederationSourceVersion
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## FederationObservedAt
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## FederationFreshness
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
 ## BokMatchKind
 
 ### ATTRIBUTE
@@ -979,6 +1117,36 @@ Input command for scoped or full index rebuild.
 | sourceId | string | ? |
 | chunkSize | int | ? |
 | overlap | int | ? |
+
+## FederationDatasetReplacementRequest
+
+### DESCRIPTION
+
+One complete provider-neutral source generation supplied by a knowledge domain component.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| datasetId | string | 1 |
+| sourceId | string | 1 |
+| generation | string | 1 |
+| documents | FederatedDocument | * |
+| assertions | FederatedAssertion | * |
+| evidence | FederatedEvidence | * |
+
+## FederationDatasetRemovalRequest
+
+### DESCRIPTION
+
+Identity of one source-owned federation dataset to remove.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| datasetId | string | 1 |
+| sourceId | string | 1 |
 
 ## CancelRebuildRequest
 
@@ -1177,6 +1345,19 @@ Input query identifying one previously submitted rebuild job.
 |------|------|--------------|
 | jobId | string | 1 |
 
+## FederationDatasetInspectionRequest
+
+### DESCRIPTION
+
+Identity of one source-owned federation dataset to inspect.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| datasetId | string | 1 |
+| sourceId | string | 1 |
+
 ## BokTermSearchRequest
 
 ### DESCRIPTION
@@ -1319,6 +1500,28 @@ Output response for runtime status.
 | detail | string | ? |
 | knowledgeSpaceState | string | ? |
 | knowledgeCounts | KnowledgeCounts | ? |
+
+## FederationDatasetResponse
+
+### DESCRIPTION
+
+Provider-neutral ownership, generation, record counts, provider outcomes, and aggregate state for one federation dataset.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| datasetId | string | 1 |
+| sourceId | string | 1 |
+| generation | string | ? |
+| state | string | 1 |
+| documentCount | int | 1 |
+| assertionCount | int | 1 |
+| evidenceCount | int | 1 |
+| rdfStatus | string | 1 |
+| vectorStatus | string | 1 |
+| failedProviders | string | * |
+| detail | string | ? |
 
 ## BokTermSearchResponse
 
@@ -1524,6 +1727,59 @@ Compact CNCF KnowledgeSpace / KnowledgeFrame materialization counts.
 | factCount | int | 1 |
 | entityBindingCount | int | 1 |
 | tagBindingCount | int | 1 |
+
+## FederatedDocument
+
+### DESCRIPTION
+
+Provider-neutral textual record supplied by a knowledge domain component.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| id | SemanticDocumentId | 1 |
+| sourceId | SemanticSourceId | 1 |
+| title | SemanticTitle | ? |
+| uri | SemanticUri | ? |
+| content | SemanticContent | 1 |
+| mediaType | SemanticMediaType | ? |
+| metadata | SemanticMetadata | ? |
+| evidenceIds | FederationEvidenceId | * |
+
+## FederatedAssertion
+
+### DESCRIPTION
+
+Provider-neutral subject, predicate, and object statement supplied by a knowledge domain component.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| id | FederationAssertionId | 1 |
+| subject | FederationStatementTerm | 1 |
+| predicate | FederationStatementTerm | 1 |
+| objectValue | FederationStatementTerm | 1 |
+| objectType | FederationObjectType | ? |
+| metadata | SemanticMetadata | ? |
+| evidenceIds | FederationEvidenceId | * |
+
+## FederatedEvidence
+
+### DESCRIPTION
+
+Attributable source evidence referenced by federated documents and assertions.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| id | FederationEvidenceId | 1 |
+| uri | SemanticUri | 1 |
+| sourceVersion | FederationSourceVersion | ? |
+| observedAt | FederationObservedAt | ? |
+| freshness | FederationFreshness | ? |
 
 ## BokTermReference
 

@@ -18,7 +18,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 /*
  * @since   May. 15, 2026
  *  version May. 20, 2026
- * @version Jul. 16, 2026
+ * @version Jul. 21, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class FusekiRdfDbConfig(
@@ -171,7 +171,8 @@ final class FusekiRdfDbProvider private[semanticintegration] (
     val graph = _dataset_iri(dataset.datasetId)
     val triples = (
       dataset.concepts.flatMap(_concept_triples_vector) ++
-        dataset.relations.map(_relation_triple)
+        dataset.relations.map(_relation_triple) ++
+        dataset.metadata.toVector.map(_dataset_metadata_triple(dataset.datasetId, _))
     ).mkString(" ")
     val delete = s"DELETE WHERE { GRAPH <$graph> { ?s ?p ?o . } }"
     val update =
@@ -216,11 +217,17 @@ final class FusekiRdfDbProvider private[semanticintegration] (
     datasetid: String
   ): Consequence[ProviderDatasetInventory] = {
     val graph = _dataset_iri(datasetid)
+    val manifest = _dataset_manifest_iri(datasetid)
     val sparql =
-      s"SELECT DISTINCT ?id WHERE { GRAPH <$graph> { ?id ?p ?o . } } ORDER BY ?id"
+      s"SELECT DISTINCT ?id ?metadata WHERE { GRAPH <$graph> { " +
+        s"{ ?id ?p ?o . FILTER (?id != <$manifest>) } UNION " +
+        s"{ <$manifest> <urn:textus:sie:dataset-metadata> ?metadata . } " +
+        "} } ORDER BY ?id"
     _sparql(invocation, sparql).map { json =>
-      val recordids = _bindings(json).flatMap(_binding_value(_, "id")).distinct.sorted
-      ProviderDatasetInventory(datasetid, recordids, recordids.size)
+      val bindings = _bindings(json)
+      val recordids = bindings.flatMap(_binding_value(_, "id")).distinct.sorted
+      val metadata = bindings.flatMap(_binding_value(_, "metadata")).headOption
+      ProviderDatasetInventory(datasetid, recordids, recordids.size, metadata)
     }
   }
 
@@ -353,6 +360,12 @@ final class FusekiRdfDbProvider private[semanticintegration] (
 
   private def _relation_triple(relation: RdfRelation): String =
     s"<${_iri(relation.subject)}> <${_iri(relation.predicate)}> <${_iri(relation.target)}> ."
+
+  private def _dataset_metadata_triple(datasetid: String, metadata: String): String =
+    s"<${_dataset_manifest_iri(datasetid)}> <urn:textus:sie:dataset-metadata> \"${_sparql_string(metadata)}\" ."
+
+  private def _dataset_manifest_iri(datasetid: String): String =
+    s"${_dataset_iri(datasetid)}:manifest"
 
   private def _dataset_iri(datasetid: String): String =
     if (datasetid.startsWith("http://") || datasetid.startsWith("https://") || datasetid.startsWith("urn:"))
@@ -797,6 +810,7 @@ final class ChromaVectorDbProvider private[semanticintegration] (
         "datasets/replace",
         Json.obj(
           "datasetId" -> Json.fromString(dataset.datasetId),
+          "metadata" -> dataset.metadata.map(Json.fromString).getOrElse(Json.Null),
           "chunkSize" -> indexing.map(x => Json.fromInt(x.chunkSize)).getOrElse(Json.Null),
           "overlap" -> indexing.map(x => Json.fromInt(x.overlap)).getOrElse(Json.Null),
           "maximumDocumentCharacters" -> indexing
@@ -820,6 +834,7 @@ final class ChromaVectorDbProvider private[semanticintegration] (
           "documents" -> Json.fromValues(dataset.documents.map { document =>
             Json.obj(
               "documentId" -> Json.fromString(document.documentId),
+              "sourceId" -> document.sourceId.map(Json.fromString).getOrElse(Json.Null),
               "title" -> document.title.map(Json.fromString).getOrElse(Json.Null),
               "uri" -> document.uri.map(Json.fromString).getOrElse(Json.Null),
               "content" -> Json.fromString(document.content),
@@ -887,7 +902,8 @@ final class ChromaVectorDbProvider private[semanticintegration] (
             case Right(documentids) => Consequence.success(ProviderDatasetInventory(
               datasetid,
               documentids.distinct.sorted,
-              cursor.downField("recordCount").as[Int].getOrElse(0)
+              cursor.downField("recordCount").as[Int].getOrElse(0),
+              cursor.downField("metadata").as[Option[String]].getOrElse(None)
             ))
             case Left(error) => Consequence.operationInvalid(
               s"Chroma dataset inspection document IDs are invalid: ${error.getMessage}"

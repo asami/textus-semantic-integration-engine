@@ -75,6 +75,7 @@ def replace_dataset(
     embedder: Callable[[str], List[float]],
     embedding_batch_size: int = 128,
     capacity: Optional[VectorCapacityContract] = None,
+    dataset_metadata: Optional[str] = None,
 ) -> int:
     effectivecapacity = capacity or VectorCapacityContract()
     ids: List[str] = []
@@ -103,7 +104,8 @@ def replace_dataset(
             texts.append(text)
             metadatas.append({
                 "datasetId": dataset_id,
-                "sourceId": dataset_id,
+                "sourceId": document.get("sourceId") or dataset_id,
+                "datasetMetadata": dataset_metadata or "",
                 "documentId": document_id,
                 "title": document.get("title") or document_id,
                 "uri": document.get("uri") or "",
@@ -176,10 +178,16 @@ def dataset_inventory(collection: Any, dataset_id: str) -> Dict[str, Any]:
         for metadata in metadatas
         if metadata and metadata.get("documentId")
     })
+    dataset_metadata = next((
+        metadata.get("datasetMetadata")
+        for metadata in metadatas
+        if metadata and metadata.get("datasetMetadata")
+    ), None)
     return {
         "datasetId": dataset_id,
         "documentIds": document_ids,
         "recordCount": len(ids),
+        "metadata": dataset_metadata,
     }
 
 

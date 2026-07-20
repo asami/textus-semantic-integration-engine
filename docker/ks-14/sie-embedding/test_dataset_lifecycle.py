@@ -136,6 +136,7 @@ class DatasetLifecycleTest(unittest.TestCase):
                 "datasetId": "urn:textus:sie:bok-components:knowledgehub",
                 "documentIds": ["stale-document"],
                 "recordCount": 2,
+                "metadata": None,
             },
             inventory,
         )

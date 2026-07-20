@@ -43,9 +43,9 @@ Closure condition:
 
 ## Generic SIE Federation Surface
 
-- [ ] `P6-10` The generic component contract is represented in canonical CML
+- [x] `P6-10` The generic component contract is represented in canonical CML
   and generated CAR ABI without exposing concrete provider SPI types.
-- [ ] `P6-11` SIE runtime executes generic publication and retrieval through the
+- [x] `P6-11` SIE runtime executes generic publication and retrieval through the
   new component boundary while preserving provider selection and lifecycle.
 - [ ] `P6-12` Generic evidence, provenance, freshness, score, source identity,
   replacement, and degraded-status semantics have executable specifications.

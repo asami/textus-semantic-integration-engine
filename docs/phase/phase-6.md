@@ -3,8 +3,8 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Implement the canonical generic SIE component surface for
-  `P6-10` through `P6-14`.
+- Current step: Complete generic federation failure/lifecycle specifications and
+  the full non-BoK fixture for `P6-12` and `P6-13`.
 - Update rule: Update this block when the active subphase changes, an item in
   `phase-6-checklist.md` changes, or verification evidence is recorded.
 - Closure basis: This phase is CLOSED only when every item in
@@ -117,3 +117,53 @@ Boundary correction recorded on 2026-07-21 JST:
   `HtmlSiteIndexerSpec`, and provider administration specifications confirm the
   optional HTML path is source-agnostic, explicit, non-MCP, and independent of
   default metadata-only BoK ingestion.
+
+Generic component baseline recorded on 2026-07-21 JST:
+
+- Canonical CML now defines non-MCP `KnowledgeFederation.replaceDataset`,
+  `removeDataset`, and `inspectDataset` operations with typed document,
+  assertion, evidence, request, and response models. Generated ABI inspection
+  confirms all three operations and contains no provider SPI type.
+- Handwritten ActionCalls validate the generic records, resolve providers and
+  policy through the CNCF execution context, and coordinate source-owned RDF
+  and Vector replacement/removal/inspection through the established lifecycle.
+- In-memory retrieval preserves the domain source ID and embeds attributable
+  evidence URI, version, observed-time, and freshness fields in structured
+  provider metadata.
+- `testOnly ComponentFactorySpec ProviderDatasetLifecycleCoordinationSpec`
+  passed 43 tests in two suites. It covers the generated service, complete
+  replacement, inspection, source-scoped non-BoK retrieval, evidence transport,
+  removal, non-MCP policy, and existing provider coordination checks.
+- `cozyBuildCAR` produced
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+- The declared Cozy `0.3.0-SNAPSHOT` artifact route currently fails before CML
+  parsing with a `simplemodeling-model OperationField` binary-linkage error.
+  Validation used the supported launcher override
+  `COZY_RUNTIME_DEV_DIR=/Users/asami/src/dev2025/cozy`, whose current source
+  runtime generated 64 Scala sources successfully. Normal artifact-route repair
+  remains required before Phase 6 closure.
+
+Federation baseline review fixes recorded on 2026-07-21 JST:
+
+- Dataset source ownership, generation, logical content digest, expected record
+  identities, and counts are stored as one provider-neutral manifest in both
+  provider projections. A fresh federation runtime wrapper reconstructs state
+  from provider inventory rather than process-local memory.
+- Inspection compares RDF and Vector inventory identities and manifests with the
+  expected generation. Missing or externally changed projections are reported
+  as `degraded` or `unavailable`, not stale `complete` state.
+- The Chroma adapter and KS-14 embedding service preserve document `sourceId`
+  and dataset manifest metadata through replacement and inspection. Fuseki
+  persists the same manifest in the source-owned named graph.
+- Federation CML value attributes use nominal semantic datatypes; normal CAR
+  lint no longer reports raw-string value warnings.
+- `testOnly KnowledgeFederationRuntimeSpec ComponentFactorySpec
+  ProviderDatasetLifecycleSpec ProviderDatasetLifecycleCoordinationSpec` passed
+  48 tests in four suites. The KS-14 dataset lifecycle Python suite passed four
+  tests.
+- Complete `sbt --batch test cozyBuildCAR` validation passed 183 tests in 33
+  suites, reused 72 generated Scala sources, and rebuilt
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+- Review confirmed that private class names remain UpperCamelCase under the
+  class-name rule; underscore naming applies to private methods and values, whose
+  touched-file scan passed.

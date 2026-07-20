@@ -99,6 +99,7 @@ class RebuildRequest(CapacityRequest):
 
 class VectorDocumentRequest(StrictRequest):
     documentId: str
+    sourceId: Optional[str] = None
     title: Optional[str] = None
     uri: Optional[str] = None
     content: str
@@ -107,6 +108,7 @@ class VectorDocumentRequest(StrictRequest):
 
 class DatasetReplaceRequest(CapacityRequest):
     datasetId: str
+    metadata: Optional[str] = None
     documents: List[VectorDocumentRequest]
     embedding: Optional[EmbeddingRequest] = None
 
@@ -308,6 +310,7 @@ def replace_document_dataset(collection: str, req: DatasetReplaceRequest):
         _embed,
         accepted.request_batch_size,
         capacity,
+        req.metadata,
     )
     providerids, providermetadatas = collection_records(col)
     return {

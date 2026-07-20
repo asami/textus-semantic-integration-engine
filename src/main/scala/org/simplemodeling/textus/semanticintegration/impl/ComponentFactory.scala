@@ -26,6 +26,7 @@ import io.circe.{Json, JsonObject}
 import io.circe.parser.parse
 import org.simplemodeling.textus.semanticintegration.{SemanticIntegrationEngineComponent, SemanticIntegrationPrimaryComponent}
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.InformationImportService
+import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.KnowledgeFederationService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.KnowledgeStoreAdminService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.McpService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.SemanticRetrievalService
@@ -56,10 +57,16 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
   BokTermStatement,
   FusekiInitializationConfig,
   FusekiStoreInitializer,
+  FederatedAssertion,
+  FederatedDocument,
+  FederatedEvidence,
+  FederationDatasetReplacement,
+  FederationDatasetResult,
   HtmlSiteIndexConfig,
   HtmlSiteIndexer,
   InformationKnowledgeEngineProvider,
   KnowledgeMaterializationResult,
+  KnowledgeFederationRuntime,
   KnowledgeProjection,
   SemanticChunk,
   SemanticHttp,
@@ -92,7 +99,7 @@ import org.simplemodeling.textus.scraper.api.TextusScraperApi
 /*
  * @since   May. 15, 2026
  *  version Jun. 28, 2026
- * @version Jul. 20, 2026
+ * @version Jul. 21, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ComponentFactory private[semanticintegration] (
@@ -106,6 +113,7 @@ final class ComponentFactory private[semanticintegration] (
   private val _config = config
   private lazy val _runtime = SemanticIntegrationRuntime.create(_config)
   private val _provider_runtimes = mutable.Map.empty[SemanticRuntimeConfig, SemanticIntegrationRuntime]
+  private val _federation_runtimes = mutable.Map.empty[SemanticIntegrationRuntime, KnowledgeFederationRuntime]
   private val _component_catalog = new BokComponentCatalog()
   private val _term_catalog = new BokTermCatalog()
   private val _missing_provider_config = "\u0000"
@@ -369,6 +377,9 @@ final class ComponentFactory private[semanticintegration] (
   override val SemanticRetrieval: SemanticIntegrationEngineComponent.SemanticRetrievalServiceFactory =
     SemanticRetrievalServiceFactoryImpl()
 
+  override val KnowledgeFederation: SemanticIntegrationEngineComponent.KnowledgeFederationServiceFactory =
+    KnowledgeFederationServiceFactoryImpl()
+
   override val Mcp: SemanticIntegrationEngineComponent.McpServiceFactory =
     McpServiceFactoryImpl()
 
@@ -490,6 +501,29 @@ final class ComponentFactory private[semanticintegration] (
       McpCallToolActionCallImpl(core, action)
   }
 
+  private final class KnowledgeFederationServiceFactoryImpl
+    extends SemanticIntegrationEngineComponent.KnowledgeFederationServiceFactory {
+    import KnowledgeFederationService.*
+
+    override def createReplaceDatasetActionCall(
+      core: ActionCall.Core,
+      action: FederationDatasetReplacementRequest
+    ): ReplaceDatasetActionCall =
+      ReplaceFederationDatasetActionCallImpl(core, action)
+
+    override def createRemoveDatasetActionCall(
+      core: ActionCall.Core,
+      action: FederationDatasetRemovalRequest
+    ): RemoveDatasetActionCall =
+      RemoveFederationDatasetActionCallImpl(core, action)
+
+    override def createInspectDatasetActionCall(
+      core: ActionCall.Core,
+      action: FederationDatasetInspectionRequest
+    ): InspectDatasetActionCall =
+      InspectFederationDatasetActionCallImpl(core, action)
+  }
+
   private final class KnowledgeStoreAdminServiceFactoryImpl
     extends SemanticIntegrationEngineComponent.KnowledgeStoreAdminServiceFactory {
     import KnowledgeStoreAdminService.*
@@ -557,6 +591,55 @@ final class ComponentFactory private[semanticintegration] (
             "status" -> status
           ))
         }
+      }
+  }
+
+  private final case class ReplaceFederationDatasetActionCallImpl(
+    core: ActionCall.Core,
+    override val action: KnowledgeFederationService.FederationDatasetReplacementRequest
+  ) extends KnowledgeFederationService.ReplaceDatasetActionCall with ProviderActionCallSupport {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        for {
+          replacement <- _federation_replacement(action.record)
+          runtime <- provider_runtime_c
+          result <- _federation_runtime(runtime).replaceDataset(
+            provider_invocation,
+            replacement
+          )
+        } yield OperationResponse(_federation_response_record(result))
+      }
+  }
+
+  private final case class RemoveFederationDatasetActionCallImpl(
+    core: ActionCall.Core,
+    override val action: KnowledgeFederationService.FederationDatasetRemovalRequest
+  ) extends KnowledgeFederationService.RemoveDatasetActionCall with ProviderActionCallSupport {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        provider_runtime_c.flatMap { runtime =>
+          _federation_runtime(runtime).removeDataset(
+            provider_invocation,
+            _required_string(action.record, "datasetId"),
+            _required_string(action.record, "sourceId")
+          )
+        }.map(x => OperationResponse(_federation_response_record(x)))
+      }
+  }
+
+  private final case class InspectFederationDatasetActionCallImpl(
+    core: ActionCall.Core,
+    override val action: KnowledgeFederationService.FederationDatasetInspectionRequest
+  ) extends KnowledgeFederationService.InspectDatasetActionCall with ProviderActionCallSupport {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        provider_runtime_c.flatMap { runtime =>
+          _federation_runtime(runtime).inspectDataset(
+            provider_invocation,
+            _required_string(action.record, "datasetId"),
+            _required_string(action.record, "sourceId")
+          )
+        }.map(x => OperationResponse(_federation_response_record(x)))
       }
   }
 
@@ -2004,9 +2087,111 @@ final class ComponentFactory private[semanticintegration] (
     })
 
   private def _string_vector(record: Record, key: String): Vector[String] =
-    _optional_string(record, key).toVector.flatMap { value =>
-      value.split("[,\n]").toVector.map(_.trim).filter(_.nonEmpty)
+    record.getStringVector(key).getOrElse(
+      _optional_string(record, key).toVector.flatMap { value =>
+        value.split("[,\n]").toVector.map(_.trim).filter(_.nonEmpty)
+      }
+    )
+
+  private def _federation_replacement(
+    record: Record
+  ): Consequence[FederationDatasetReplacement] =
+    for {
+      documents <- _record_values(record, "documents").flatMap(
+        _traverse_records(_, _federated_document)
+      )
+      assertions <- _record_values(record, "assertions").flatMap(
+        _traverse_records(_, _federated_assertion)
+      )
+      evidence <- _record_values(record, "evidence").flatMap(
+        _traverse_records(_, _federated_evidence)
+      )
+    } yield FederationDatasetReplacement(
+      _required_string(record, "datasetId"),
+      _required_string(record, "sourceId"),
+      _required_string(record, "generation"),
+      documents,
+      assertions,
+      evidence
+    )
+
+  private def _record_values(
+    record: Record,
+    key: String
+  ): Consequence[Vector[Record]] =
+    record.getVector(key).getOrElse(Vector.empty).foldLeft(
+      Consequence.success(Vector.empty[Record])
+    ) { (z, value) =>
+      z.flatMap { records =>
+        value match {
+          case x: Record => Consequence.success(records :+ x)
+          case _ => Consequence.stateInvalid(
+            s"Federation $key must contain structured records"
+          )
+        }
+      }
     }
+
+  private def _traverse_records[A](
+    records: Vector[Record],
+    f: Record => Consequence[A]
+  ): Consequence[Vector[A]] =
+    records.foldLeft(Consequence.success(Vector.empty[A])) { (z, record) =>
+      z.flatMap(xs => f(record).map(xs :+ _))
+    }
+
+  private def _federated_document(record: Record): Consequence[FederatedDocument] =
+    Consequence.success(FederatedDocument(
+      _required_string(record, "id"),
+      _required_string(record, "sourceId"),
+      _optional_string(record, "title"),
+      _optional_string(record, "uri"),
+      _required_string(record, "content"),
+      _optional_string(record, "mediaType"),
+      _optional_string(record, "metadata"),
+      _string_vector(record, "evidenceIds")
+    ))
+
+  private def _federated_assertion(record: Record): Consequence[FederatedAssertion] =
+    Consequence.success(FederatedAssertion(
+      _required_string(record, "id"),
+      _required_string(record, "subject"),
+      _required_string(record, "predicate"),
+      _required_string(record, "objectValue"),
+      _optional_string(record, "objectType"),
+      _optional_string(record, "metadata"),
+      _string_vector(record, "evidenceIds")
+    ))
+
+  private def _federated_evidence(record: Record): Consequence[FederatedEvidence] =
+    Consequence.success(FederatedEvidence(
+      _required_string(record, "id"),
+      _required_string(record, "uri"),
+      _optional_string(record, "sourceVersion"),
+      _optional_string(record, "observedAt"),
+      _optional_string(record, "freshness")
+    ))
+
+  private def _federation_response_record(result: FederationDatasetResult): Record =
+    Record.dataAuto(
+      "datasetId" -> result.datasetId,
+      "sourceId" -> result.sourceId,
+      "generation" -> result.generation,
+      "state" -> result.state,
+      "documentCount" -> result.documentCount,
+      "assertionCount" -> result.assertionCount,
+      "evidenceCount" -> result.evidenceCount,
+      "rdfStatus" -> result.rdfStatus,
+      "vectorStatus" -> result.vectorStatus,
+      "failedProviders" -> result.failedProviders,
+      "detail" -> result.detail
+    )
+
+  private def _federation_runtime(
+    runtime: SemanticIntegrationRuntime
+  ): KnowledgeFederationRuntime = this.synchronized {
+    _federation_runtimes.getOrElseUpdate(runtime, KnowledgeFederationRuntime(runtime))
+  }
 
   private def _runtime_for_provider_configuration(
     properties: Map[String, String]

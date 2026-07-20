@@ -33,7 +33,7 @@ import org.simplemodeling.textus.scraper.value.{FetchPageRequest, FetchPageResul
 /*
  * @since   May. 18, 2026
  *  version Jun. 28, 2026
- * @version Jul. 17, 2026
+ * @version Jul. 21, 2026
  * @author  ASAMI, Tomoharu
  */
 class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVocabulary {
@@ -88,12 +88,14 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         When("the generated service accessors are used")
         val semanticretrieval = factory.SemanticRetrieval
+        val knowledgefederation = factory.KnowledgeFederation
         val mcp = factory.Mcp
         val knowledgestoreadmin = factory.KnowledgeStoreAdmin
         val informationimport = factory.InformationImport
 
         Then("each SIE service boundary is available independently")
         semanticretrieval should not be null
+        knowledgefederation should not be null
         mcp should not be null
         knowledgestoreadmin should not be null
         informationimport should not be null
@@ -107,6 +109,11 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         val termready = component.isMcpReady("SemanticRetrieval", "searchTerms")
         val referenceready = component.isMcpReady("SemanticRetrieval", "searchComponentReferences")
         val mutationready = component.isMcpReady("SemanticRetrieval", "registerSource")
+        val federationready = Vector(
+          "replaceDataset",
+          "removeDataset",
+          "inspectDataset"
+        ).map(component.isMcpReady("KnowledgeFederation", _))
         val lifecyclereadiness = Vector(
           "getRebuildStatus",
           "cancelRebuild",
@@ -118,6 +125,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         termready shouldBe true
         referenceready shouldBe true
         mutationready shouldBe false
+        all(federationready) shouldBe false
         all(lifecyclereadiness) shouldBe false
         facadeready shouldBe false
       }
@@ -133,6 +141,123 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         names should contain_operation("getRebuildStatus")
         names should contain_operation("cancelRebuild")
         names should contain_operation("retryRebuild")
+      }
+
+      "publish a provider-neutral federation lifecycle as component operations" in {
+        import SemanticIntegrationEngineComponent.KnowledgeFederationService.*
+
+        Given("one complete non-BoK source generation and an in-memory component runtime")
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+        val execution = new HttpExecution().context
+        val datasetid = "urn:test:federation:documentation"
+        val sourceid = "documentation-source"
+        val replacement = FederationDatasetReplacementRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "datasetId" -> datasetid,
+            "sourceId" -> sourceid,
+            "generation" -> "generation-1",
+            "documents" -> Vector(Record.dataAuto(
+              "id" -> "document-1",
+              "sourceId" -> sourceid,
+              "title" -> "Federation Runtime",
+              "uri" -> "https://example.com/federation-runtime",
+              "content" -> "A federation runtime isolates domain knowledge from storage providers.",
+              "mediaType" -> "text/plain",
+              "metadata" -> "{\"category\":\"architecture\"}",
+              "evidenceIds" -> Vector("evidence-1")
+            )),
+            "assertions" -> Vector(Record.dataAuto(
+              "id" -> "assertion-1",
+              "subject" -> "urn:example:federation-runtime",
+              "predicate" -> "urn:example:isolates",
+              "objectValue" -> "urn:example:provider",
+              "evidenceIds" -> Vector("evidence-1")
+            )),
+            "evidence" -> Vector(Record.dataAuto(
+              "id" -> "evidence-1",
+              "uri" -> "https://example.com/federation-runtime",
+              "sourceVersion" -> "1"
+            ))
+          )
+        )
+        val replacecore = ActionCall.Core(replacement, execution, Some(component), None)
+
+        When("the generated replacement ActionCall executes and the dataset is inspected")
+        val replaced = factory.KnowledgeFederation
+          .createReplaceDatasetActionCall(replacecore, replacement)
+          .execute()
+          .toOption
+          .get
+          .asInstanceOf[OperationResponse.RecordResponse]
+          .record
+        val inspection = FederationDatasetInspectionRequest.unsafeForTest(
+          null,
+          Record.dataAuto("datasetId" -> datasetid, "sourceId" -> sourceid)
+        )
+        val inspectcore = ActionCall.Core(inspection, execution, Some(component), None)
+        val inspected = factory.KnowledgeFederation
+          .createInspectDatasetActionCall(inspectcore, inspection)
+          .execute()
+          .toOption
+          .get
+          .asInstanceOf[OperationResponse.RecordResponse]
+          .record
+
+        Then("the generated component boundary reports provider-neutral ownership and counts")
+        replaced.getString("state") shouldBe Some("complete")
+        replaced.getInt("documentCount") shouldBe Some(1)
+        replaced.getInt("assertionCount") shouldBe Some(1)
+        replaced.getInt("evidenceCount") shouldBe Some(1)
+        inspected.getString("generation") shouldBe Some("generation-1")
+        inspected.getString("rdfStatus") shouldBe Some("ready")
+        inspected.getString("vectorStatus") shouldBe Some("ready")
+
+        When("generic retrieval is scoped by the domain source identity")
+        val query = SemanticIntegrationEngineComponent.SemanticRetrievalService.SemanticQueryRequest
+          .unsafeForTest(
+            null,
+            Record.dataAuto(
+              "text" -> "isolates storage providers",
+              "sourceId" -> sourceid,
+              "limit" -> 3
+            )
+          )
+        val querycore = ActionCall.Core(query, execution, Some(component), None)
+        val queried = factory.SemanticRetrieval
+          .createQueryActionCall(querycore, query)
+          .execute()
+          .toOption
+          .get
+          .asInstanceOf[OperationResponse.RecordResponse]
+          .record
+        val chunks = queried.getVector("results").get.collect { case x: Record => x }
+
+        Then("retrieval preserves source identity and attributable evidence metadata")
+        chunks should have size 1
+        chunks.head.getString("sourceId") shouldBe Some(sourceid)
+        chunks.head.getString("metadata").get should include("https://example.com/federation-runtime")
+
+        When("the generated removal ActionCall removes the same owned dataset")
+        val removal = FederationDatasetRemovalRequest.unsafeForTest(
+          null,
+          Record.dataAuto("datasetId" -> datasetid, "sourceId" -> sourceid)
+        )
+        val removecore = ActionCall.Core(removal, execution, Some(component), None)
+        val removed = factory.KnowledgeFederation
+          .createRemoveDatasetActionCall(removecore, removal)
+          .execute()
+          .toOption
+          .get
+          .asInstanceOf[OperationResponse.RecordResponse]
+          .record
+
+        Then("both provider projections are removed without publishing an MCP tool")
+        removed.getString("state") shouldBe Some("complete")
+        component.isMcpReady("KnowledgeFederation", "replaceDataset") shouldBe false
+        component.isMcpReady("KnowledgeFederation", "removeDataset") shouldBe false
+        component.isMcpReady("KnowledgeFederation", "inspectDataset") shouldBe false
       }
 
       "project SIE knowledge tools separately from CBD detail tools" in {

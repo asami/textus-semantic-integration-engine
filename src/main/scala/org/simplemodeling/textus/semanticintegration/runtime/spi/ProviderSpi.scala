@@ -12,7 +12,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.{
 /*
  * @since   May. 15, 2026
  *  version May. 20, 2026
- * @version Jul. 16, 2026
+ * @version Jul. 21, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class ProviderStatus(
@@ -64,7 +64,8 @@ final case class RdfRelation(
 final case class RdfDataset(
   datasetId: String,
   concepts: Vector[RdfConcept],
-  relations: Vector[RdfRelation]
+  relations: Vector[RdfRelation],
+  metadata: Option[String] = None
 )
 
 final case class VectorDocument(
@@ -72,12 +73,14 @@ final case class VectorDocument(
   title: Option[String],
   uri: Option[String],
   content: String,
-  metadata: Option[String]
+  metadata: Option[String],
+  sourceId: Option[String] = None
 )
 
 final case class VectorDataset(
   datasetId: String,
-  documents: Vector[VectorDocument]
+  documents: Vector[VectorDocument],
+  metadata: Option[String] = None
 )
 
 final case class ProviderMutationResult(
@@ -90,7 +93,8 @@ final case class ProviderMutationResult(
 final case class ProviderDatasetInventory(
   datasetId: String,
   recordIds: Vector[String],
-  recordCount: Int
+  recordCount: Int,
+  metadata: Option[String] = None
 )
 
 private[semanticintegration] final case class ProviderInvocation(
