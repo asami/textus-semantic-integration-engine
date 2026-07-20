@@ -1297,3 +1297,29 @@ CAR publish-readiness assessment recorded on 2026-07-17 JST:
   `cncf-car-publish-recursive` workflow after prerequisite readiness passes.
 - `P5-54` remains open because this assessment is intentionally not a passing
   public-release readiness result and does not publish any artifact.
+
+CAR publish-readiness rerun recorded on 2026-07-20 JST:
+
+- `sbt --batch test` passed 172 tests in 30 suites. `git diff --check` passed
+  from a clean SIE worktree. The current generated inputs remain
+  `target/cozy/abi-manifest.json` and
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car`.
+- `cncf_car_lint.py --strict` reported no failure. It retained two release
+  blockers: no released SIE ABI baseline is available for compatibility
+  comparison, and `project/plugins.sbt` still selects the development
+  `sbt-cozy 0.1.15-SNAPSHOT`.
+- Public-release dependency declarations remain development-only: SIE is
+  `0.2.0-SNAPSHOT`, `goldenport-cncf` is `0.5.1-SNAPSHOT`, the CAR dependency
+  `textus-scraper` is `0.1.1-SNAPSHOT`, and the generator toolchain is Cozy
+  `0.3.0-SNAPSHOT` plus sbt-cozy `0.1.15-SNAPSHOT`. CNCF in turn declares
+  `goldenport-core 0.4.1-SNAPSHOT` and
+  `simplemodeling-model 0.2.0-SNAPSHOT`.
+- Therefore this CAR is not publish-ready for public release. The required
+  release order is: publish the CNCF prerequisite libraries, publish CNCF,
+  publish released Cozy and sbt-cozy artifacts, publish the compatible
+  `textus-scraper` CAR, update SIE to those released coordinates and a new
+  non-SNAPSHOT version, retain that release ABI manifest as the baseline, then
+  rerun CAR publish-readiness. No publish action occurred in this assessment.
+- `P5-54` remains unchecked. The earlier P5-53 evidence sentence that said a
+  current-artifact SAR rerun was still required is superseded by the checked
+  `P5-52` ledger evidence; it is not an additional release-readiness task.
