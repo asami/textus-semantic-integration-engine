@@ -3,7 +3,7 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Publish existence-only component-reference reads for `P6-31`.
+- Current step: Prove mutation remains unavailable through MCP for `P6-32`.
   The final SIE MCP allowlist gate `P6-15` remains open until `P6-34` and
   `P6-35` complete the consumer-first BoK migration.
 - Update rule: Update this block when the active subphase changes, an item in
@@ -364,3 +364,18 @@ textus-bok terminology MCP publication recorded on 2026-07-21 JST:
   match state, and attributable evidence.
 - This completes `P6-30`. Existence-only component-reference MCP publication
   is the next boundary as `P6-31`.
+
+textus-bok component-reference MCP publication recorded on 2026-07-21 JST:
+
+- Operation-level readiness now includes
+  `BokRetrieval.searchComponentReferences` and
+  `BokRetrieval.getComponentReference` without making the service broadly
+  ready.
+- CNCF `McpToolCatalog` verifies their generated typed input schemas and
+  `ComponentReferenceSearchResponse` / `ComponentReferenceLookupResponse`
+  outputs. Existing domain specifications prove that returned references carry
+  only existence identity and evidence, with no CBD-owned detail.
+- The catalog now contains exactly four BoK read tools and still excludes
+  `replaceKnowledgeSource`.
+- This completes `P6-31`. CAR/SAR narrowing and mutation denial are the next
+  boundary as `P6-32`.

@@ -78,7 +78,7 @@ Closure condition:
 
 - [x] `P6-30` `textus-bok` publishes `searchTerms` and `explainTerm` as typed,
   evidence-bearing MCP-ready operations.
-- [ ] `P6-31` `textus-bok` publishes `searchComponentReferences` and
+- [x] `P6-31` `textus-bok` publishes `searchComponentReferences` and
   `getComponentReference` with existence-only results.
 - [ ] `P6-32` BoK ingestion, administration, and mutation operations cannot be
   exposed through MCP by CAR or SAR configuration.
