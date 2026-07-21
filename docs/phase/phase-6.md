@@ -3,7 +3,7 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Complete operator and developer documentation for `P6-25`.
+- Current step: Publish typed BoK terminology reads through MCP for `P6-30`.
   The final SIE MCP allowlist gate `P6-15` remains open until `P6-34` and
   `P6-35` complete the consumer-first BoK migration.
 - Update rule: Update this block when the active subphase changes, an item in
@@ -327,3 +327,25 @@ textus-bok matching parity recorded on 2026-07-21 JST:
   retention of the last complete generation after degraded publication.
 - This completes `P6-24`. Operator and developer documentation is the next
   boundary as `P6-25`.
+
+textus-bok operational documentation recorded on 2026-07-21 JST:
+
+- The packaged reference manual defines ownership, required SIE composition,
+  operation contracts, metadata source schema, complete replacement, matching
+  states, failures, and provider-independent limits.
+- The packaged operator guide provides a metadata-only first-success path,
+  generation replacement workflow, term and component-reference use,
+  troubleshooting, current MCP deny state, and CBD Support handoff.
+- The repository developer guide fixes the CNCF resource DSL, generated API,
+  candidate identity, bounded overfetch, MCP policy, and executable
+  specification rules for future changes.
+- README and a complete textus-bok Phase 3 ledger provide public navigation.
+  The documents explicitly avoid claiming MCP availability before P6-30 and
+  P6-31 and permanently keep source replacement outside MCP.
+- `sbt --batch test cozyBuildCAR` passed 14 tests in 5 suites, archive
+  inspection confirmed both packaged manuals, and normal plus portable Cozy CAR
+  lint reported no failure. Runtime `meta.help` remains explicitly unverified
+  because the launcher could not resolve a compatible `main-target` runtime
+  after project development mode was disabled.
+- This completes `P6-25`. Typed terminology MCP publication is the next
+  boundary as `P6-30`.

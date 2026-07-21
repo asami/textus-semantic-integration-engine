@@ -71,7 +71,7 @@ Closure condition:
 - [x] `P6-24` Existing exact, candidate, ambiguity, conflict,
   insufficient-evidence, no-match, source replacement, and stale-removal
   behaviors are preserved by executable specifications.
-- [ ] `P6-25` `textus-bok` has operator and developer documentation for source
+- [x] `P6-25` `textus-bok` has operator and developer documentation for source
   ingestion, provider-independent behavior, MCP use, and CBD handoff.
 
 ## BoK MCP Migration
