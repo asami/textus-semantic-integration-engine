@@ -3,8 +3,9 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Finalize the generic MCP allowlist for `P6-15`, then scaffold
-  the independent `textus-bok` CAR for `P6-20`.
+- Current step: Define the BoK-owned domain models in `textus-bok` for `P6-21`.
+  The final SIE MCP allowlist gate `P6-15` remains open until `P6-34` and
+  `P6-35` complete the consumer-first BoK migration.
 - Update rule: Update this block when the active subphase changes, an item in
   `phase-6-checklist.md` changes, or verification evidence is recorded.
 - Closure basis: This phase is CLOSED only when every item in
@@ -54,6 +55,11 @@ Checklist: `P6-10` through `P6-15`.
 
 Implement and verify the generic CML/ABI, runtime path, non-BoK fixture,
 provider-backed behavior, and final generic MCP allowlist.
+
+The generic runtime work through `P6-14` precedes BoK extraction. `P6-15` is a
+final-state gate and is intentionally verified after the consumer migration and
+SIE removal work in `P6-34` and `P6-35`; disabling the transitional BoK tools
+before then would contradict the migration order.
 
 ### Subphase 6.3: textus-bok CAR Baseline
 
@@ -209,3 +215,30 @@ Provider-backed federation parity recorded on 2026-07-21 JST:
   dedicated runner now requires this input and fails before starting stores if
   it is absent. This completes `P6-14`; artifact-route repair remains required
   by Phase 6 closure.
+
+textus-bok CAR baseline recorded on 2026-07-21 JST:
+
+- Cozy scaffold created `/Users/asami/src/dev2026/textus-bok` as an independent
+  CAR with canonical `project.yaml`, CML, handwritten factory, generated-source
+  boundary, executable specification, README, strategy, phase ledger, and
+  standard `ai/directive` setup.
+- Scaffold validation exposed three Cozy defects: operation-local input VALUE
+  generation, implicit `OperationResult` dependence, and obsolete sbt-cozy
+  metadata packaging. The Cozy template now generates canonical typed inputs,
+  explicit command/query input kinds, self-contained result VALUEs, behavior
+  style specifications, sbt-cozy `0.1.15-SNAPSHOT`, and `cozy --runtime` using
+  `project.yaml`'s `build.cozyVersion`.
+- `cozy.modeler.ModelerScaffoldSpec` passed all 14 tests after the correction.
+- The complete Cozy suite passed 637 tests in 55 suites with 2 canceled. Its
+  `cozy/generate-smoke` scripted test scaffolded a custom CAR and passed the
+  generated test, model-metadata and ABI-manifest checks, and CAR packaging.
+- After rebuilding the declared Cozy `0.3.0-SNAPSHOT` artifact against the
+  current SimpleModeler ABI, the normal `sbt --batch test cozyBuildCAR` route
+  generated 17 Scala sources, passed one test in one suite, and built
+  `/Users/asami/src/dev2026/textus-bok/target/textus-bok-0.1.0-SNAPSHOT.car`
+  without a development-directory override.
+- The scaffold intentionally declares sbt-cozy `0.1.15-SNAPSHOT` for the
+  current metadata packaging contract. Publishing that plugin is owned by the
+  release track and is not claimed as completed Phase 6 work.
+- This completes `P6-20`. BoK-owned model definition is the next boundary as
+  `P6-21`; source normalization and SIE publication remain open.

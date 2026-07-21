@@ -54,11 +54,12 @@ Closure condition:
 - [x] `P6-14` The same generic contract is verified in the required
   provider-backed mode without leaking Fuseki/Chroma behavior into CML.
 - [ ] `P6-15` SIE's final MCP-ready surface contains only the approved generic
-  read operations, while administration and mutation remain denied.
+  read operations, while administration and mutation remain denied. This final
+  gate closes only after `P6-34` consumer migration and `P6-35` SIE extraction.
 
 ## textus-bok CAR Baseline
 
-- [ ] `P6-20` `/Users/asami/src/dev2026/textus-bok` is scaffolded with Cozy as
+- [x] `P6-20` `/Users/asami/src/dev2026/textus-bok` is scaffolded with Cozy as
   an independent CAR using canonical `project.yaml`, CML, generated sources,
   documentation, and executable-specification layout.
 - [ ] `P6-21` `textus-bok` defines the BoK terminology, component-existence,
