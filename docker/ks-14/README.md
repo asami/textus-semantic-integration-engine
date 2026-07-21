@@ -43,9 +43,8 @@ Default host ports must be available for the selected mode:
 |------|-------|
 | `8081` | Chroma-compatible `sie-embedding` adapter |
 | `9030` | Fuseki dataset `/ds` |
-| `18005` | local CNCF server (SIE standard port) |
+| `18005` | local or packaged CNCF server (SIE standard port) |
 | `19533` | degraded-provider smoke CNCF server |
-| `19536` | packaged-CAR CNCF server |
 
 Lifecycle scripts refuse to reuse an unowned CNCF server or KS-14 CNCF
 container. Use `CNCF_SERVER_PORT` for local modes and
@@ -152,11 +151,12 @@ dependency and the runner fails before starting stores when it is absent.
 docker/ks-14/scripts/run-packaged-car-mcp-demo.sh
 ```
 
-This path builds the current CAR, publishes the exact project version to the
-selected local warehouse, and verifies byte equality between the project and
-warehouse archives. It then starts Dockerized Textus with the project-resolved
-CNCF runtime classpath (currently `0.5.1-SNAPSHOT`) and loads the packaged CAR
-by exact selector.
+This path builds the SIE, BoK, and scraper CARs, publishes their exact project
+versions to the selected local warehouse, and verifies byte equality between
+each project and warehouse archive. It packages the BoK-owned subsystem
+descriptor as a SAR, then starts Dockerized CNCF with the project-resolved
+CNCF runtime classpath (currently `0.5.1-SNAPSHOT`) and loads that SAR through
+the CNCF launcher.
 
 The lifecycle automatically combines `docker-compose.yml` with
 `docker-compose.packaged.yml`. In this packaged-only topology, CNCF, Fuseki,
@@ -169,18 +169,17 @@ uses these literal loopback endpoints:
 
 This is a development sidecar boundary, not a relaxation of the deployment
 security policy: a provider outside the shared namespace must use HTTPS. The
-`textus` Docker launcher does not forward arbitrary `--textus.sie.*` arguments
-to the CAR runtime, so the mounted CNCF configuration is intentionally the
-single source for these values.
+mounted CNCF configuration is intentionally the single source for these
+provider values.
 
 The lifecycle checks canonical Help, Manual, OpenAPI, JSON-RPC MCP discovery,
-and the same BoK fixture outcomes as local mode.
+and the same BoK-owned typed replacement and retrieval outcomes as local mode.
 
 Expected final markers:
 
 ```text
 SIE_PACKAGED_CAR_ROUTES_OK
-SIE_BOK_FIXTURE_PROBE_OK
+BOK_CODEX_SAR_OK
 SIE_PACKAGED_CAR_MCP_OK
 ```
 

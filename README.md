@@ -317,11 +317,12 @@ docker/ks-14/scripts/run-packaged-car-mcp-demo.sh
 ```
 
 Use this for artifact and deployment-path verification. The lifecycle builds
-and publishes the exact current CAR to the selected local warehouse (default
-`~/.cncf/local`), runs Dockerized Textus with the project-verified CNCF runtime,
-checks canonical Help, Manual, OpenAPI, and JSON-RPC MCP routes, and executes the
-same BoK fixture probe. Expected final markers include
-`SIE_PACKAGED_CAR_ROUTES_OK`, `SIE_BOK_FIXTURE_PROBE_OK`, and
+and publishes the exact SIE, BoK, and scraper CARs to the selected local
+warehouse (default `~/.cncf/local`), packages the BoK-owned subsystem descriptor
+as a SAR, and runs Dockerized CNCF with the project-verified runtime. It checks
+the BoK primary Help and Manual, generic SIE plus BoK OpenAPI operations, the
+seven-tool JSON-RPC MCP contract, and provider-backed BoK replacement. Expected
+final markers include `SIE_PACKAGED_CAR_ROUTES_OK`, `BOK_CODEX_SAR_OK`, and
 `SIE_PACKAGED_CAR_MCP_OK`.
 
 The lifecycle activates a packaged-only Compose override: CNCF, Fuseki, the
@@ -332,7 +333,7 @@ provider endpoints still require HTTPS. The lifecycle removes its CNCF
 container, temporary runtime bundle, and fixture provider datasets while leaving
 the reusable Fuseki and embedding-store containers running. Override the
 warehouse with `TEXTUS_SIE_WAREHOUSE` and the default packaged server port
-`19536` with `TEXTUS_SIE_CNCF_PORT`.
+`18005` with `TEXTUS_SIE_CNCF_PORT`.
 
 ### 4. Representative Multi-Component SAR
 

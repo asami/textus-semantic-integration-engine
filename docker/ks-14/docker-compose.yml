@@ -65,12 +65,16 @@ services:
       - ./textus-config:/workspace/.textus:ro
       - ../../demo/knowledge-source:/workspace/demo/knowledge-source:ro
       - ${TEXTUS_SIE_WAREHOUSE:-/Users/asami/src/maven-repository}/repository/car:/warehouse/repository/car:ro
+      - ${TEXTUS_SIE_WAREHOUSE:-/Users/asami/src/maven-repository}/repository/sar:/warehouse/repository/sar:ro
       - ${TEXTUS_SIE_RUNTIME_DEV_BUNDLE:-./textus-runtime/runtime-dev}:/workspace/runtime-dev:ro
     command:
-      - textus
+      - cncf
+      - --runtime-dev-dir
+      - /workspace/runtime-dev
+      - --textus.subsystem.file=${TEXTUS_SIE_SAR_ARCHIVE:-/warehouse/repository/sar/textus-bok-codex/0.1.0-SNAPSHOT/textus-bok-codex-0.1.0-SNAPSHOT.sar}
+      - --textus.repository.dir=component-dir:/workspace/runtime-dev/component.d
       - server
-      - --car
-      - ${TEXTUS_SIE_CAR_SELECTOR:-textus-semantic-integration-engine}
+      - --no-project-classpath
     depends_on:
       sie-embedding:
         condition: service_healthy

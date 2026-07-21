@@ -18,6 +18,8 @@ services:
   init-fuseki:
     network_mode: "service:cncf"
     networks: !reset []
+    environment:
+      FUSEKI_ENDPOINT: http://127.0.0.1:3030
 
   sie-embedding:
     network_mode: "service:cncf"

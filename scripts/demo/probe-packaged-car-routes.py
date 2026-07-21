@@ -8,20 +8,24 @@ import urllib.error
 import urllib.request
 
 
-COMPONENT_ROUTE = "semantic-integration-engine"
+SIE_ROUTE = "semantic-integration-engine"
+BOK_ROUTE = "bok"
 EXPECTED_TOOLS = {
     "SemanticIntegrationEngine.SemanticRetrieval.query",
     "SemanticIntegrationEngine.SemanticRetrieval.explain",
     "SemanticIntegrationEngine.SemanticRetrieval.status",
-    "SemanticIntegrationEngine.SemanticRetrieval.searchTerms",
-    "SemanticIntegrationEngine.SemanticRetrieval.explainTerm",
-    "SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences",
-    "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference",
+    "Bok.BokRetrieval.searchTerms",
+    "Bok.BokRetrieval.explainTerm",
+    "Bok.BokRetrieval.searchComponentReferences",
+    "Bok.BokRetrieval.getComponentReference",
 }
-EXPECTED_OPENAPI_OPERATIONS = {
+EXPECTED_SIE_OPENAPI_OPERATIONS = {
     "query",
     "explain",
     "status",
+}
+EXPECTED_BOK_OPENAPI_OPERATIONS = {
+    "replace-knowledge-source",
     "search-terms",
     "explain-term",
     "search-component-references",
@@ -76,13 +80,13 @@ def _require(condition: bool, message: str) -> None:
 
 
 def _run(baseurl: str, timeout: float) -> None:
-    helppath = f"/help/{COMPONENT_ROUTE}"
-    manualpath = f"/man/{COMPONENT_ROUTE}"
+    helppath = f"/help/{BOK_ROUTE}"
+    manualpath = f"/man/{BOK_ROUTE}"
     helpbody, helpcontenttype = _get_text(baseurl, helppath, timeout)
     _require(helpcontenttype == "text/html", f"Help content type is {helpcontenttype}.")
     _require(
-        "SemanticIntegrationEngine Specification" in helpbody,
-        "Component Help does not identify SemanticIntegrationEngine.",
+        "Bok Specification" in helpbody,
+        "Component Help does not identify Bok.",
     )
     for route in (manualpath, "/openapi.json", "/mcp"):
         _require(
@@ -96,8 +100,8 @@ def _run(baseurl: str, timeout: float) -> None:
         f"Manual content type is {manualcontenttype}.",
     )
     _require(
-        "SemanticIntegrationEngine Documents" in manualbody,
-        "Component Manual does not identify SemanticIntegrationEngine.",
+        "Bok Documents" in manualbody,
+        "Component Manual does not identify Bok.",
     )
     _require(
         f'href="{helppath}"' in manualbody,
@@ -109,9 +113,12 @@ def _run(baseurl: str, timeout: float) -> None:
             f"Component Manual does not link to canonical route {route}.",
         )
 
-    operationbase = f"/rest/v1/{COMPONENT_ROUTE}/semantic-retrieval"
     expectedpaths = {
-        f"{operationbase}/{operation}" for operation in EXPECTED_OPENAPI_OPERATIONS
+        f"/rest/v1/{SIE_ROUTE}/semantic-retrieval/{operation}"
+        for operation in EXPECTED_SIE_OPENAPI_OPERATIONS
+    } | {
+        f"/rest/v1/bok/bok-retrieval/{operation}"
+        for operation in EXPECTED_BOK_OPENAPI_OPERATIONS
     }
     openapi, openapicontenttype = _get_json(baseurl, "/openapi.json", timeout)
     paths = openapi.get("paths", {})
@@ -133,21 +140,27 @@ def _run(baseurl: str, timeout: float) -> None:
     _require("error" not in listed, f"MCP tools/list failed: {listed}")
     tools = listed.get("result", {}).get("tools", [])
     toolnames = {tool.get("name") for tool in tools}
-    _require(toolnames == EXPECTED_TOOLS, f"Unexpected MCP tool catalog: {toolnames}")
+    componenttools = {name for name in toolnames if name and not name.startswith("tool.")}
+    platformtools = toolnames - componenttools
+    _require(componenttools == EXPECTED_TOOLS, f"Unexpected component MCP tools: {componenttools}")
+    _require(
+        all(name and name.startswith("tool.") for name in platformtools),
+        f"Unexpected platform MCP tools: {platformtools}",
+    )
     _require(
         all(isinstance(tool.get("inputSchema"), dict) for tool in tools),
         f"MCP tools do not expose JSON input schemas: {tools}",
     )
 
-    print(f"help={helppath} manual={manualpath} openapi_operations={len(EXPECTED_OPENAPI_OPERATIONS)}")
-    print(f"mcp=/mcp protocol=json-rpc tools={len(toolnames)} visibility=read-only")
+    print(f"help={helppath} manual={manualpath} openapi_operations={len(expectedpaths)}")
+    print(f"mcp=/mcp protocol=json-rpc component_tools={len(componenttools)} visibility=read-only")
     print("SIE_PACKAGED_CAR_ROUTES_OK")
 
 
 def main() -> int:
-    defaultport = os.environ.get("TEXTUS_SIE_CNCF_PORT", "19536")
+    defaultport = os.environ.get("TEXTUS_SIE_CNCF_PORT", "18005")
     parser = argparse.ArgumentParser(
-        description="Verify canonical documentation and MCP routes for a packaged SIE CAR."
+        description="Verify canonical documentation and MCP routes for a packaged BoK/SIE SAR."
     )
     parser.add_argument(
         "--base-url",

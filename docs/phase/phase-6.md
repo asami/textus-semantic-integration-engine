@@ -490,3 +490,20 @@ Operational trial migration implemented on 2026-07-21 JST:
   command removed all three jobs while retaining the shared stores.
 - `P6-34` remains open for packaged-demo and other supported consumers that
   still invoke transitional SIE BoK operations.
+
+Packaged CAR/SAR consumer migration verified on 2026-07-21 JST:
+
+- `run-packaged-car-mcp-demo.sh` now publishes byte-equal SIE, BoK, and scraper
+  CARs to the local warehouse, packages the BoK-owned subsystem descriptor as a
+  SAR, and activates the packaged artifacts through one CNCF `component-dir`.
+- The packaged lifecycle uses SIE's standard port `18005`; the former `19536`
+  packaged default has been removed.
+- The route probe now treats BoK as the SAR primary documentation boundary,
+  verifies eight generic-SIE/BoK OpenAPI operations, and requires exactly three
+  generic SIE plus four BoK-owned component MCP tools.
+- The live Fuseki/Chroma run reported `SIE_PACKAGED_CAR_ROUTES_OK`,
+  `BOK_CODEX_SAR_OK` with four BoK and zero transitional SIE BoK tools, and
+  `SIE_PACKAGED_CAR_MCP_OK`. Both provider datasets and the owned CNCF
+  container were removed afterward while reusable stores remained running.
+- `P6-34` remains open only for other active consumers that still invoke the
+  transitional SIE BoK surface.

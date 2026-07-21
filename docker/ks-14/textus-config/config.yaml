@@ -32,5 +32,8 @@ repositories:
   car:
     - /warehouse/repository/car
     - https://www.simplemodeling.org/repository/car
+  sar:
+    - /warehouse/repository/sar
+    - https://www.simplemodeling.org/repository/sar
   maven:
     - https://www.simplemodeling.org/repository/maven
