@@ -62,7 +62,7 @@ Closure condition:
 - [x] `P6-20` `/Users/asami/src/dev2026/textus-bok` is scaffolded with Cozy as
   an independent CAR using canonical `project.yaml`, CML, generated sources,
   documentation, and executable-specification layout.
-- [ ] `P6-21` `textus-bok` defines the BoK terminology, component-existence,
+- [x] `P6-21` `textus-bok` defines the BoK terminology, component-existence,
   evidence, source, request, and response models it owns.
 - [ ] `P6-22` BoK metadata is read through the CNCF resource DSL and normalized
   without direct filesystem/network access or rendered HTML scraping.

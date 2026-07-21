@@ -3,7 +3,8 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Define the BoK-owned domain models in `textus-bok` for `P6-21`.
+- Current step: Read and normalize BoK metadata through the CNCF resource DSL
+  for `P6-22`.
   The final SIE MCP allowlist gate `P6-15` remains open until `P6-34` and
   `P6-35` complete the consumer-first BoK migration.
 - Update rule: Update this block when the active subphase changes, an item in
@@ -242,3 +243,19 @@ textus-bok CAR baseline recorded on 2026-07-21 JST:
   release track and is not claimed as completed Phase 6 work.
 - This completes `P6-20`. BoK-owned model definition is the next boundary as
   `P6-21`; source normalization and SIE publication remain open.
+
+textus-bok domain-model boundary recorded on 2026-07-21 JST:
+
+- The CML now defines typed source replacement plus term search/explanation and
+  CAR/SAR existence search/lookup contracts. Terminology, source generation,
+  attributable evidence, matching, warnings, and existence-only component
+  references are explicit BoK-owned models.
+- Component references intentionally exclude CBD-owned capabilities,
+  dependencies, operations, compatibility, manuals, and usage guidance.
+- The primary component keeps all five operations outside MCP Ready policy;
+  `P6-30` and `P6-31` remain responsible for publishing the four read tools.
+- `sbt --batch test cozyBuildCAR` reused 38 generated Scala sources, passed 5
+  tests in 2 suites, and built
+  `/Users/asami/src/dev2026/textus-bok/target/textus-bok-0.1.0-SNAPSHOT.car`.
+- This completes `P6-21`. CNCF resource DSL source reading and deterministic
+  normalization are the next boundary as `P6-22`.
