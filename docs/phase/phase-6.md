@@ -3,7 +3,7 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Publish typed BoK terminology reads through MCP for `P6-30`.
+- Current step: Publish existence-only component-reference reads for `P6-31`.
   The final SIE MCP allowlist gate `P6-15` remains open until `P6-34` and
   `P6-35` complete the consumer-first BoK migration.
 - Update rule: Update this block when the active subphase changes, an item in
@@ -349,3 +349,18 @@ textus-bok operational documentation recorded on 2026-07-21 JST:
   after project development mode was disabled.
 - This completes `P6-25`. Typed terminology MCP publication is the next
   boundary as `P6-30`.
+
+textus-bok terminology MCP publication recorded on 2026-07-21 JST:
+
+- `BokPrimaryComponent` uses operation-level readiness for only
+  `BokRetrieval.searchTerms` and `BokRetrieval.explainTerm`; the service is not
+  broadly MCP ready.
+- CNCF `McpToolCatalog` projects exactly
+  `Bok.BokRetrieval.searchTerms` and `Bok.BokRetrieval.explainTerm` with their
+  generated typed input schemas. Source replacement and component-reference
+  reads remain absent.
+- The projected operations retain `SearchTermsResponse` and
+  `ExplainTermResponse`; existing domain specifications prove typed terms,
+  match state, and attributable evidence.
+- This completes `P6-30`. Existence-only component-reference MCP publication
+  is the next boundary as `P6-31`.

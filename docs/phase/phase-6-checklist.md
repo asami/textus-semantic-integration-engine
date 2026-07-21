@@ -76,7 +76,7 @@ Closure condition:
 
 ## BoK MCP Migration
 
-- [ ] `P6-30` `textus-bok` publishes `searchTerms` and `explainTerm` as typed,
+- [x] `P6-30` `textus-bok` publishes `searchTerms` and `explainTerm` as typed,
   evidence-bearing MCP-ready operations.
 - [ ] `P6-31` `textus-bok` publishes `searchComponentReferences` and
   `getComponentReference` with existence-only results.
