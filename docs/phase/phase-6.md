@@ -545,6 +545,19 @@ Generic SIE extraction and representative SAR recorded on 2026-07-21 JST:
   in six suites. Normal CAR lint reported no failure for SIE, `textus-bok`, or
   CBD Support; the absent released ABI baseline and development
   `sbt-cozy 0.1.15-SNAPSHOT` remain release-track warnings.
-- `P6-42` and `P6-43` remain open because the two `cncf-bok-*` skills do not
-  yet exist. Closure validation starts only after those skills and their live
-  consumer checks pass.
+- `cncf-bok-terms` and `cncf-bok-components` were scaffolded under the global
+  Codex skill directory and passed the system skill validator. Both skills
+  require read-only MCP dependencies and explicitly reject SIE BoK aliases,
+  direct HTTP/shell access, and mutation substitution.
+- A fresh ephemeral Codex run used only Textus BoK MCP to ground the exact
+  `architecture:component` term with definition, match classification, and
+  source evidence. This completes `P6-42`.
+- A second fresh Codex run found the exact BoK existence identity
+  `car:textus-semantic-integration-engine@0.2.0-SNAPSHOT`, passed only name,
+  kind, and version to CBD Support, and reported CBD's exact-version detail
+  gap, conflicting published `0.1.0` observation, and absent operation and
+  dependency metadata without inventing details. This completes `P6-43`.
+- The operational BoK SAR was rebuilt as a self-contained archive, selected by
+  subsystem name, and live-probed with MCP protocol revision `2025-11-25` on
+  SIE's standard endpoint `http://127.0.0.1:18005/mcp`. Closure validation is
+  now the next boundary.

@@ -98,9 +98,9 @@ Closure condition:
 - [x] `P6-41` Shared `/mcp` discovery preserves stable identities,
   deny-by-default publication, configuration narrowing, and fail-closed
   collision handling.
-- [ ] `P6-42` `cncf-bok-terms` uses the `textus-bok` MCP operations and returns
+- [x] `P6-42` `cncf-bok-terms` uses the `textus-bok` MCP operations and returns
   evidence-bearing terminology grounding.
-- [ ] `P6-43` `cncf-bok-components` uses `textus-bok` for existence discovery
+- [x] `P6-43` `cncf-bok-components` uses `textus-bok` for existence discovery
   and hands exact identities to CBD Support for detail and usage guidance.
 - [x] `P6-44` The complete BoK-to-CBD component-development workflow passes
   without storing BoK domain state in SIE or CBD detail in `textus-bok`.
