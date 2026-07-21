@@ -3,8 +3,8 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Verify old/new operation parity in a temporary migration SAR
-  for `P6-33`.
+- Current step: Migrate supported consumers and configuration to `textus-bok`
+  for `P6-34`.
   The final SIE MCP allowlist gate `P6-15` remains open until `P6-34` and
   `P6-35` complete the consumer-first BoK migration.
 - Update rule: Update this block when the active subphase changes, an item in
@@ -393,3 +393,33 @@ textus-bok MCP policy denial recorded on 2026-07-21 JST:
   already-declared read tools and cannot broaden publication.
 - This completes `P6-32`. A temporary migration SAR proving deterministic,
   collision-free old/new operation parity is the next boundary as `P6-33`.
+
+Temporary BoK migration SAR evidence recorded on 2026-07-21 JST:
+
+- SIE now provides `SemanticIntegrationFederationApi` from canonical CML, and
+  `textus-bok` requires its generated socket. BoK replacement and semantic
+  candidate lookup both use that Component API rather than cross-CAR action
+  classes.
+- `textus-bok` declares the SIE implementation coordinate as a build-time
+  `provided` dependency, so its CAR does not duplicate SIE Component API
+  classes. The CAR ABI dependency remains authoritative for runtime assembly.
+- `BokFederationPublicationSpec` verifies replacement, retry, generated API
+  query, stale removal, and structured failure without SIE against real
+  in-memory SIE and Scraper components.
+- `scripts/check-bok-migration-sar.sh` built SIE, BoK, and Scraper CARs, started
+  CNCF `0.5.1-SNAPSHOT`, loaded one canonical metadata superset through both
+  ingestion paths, and reported `BOK_MIGRATION_SAR_OK` and
+  `BOK_MIGRATION_SAR_LIFECYCLE_OK`.
+- The shared `/mcp` catalog exposed four old/new operation pairs. Tool order was
+  deterministic, identities were collision-free, input schemas matched, and
+  term/component semantic projections matched.
+- Final validation passed 186 SIE tests in 34 suites with one explicitly
+  opt-in provider-backed test canceled, and 16 BoK tests in six suites. Both
+  `sbt --batch test cozyBuildCAR` runs produced their `0.2.0-SNAPSHOT` and
+  `0.1.0-SNAPSHOT` CARs respectively.
+- Normal CAR lint reported no failure for either CAR. The only residual
+  warnings are the absent released ABI baseline and the intentionally selected
+  development `sbt-cozy 0.1.15-SNAPSHOT`. Archive inspection confirmed that
+  the BoK CAR contains no duplicated SIE Component API class.
+- This completes `P6-33`. Supported consumer migration is the next boundary as
+  `P6-34`; SIE BoK removal and the final generic MCP gate remain later work.

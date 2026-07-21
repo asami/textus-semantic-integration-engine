@@ -66,6 +66,12 @@ The component exposes five provider-neutral behaviors:
 - spi-multiplicity :: "*"
 - spi-required :: true
 
+#### KnowledgeFederation
+
+- spi-direction :: provides
+- spi-socket :: true
+- spi-api-name :: SemanticIntegrationFederation
+
 ### EXTENSION POINT
 
 #### semantic_runtime_providers
@@ -468,6 +474,28 @@ FederationDatasetResponse
 ##### DESCRIPTION
 
 Inspect provider-neutral ownership, generation, counts, and aggregate dataset state.
+
+#### queryDataset
+
+##### TYPE
+
+QUERY
+
+##### INPUT
+
+###### TYPE
+
+FederationDatasetQueryRequest
+
+##### OUTPUT
+
+###### TYPE
+
+FederationDatasetQueryResponse
+
+##### DESCRIPTION
+
+Return provider-neutral semantic candidates scoped to one source for a knowledge domain component.
 
 ## Mcp
 
@@ -885,6 +913,38 @@ Import, validate, resolve, confirm, publish, and optionally materialize one pape
 |------|------|--------------|
 | value | string | 1 |
 
+## FederationState
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## FederationProviderStatus
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## FederationProviderName
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
+## FederationDetail
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| value | string | 1 |
+
 ## FederationAssertionId
 
 ### ATTRIBUTE
@@ -1118,36 +1178,6 @@ Input command for scoped or full index rebuild.
 | chunkSize | int | ? |
 | overlap | int | ? |
 
-## FederationDatasetReplacementRequest
-
-### DESCRIPTION
-
-One complete provider-neutral source generation supplied by a knowledge domain component.
-
-### ATTRIBUTE
-
-| name | type | multiplicity |
-|------|------|--------------|
-| datasetId | string | 1 |
-| sourceId | string | 1 |
-| generation | string | 1 |
-| documents | FederatedDocument | * |
-| assertions | FederatedAssertion | * |
-| evidence | FederatedEvidence | * |
-
-## FederationDatasetRemovalRequest
-
-### DESCRIPTION
-
-Identity of one source-owned federation dataset to remove.
-
-### ATTRIBUTE
-
-| name | type | multiplicity |
-|------|------|--------------|
-| datasetId | string | 1 |
-| sourceId | string | 1 |
-
 ## CancelRebuildRequest
 
 ### DESCRIPTION
@@ -1345,19 +1375,6 @@ Input query identifying one previously submitted rebuild job.
 |------|------|--------------|
 | jobId | string | 1 |
 
-## FederationDatasetInspectionRequest
-
-### DESCRIPTION
-
-Identity of one source-owned federation dataset to inspect.
-
-### ATTRIBUTE
-
-| name | type | multiplicity |
-|------|------|--------------|
-| datasetId | string | 1 |
-| sourceId | string | 1 |
-
 ## BokTermSearchRequest
 
 ### DESCRIPTION
@@ -1500,28 +1517,6 @@ Output response for runtime status.
 | detail | string | ? |
 | knowledgeSpaceState | string | ? |
 | knowledgeCounts | KnowledgeCounts | ? |
-
-## FederationDatasetResponse
-
-### DESCRIPTION
-
-Provider-neutral ownership, generation, record counts, provider outcomes, and aggregate state for one federation dataset.
-
-### ATTRIBUTE
-
-| name | type | multiplicity |
-|------|------|--------------|
-| datasetId | string | 1 |
-| sourceId | string | 1 |
-| generation | string | ? |
-| state | string | 1 |
-| documentCount | int | 1 |
-| assertionCount | int | 1 |
-| evidenceCount | int | 1 |
-| rdfStatus | string | 1 |
-| vectorStatus | string | 1 |
-| failedProviders | string | * |
-| detail | string | ? |
 
 ## BokTermSearchResponse
 
@@ -1677,6 +1672,120 @@ Output response for MCP tool dispatch.
 | isError | string | 1 |
 
 # VALUE
+
+## FederationDatasetReplacementRequest
+
+- input-kind :: COMMAND
+
+### DESCRIPTION
+
+One complete provider-neutral source generation supplied by a knowledge domain component.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| datasetId | ProviderDatasetId | 1 |
+| sourceId | SemanticSourceId | 1 |
+| generation | FederationGeneration | 1 |
+| documents | FederatedDocument | * |
+| assertions | FederatedAssertion | * |
+| evidence | FederatedEvidence | * |
+
+## FederationDatasetRemovalRequest
+
+- input-kind :: COMMAND
+
+### DESCRIPTION
+
+Identity of one source-owned federation dataset to remove.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| datasetId | ProviderDatasetId | 1 |
+| sourceId | SemanticSourceId | 1 |
+
+## FederationDatasetInspectionRequest
+
+- input-kind :: QUERY
+
+### DESCRIPTION
+
+Identity of one source-owned federation dataset to inspect.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| datasetId | ProviderDatasetId | 1 |
+| sourceId | SemanticSourceId | 1 |
+
+## FederationDatasetResponse
+
+### DESCRIPTION
+
+Provider-neutral ownership, generation, record counts, provider outcomes, and aggregate state for one federation dataset.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| datasetId | ProviderDatasetId | 1 |
+| sourceId | SemanticSourceId | 1 |
+| generation | FederationGeneration | ? |
+| state | FederationState | 1 |
+| documentCount | int | 1 |
+| assertionCount | int | 1 |
+| evidenceCount | int | 1 |
+| rdfStatus | FederationProviderStatus | 1 |
+| vectorStatus | FederationProviderStatus | 1 |
+| failedProviders | FederationProviderName | * |
+| detail | FederationDetail | ? |
+
+## FederationDatasetQueryRequest
+
+- input-kind :: QUERY
+
+### DESCRIPTION
+
+Bounded provider-neutral candidate query issued by a knowledge domain component.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| text | SemanticText | 1 |
+| sourceId | SemanticSourceId | 1 |
+| limit | int | ? |
+
+## FederationDatasetQueryResponse
+
+### DESCRIPTION
+
+Provider-neutral candidate results for one source-scoped query.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| results | FederationDatasetQueryResult | * |
+
+## FederationDatasetQueryResult
+
+### DESCRIPTION
+
+One provider-neutral semantic candidate with source attribution and opaque metadata.
+
+### ATTRIBUTE
+
+| name | type | multiplicity |
+|------|------|--------------|
+| documentId | SemanticDocumentId | 1 |
+| sourceId | SemanticSourceId | 1 |
+| score | double | 1 |
+| metadata | SemanticMetadata | ? |
 
 ## McpTool
 

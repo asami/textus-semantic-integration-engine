@@ -24,6 +24,7 @@ import org.goldenport.record.Record
 import org.goldenport.record.io.RecordEncoder
 import io.circe.{Json, JsonObject}
 import io.circe.parser.parse
+import org.simplemodeling.model.value.NominalScalar
 import org.simplemodeling.textus.semanticintegration.{SemanticIntegrationEngineComponent, SemanticIntegrationPrimaryComponent}
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.InformationImportService
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.KnowledgeFederationService
@@ -522,6 +523,12 @@ final class ComponentFactory private[semanticintegration] (
       action: FederationDatasetInspectionRequest
     ): InspectDatasetActionCall =
       InspectFederationDatasetActionCallImpl(core, action)
+
+    override def createQueryDatasetActionCall(
+      core: ActionCall.Core,
+      action: FederationDatasetQueryRequest
+    ): QueryDatasetActionCall =
+      QueryFederationDatasetActionCallImpl(core, action)
   }
 
   private final class KnowledgeStoreAdminServiceFactoryImpl
@@ -640,6 +647,32 @@ final class ComponentFactory private[semanticintegration] (
             _required_string(action.record, "sourceId")
           )
         }.map(x => OperationResponse(_federation_response_record(x)))
+      }
+  }
+
+  private final case class QueryFederationDatasetActionCallImpl(
+    core: ActionCall.Core,
+    override val action: KnowledgeFederationService.FederationDatasetQueryRequest
+  ) extends KnowledgeFederationService.QueryDatasetActionCall with ProviderActionCallSupport {
+    protected def build_Program: ExecUowM[OperationResponse] =
+      exec_from {
+        provider_runtime_c.flatMap(_.query(
+          provider_invocation,
+          text = _required_string(action.record, "text"),
+          sourceid = Some(_required_string(action.record, "sourceId")),
+          limit = _optional_int(action.record, "limit")
+        )).map { result =>
+          OperationResponse(Record.dataAuto(
+            "results" -> result.results.map { candidate =>
+              Record.dataAuto(
+                "documentId" -> candidate.documentId,
+                "sourceId" -> candidate.sourceId,
+                "score" -> candidate.score,
+                "metadata" -> candidate.metadata
+              )
+            }
+          ))
+        }
       }
   }
 
@@ -2074,7 +2107,12 @@ final class ComponentFactory private[semanticintegration] (
     _optional_string(record, key).getOrElse("")
 
   private def _optional_string(record: Record, key: String): Option[String] =
-    record.getString(key).map(_.trim).filter(_.nonEmpty)
+    record.getAny(key).flatMap {
+      case value: String => Some(value)
+      case value: NominalScalar => Option(value.value).map(_.toString)
+      case value: Json => value.asString.orElse(Some(value.noSpaces))
+      case _ => record.getString(key)
+    }.map(_.trim).filter(_.nonEmpty)
 
   private def _optional_int(record: Record, key: String): Option[Int] =
     record.getInt(key)

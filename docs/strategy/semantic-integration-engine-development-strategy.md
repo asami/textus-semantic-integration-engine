@@ -265,8 +265,9 @@ terminology and CAR/SAR existence knowledge into a new `textus-bok` CAR.
 - a permanent SIE-to-`textus-bok` compatibility dependency
 
 **Status**
-In progress. The ownership boundary and closure contract are defined; generic
-SIE contract implementation and `textus-bok` scaffolding remain open.
+In progress. The generic SIE contract, independent `textus-bok` CAR, and
+temporary old/new parity SAR are verified. Consumer migration is the current
+boundary before the old SIE BoK surface is removed.
 
 **Artifact**
 - `docs/phase/phase-6.md`
