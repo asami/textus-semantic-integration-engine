@@ -80,7 +80,7 @@ Closure condition:
   evidence-bearing MCP-ready operations.
 - [x] `P6-31` `textus-bok` publishes `searchComponentReferences` and
   `getComponentReference` with existence-only results.
-- [ ] `P6-32` BoK ingestion, administration, and mutation operations cannot be
+- [x] `P6-32` BoK ingestion, administration, and mutation operations cannot be
   exposed through MCP by CAR or SAR configuration.
 - [ ] `P6-33` A temporary migration SAR proves old and new operation parity with
   deterministic, collision-free tool identities.

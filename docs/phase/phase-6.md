@@ -3,7 +3,8 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Prove mutation remains unavailable through MCP for `P6-32`.
+- Current step: Verify old/new operation parity in a temporary migration SAR
+  for `P6-33`.
   The final SIE MCP allowlist gate `P6-15` remains open until `P6-34` and
   `P6-35` complete the consumer-first BoK migration.
 - Update rule: Update this block when the active subphase changes, an item in
@@ -379,3 +380,16 @@ textus-bok component-reference MCP publication recorded on 2026-07-21 JST:
   `replaceKnowledgeSource`.
 - This completes `P6-31`. CAR/SAR narrowing and mutation denial are the next
   boundary as `P6-32`.
+
+textus-bok MCP policy denial recorded on 2026-07-21 JST:
+
+- `BokMcpProjectionSpec` applies CNCF component configuration and verifies the
+  resulting catalog through `McpToolCatalog` and invocation through
+  `McpJsonRpcAdapter`.
+- Naming `BokRetrieval.replaceKnowledgeSource` in unrecognized enable-like
+  configuration cannot publish it, and a direct `tools/call` receives JSON-RPC
+  invalid params (`-32602`).
+- Recognized operation, service, and global disable controls remove only
+  already-declared read tools and cannot broaden publication.
+- This completes `P6-32`. A temporary migration SAR proving deterministic,
+  collision-free old/new operation parity is the next boundary as `P6-33`.
