@@ -66,7 +66,7 @@ Closure condition:
   evidence, source, request, and response models it owns.
 - [x] `P6-22` BoK metadata is read through the CNCF resource DSL and normalized
   without direct filesystem/network access or rendered HTML scraping.
-- [ ] `P6-23` BoK datasets are published and replaced through the generic SIE
+- [x] `P6-23` BoK datasets are published and replaced through the generic SIE
   component contract rather than concrete provider APIs.
 - [ ] `P6-24` Existing exact, candidate, ambiguity, conflict,
   insufficient-evidence, no-match, source replacement, and stale-removal

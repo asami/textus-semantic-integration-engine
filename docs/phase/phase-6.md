@@ -3,8 +3,8 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Publish and replace normalized BoK datasets through the generic
-  SIE component contract for `P6-23`.
+- Current step: Preserve BoK matching states and source-replacement semantics
+  with executable specifications for `P6-24`.
   The final SIE MCP allowlist gate `P6-15` remains open until `P6-34` and
   `P6-35` complete the consumer-first BoK migration.
 - Update rule: Update this block when the active subphase changes, an item in
@@ -280,3 +280,30 @@ textus-bok resource normalization recorded on 2026-07-21 JST:
   SNAPSHOT sbt-cozy dependency remain release-readiness warnings.
 - This completes `P6-22`. Generic SIE component-contract publication and
   replacement are the next boundary as `P6-23`.
+
+textus-bok federation publication recorded on 2026-07-21 JST:
+
+- `project.yaml` declares the exact SIE `0.2.0-SNAPSHOT` development coordinate
+  and a CAR ABI dependency range of `[0.2.0,0.3.0)`. The generated CAR ABI
+  manifest contains the same component dependency.
+- `BokFederationPublisher` deterministically maps each normalized term and
+  existence-only component reference to provider-neutral documents and
+  assertions, deduplicates attributable evidence, and invokes generated
+  `KnowledgeFederation.replaceDataset` through the SIE component in the current
+  subsystem.
+- No SIE runtime or RDF/Vector provider API is imported. Missing SIE composition
+  fails as a structured service-unavailable result rather than falling back to
+  concrete storage.
+- `BokFederationPublicationSpec` proves identical-generation retry, complete
+  next-generation replacement, stale document/assertion/evidence removal, and
+  absent-SIE failure against the generated SIE service contract.
+- Complete `sbt --batch test cozyBuildCAR` validation passed 12 tests in 4
+  suites, reused 38 generated Scala sources, and rebuilt
+  `/Users/asami/src/dev2026/textus-bok/target/textus-bok-0.1.0-SNAPSHOT.car`.
+  Normal CAR lint reported no failure and retained the known ABI-baseline and
+  SNAPSHOT-plugin release-readiness warnings.
+- The SIE JVM SNAPSHOT used for compile-contract validation was installed with
+  `sbt --batch publishM2`; this is a development dependency route, not public
+  CAR publication.
+- This completes `P6-23`. Domain matching and replacement parity are the next
+  boundary as `P6-24`.
