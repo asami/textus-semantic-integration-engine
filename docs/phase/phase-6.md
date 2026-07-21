@@ -423,3 +423,18 @@ Temporary BoK migration SAR evidence recorded on 2026-07-21 JST:
   the BoK CAR contains no duplicated SIE Component API class.
 - This completes `P6-33`. Supported consumer migration is the next boundary as
   `P6-34`; SIE BoK removal and the final generic MCP gate remain later work.
+
+BoK Codex consumer migration slice recorded on 2026-07-21 JST:
+
+- `textus-bok/examples/bok-codex-sar` composes SIE, BoK, and Scraper from
+  current CARs and disables the four transitional SIE BoK MCP operations at the
+  SAR boundary.
+- Its launchd-managed local server passed metadata-only replacement and a live
+  BoK terminology call on CNCF `0.5.1-SNAPSHOT` at the SIE standard endpoint
+  `http://127.0.0.1:18005/mcp`, reporting
+  `BOK_CODEX_SAR_OK` with four BoK tools and zero legacy SIE BoK tools.
+- The global Codex configuration now allowlists SIE's three generic reads on
+  the SIE endpoint and the four BoK-owned reads on the BoK endpoint. The stale
+  SIE smoke endpoint is disabled.
+- `P6-34` remains open: CBD Support's old SIE BoK consumer and remaining
+  supported scripts/fixtures still require migration before SIE removal.
