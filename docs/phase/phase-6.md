@@ -438,3 +438,15 @@ BoK Codex consumer migration slice recorded on 2026-07-21 JST:
   SIE smoke endpoint is disabled.
 - `P6-34` remains open: CBD Support's old SIE BoK consumer and remaining
   supported scripts/fixtures still require migration before SIE removal.
+
+SIE local demo consumer migration slice implemented on 2026-07-21 JST:
+
+- `scripts/demo/run-local-mcp-demo.sh` is now a compatibility launcher for the
+  operational SAR owned by `textus-bok`; it no longer starts a standalone SIE
+  process or invokes SIE's transitional BoK operations.
+- The launcher defaults to SIE's standard port `18005`, preserves explicit
+  lifecycle actions, and successfully delegated `status` to the running BoK
+  SAR.
+- The README first-success path now names the four BoK-owned MCP reads and the
+  zero-legacy-tool probe result. Provider-backed smoke and CBD Support consumers
+  remain open under `P6-34`.

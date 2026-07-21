@@ -12,27 +12,29 @@ Component:
 
 ## First Success
 
-Run the external-service-free MCP demo from the repository root:
+Start the external-service-free BoK MCP SAR from the repository root:
 
 ```sh
 scripts/demo/run-local-mcp-demo.sh
 ```
 
-This mode uses the in-memory RDF and Vector providers with lexical retrieval.
-It does not require Docker, Fuseki, Chroma, or provider credentials. The script
-builds the project runtime classpath, starts an owned local CNCF server, ingests
-the deterministic BoK fixture, verifies the seven read-only SIE MCP tools and
-their terminology/CAR/SAR outcomes, and removes its server and temporary files.
+This compatibility entrypoint delegates to the operational SAR owned by the
+sibling `textus-bok` repository. The SAR uses in-memory RDF and Vector providers,
+loads metadata without rendered HTML, exposes the four BoK-owned read tools,
+and keeps SIE's generic retrieval tools in the same subsystem. It does not
+require Docker, Fuseki, Chroma, or provider credentials.
 
 Success ends with:
 
 ```text
-SIE_BOK_FIXTURE_PROBE_OK
-SIE_MCP_DEMO_OK
+BOK_CODEX_SAR_OK endpoint=http://127.0.0.1:18005/mcp bok_tools=4 legacy_sie_bok_tools=0
+Textus BoK Codex SAR ready: http://127.0.0.1:18005/mcp
 ```
 
-The script refuses to reuse a server already listening on its selected port.
-Set `CNCF_SERVER_PORT` when the default `19532` is occupied.
+The server remains available for Codex after startup. Use
+`scripts/demo/run-local-mcp-demo.sh status` or `stop` for lifecycle operations.
+The default is SIE's standard port `18005`; set `CNCF_SERVER_PORT` only when a
+separate local deployment requires another port.
 
 ## Current CAR
 
@@ -274,9 +276,9 @@ root. They refuse to reuse an unowned CNCF server.
 scripts/demo/run-local-mcp-demo.sh
 ```
 
-Use this for the first success and the normal fast development loop. It starts
-only a local CNCF process and verifies the shared BoK fixture through the public
-MCP contract. Expected final marker: `SIE_MCP_DEMO_OK`.
+Use this for the first success and the normal development loop. It starts the
+Textus BoK operational SAR and verifies metadata ingestion plus the BoK-owned
+public MCP contract. Expected final marker: `BOK_CODEX_SAR_OK`.
 
 ### 2. Stores-Only
 
