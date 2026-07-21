@@ -20,7 +20,6 @@ export CNCF_SERVER_PORT="${CNCF_SERVER_PORT:-18005}"
 export CNCF_HTTP_BASEURL="${CNCF_HTTP_BASEURL:-http://127.0.0.1:$CNCF_SERVER_PORT}"
 
 runtime_config_args=(
-  "--textus.resource.url.file.roots=$PROJECT_ROOT/demo/knowledge-source"
   "--textus.sie.rdf-db=$TEXTUS_SIE_RDF_DB"
   "--textus.sie.vector-db=$TEXTUS_SIE_VECTOR_DB"
   "--textus.sie.fuseki.endpoint=$TEXTUS_SIE_FUSEKI_ENDPOINT"

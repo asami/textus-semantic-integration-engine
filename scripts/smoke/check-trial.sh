@@ -25,7 +25,7 @@ done
 "$PROJECT_ROOT/docker/ks-14/scripts/check-stores.sh"
 curl -fsS "http://127.0.0.1:$SIE_PORT/openapi.json" >/dev/null
 curl -fsS "http://127.0.0.1:$CBD_PORT/openapi.json" >/dev/null
-"$SCRIPT_DIR/probe-actual-bok.py" \
+"$TEXTUS_BOK_ROOT/scripts/probe-actual-bok.py" \
   --base-url "http://127.0.0.1:$SIE_PORT" \
   --source-root "$BOK_ROOT" \
   --source-uri "$(cd "$BOK_ROOT" && pwd -P | sed 's#^#file://#')/" \

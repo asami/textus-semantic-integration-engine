@@ -201,7 +201,7 @@ wait_http "http://127.0.0.1:$BOK_PORT/metadata/cncf/knowledge-source.json" "$bok
 wait_http "http://127.0.0.1:$SIE_PORT/openapi.json" "$sie_pid"
 wait_http "http://127.0.0.1:$CBD_PORT/openapi.json" "$cbd_pid"
 
-"$SCRIPT_DIR/probe-actual-bok.py" \
+"$TEXTUS_BOK_ROOT/scripts/probe-actual-bok.py" \
   --base-url "http://127.0.0.1:$SIE_PORT" \
   --source-root "$BOK_ROOT" \
   --source-uri "$(cd "$BOK_ROOT" && pwd -P | sed 's#^#file://#')/" \

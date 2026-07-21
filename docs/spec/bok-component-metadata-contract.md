@@ -1,5 +1,12 @@
 # BoK Component Metadata Contract
 
+Status: SUPERSEDED BY TEXTUS-BOK
+
+This Phase 3 SIE-local contract is retained only as migration history. The
+active BoK source and domain contract is owned by
+`/Users/asami/src/dev2026/textus-bok/docs/spec/bok-domain-model.md`. SIE no
+longer parses this metadata or exposes BoK operations.
+
 ## KnowledgeSource Resources
 
 A BoK site advertises component publication metadata through

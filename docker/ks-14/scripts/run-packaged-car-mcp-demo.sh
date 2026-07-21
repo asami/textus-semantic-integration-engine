@@ -13,6 +13,7 @@ CHROMA_COLLECTION="${TEXTUS_SIE_CHROMA_COLLECTION:-simplemodeling}"
 BOK_SOURCE_ID="urn:textus:bok:packaged-demo"
 BOK_DATASET_ID="urn:textus:bok:packaged-demo"
 SAR_DESCRIPTOR="$BOK_ROOT/examples/bok-codex-sar/subsystem-descriptor.yaml"
+BOK_FIXTURE_ROOT="$BOK_ROOT/examples/bok-codex-sar/fixtures"
 SAR_NAME="textus-bok-codex"
 SAR_VERSION="0.1.0-SNAPSHOT"
 SAR_SELECTOR="$SAR_NAME:$SAR_VERSION"
@@ -27,7 +28,7 @@ if ! command -v ruby >/dev/null 2>&1; then
   exit 1
 fi
 
-for required in "$BOK_ROOT/project.yaml" "$SCRAPER_ROOT/project.yaml" "$SAR_DESCRIPTOR"; do
+for required in "$BOK_ROOT/project.yaml" "$SCRAPER_ROOT/project.yaml" "$SAR_DESCRIPTOR" "$BOK_FIXTURE_ROOT/metadata/cncf/knowledge-source.json"; do
   if [[ ! -f "$required" ]]; then
     echo "Required packaged SAR input is missing: $required" >&2
     exit 1
@@ -163,6 +164,7 @@ fi
 
 export TEXTUS_SIE_WAREHOUSE="$WAREHOUSE"
 export TEXTUS_SIE_CNCF_PORT="$CNCF_PORT"
+export TEXTUS_BOK_FIXTURE_ROOT="$BOK_FIXTURE_ROOT"
 export COMPOSE_FILE="$KS14_DIR/docker-compose.yml:$KS14_DIR/docker-compose.packaged.yml"
 
 publish_car "$PROJECT_ROOT"
@@ -205,10 +207,10 @@ provider_state_owned="true"
 cleanup_provider_state
 "$BOK_ROOT/scripts/probe-bok-codex-sar.py" \
   --base-url "$BASE_URL" \
-  --source-uri "file:///workspace/demo/knowledge-source/" \
+  --source-uri "file:///workspace/bok-fixture/" \
   --expected-rdf-provider fuseki \
   --expected-vector-provider chroma \
-  --probe-query "architecture:runtime" \
+  --probe-query "architecture:component" \
   --probe-category architecture \
   --source-id "$BOK_SOURCE_ID" \
   --dataset-id "$BOK_DATASET_ID" \

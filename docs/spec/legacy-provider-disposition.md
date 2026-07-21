@@ -2,6 +2,10 @@
 
 Status: APPROVED
 
+Phase 6 supersession: BoK source interpretation and BoK MCP operations moved to
+`textus-bok`. The retained SIE decisions in this document are generic optional
+HTML indexing, provider-owned embedding, and no standalone query compatibility.
+
 This document closes the Phase 3 decision boundary for behavior that existed in
 the former standalone Semantic Integration Engine but is not part of the CAR
 component contract.
@@ -19,10 +23,9 @@ component contract.
 
 ## HTML Indexing
 
-BoK ingestion is metadata-first. Glossary terms come from the Cozy glossary
-metadata contract, and CAR/SAR profiles come from explicit Cozy publication
-metadata resources. SIE does not crawl rendered BoK HTML, discover pages from
-`site.jsonld`, or write page chunks directly to Chroma.
+SIE does not interpret BoK metadata or crawl rendered BoK HTML. Domain metadata
+is published through the provider-neutral `KnowledgeFederation` component
+contract.
 
 The `HtmlIndexer` capability remains available through the explicit
 `KnowledgeStoreAdmin.indexHtmlSite` command for non-BoK documents. It reads a
@@ -30,9 +33,9 @@ JSON-LD `@graph`, follows only same-origin `.html` resources, extracts rendered
 main content, and replaces one source-owned Vector DB dataset through
 `VectorDbProvider`.
 
-This command is opt-in. Normal BoK ingestion never invokes it and never fetches
-rendered pages. The standalone crawler and direct Chroma write implementation
-are not copied into the CAR.
+This command is opt-in and independent of provider-neutral metadata
+publication. The standalone crawler and direct Chroma write implementation are
+not copied into the CAR.
 
 ## Embedding Ownership
 
@@ -56,18 +59,13 @@ Legacy query compatibility is intentionally not provided. The standalone
 `PassageHit`, and graph JSON schemas are not public compatibility targets for
 the CAR.
 
-The canonical CAR contracts are the generated CML services and the MCP tools:
+The canonical CAR contracts are the generated CML services and SIE's generic
+MCP `query`, `explain`, and `status` tools.
 
-- `sie.query`, `sie.explain`, and `sie.status` for provider-neutral retrieval;
-- typed `searchComponentReferences` and `getComponentReference` operations for
-  BoK-managed CAR/SAR existence handoff;
-- `sie.searchTerms` and `sie.explainTerm` for BoK terminology grounding.
-
+BoK terminology and CAR/SAR existence discovery are provided by `textus-bok`.
 Detailed component search, version/runtime compatibility, dependencies,
-operations, artifacts, manuals, and reuse guidance are not SIE contracts. They
-are provided by the independent `textus-cbd-support` CAR. The compatibility
-MCP facade advertises `sie.searchComponentReferences` and
-`sie.getComponentReference` only; the former detailed tool names are retired.
+operations, artifacts, manuals, and reuse guidance are provided by the
+independent `textus-cbd-support` CAR.
 
 Consumers migrate to these contracts according to their intended use case.
 No response-shape adapter, endpoint alias, or legacy golden-result suite is
@@ -76,8 +74,8 @@ than equivalence to standalone SIE output.
 
 ## Consequences
 
-- The CAR remains metadata-first by default while retaining explicit non-BoK
-  HTML indexing as an administration operation.
+- The CAR remains knowledge-domain-neutral while retaining explicit HTML
+  indexing as an administration operation.
 - Embedding remains behind the Vector DB SPI and outside the CML operation
   surface.
 - Legacy query behavior cannot block Phase 3 closure.

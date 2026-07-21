@@ -9,7 +9,7 @@ textus:
   resource:
     url:
       file:
-        roots: /workspace/demo/knowledge-source
+        roots: /workspace/bok-fixture
   sie:
     rdf-db: fuseki
     vector-db: chroma

@@ -12,17 +12,25 @@ Component:
 
 ## First Success
 
-Start the external-service-free BoK MCP SAR from the repository root:
+Build and verify the generic SIE CAR from the repository root:
+
+```sh
+sbt --batch test cozyBuildCAR
+```
+
+This runs the external-service-free in-memory specifications and builds
+`target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car` through the
+declared Cozy artifact route.
+
+To run the composed BoK MCP development SAR, use the compatibility entrypoint:
 
 ```sh
 scripts/demo/run-local-mcp-demo.sh
 ```
 
-This compatibility entrypoint delegates to the operational SAR owned by the
-sibling `textus-bok` repository. The SAR uses in-memory RDF and Vector providers,
-loads metadata without rendered HTML, exposes the four BoK-owned read tools,
-and keeps SIE's generic retrieval tools in the same subsystem. It does not
-require Docker, Fuseki, Chroma, or provider credentials.
+It delegates to the operational SAR in the sibling `textus-bok` repository,
+uses SIE's standard port `18005`, and exposes four BoK-owned reads beside SIE's
+three generic reads.
 
 Success ends with:
 
@@ -46,8 +54,8 @@ The `SemanticIntegrationEngine` component exposes these services:
 - `Mcp`: compatibility initialize, tool-listing, and tool-call facade backed by
   the same retrieval runtime. CNCF `/mcp` publishes the selected typed
   `SemanticRetrieval` operations instead of this facade.
-- `KnowledgeStoreAdmin`: provider initialization/rebuild, BoK metadata
-  ingestion, and explicit optional HTML indexing operations.
+- `KnowledgeStoreAdmin`: provider initialization/rebuild and explicit optional
+  HTML indexing operations.
 - `InformationImport`: provider-backed publication of paper information and
   optional KnowledgeSpace registration.
 
@@ -69,10 +77,10 @@ Pass them as `--textus.sie.*=...` arguments or through a CNCF configuration
 file. The KS-14 local launcher accepts the matching `TEXTUS_SIE_*` environment
 variables and translates them to those resolved-configuration keys:
 
-The direct JVM launcher accepts those command-line arguments. The packaged
-Docker `textus` launcher instead reads the mounted `.textus/config.yaml` file;
-KS-14 supplies that file so provider selection remains CNCF configuration rather
-than JVM process state.
+The CNCF launcher accepts those command-line arguments and resolves mounted
+configuration through its launcher configuration. KS-14 supplies the mounted
+configuration so provider selection remains CNCF configuration rather than JVM
+process state.
 
 - `textus.sie.rdf-db` / `TEXTUS_SIE_RDF_DB`
 - `textus.sie.vector-db` / `TEXTUS_SIE_VECTOR_DB`
@@ -136,7 +144,7 @@ loader is not consulted during an ActionCall.
 RDF, Vector, and optional rendered-HTML ingestion are explicit
 `KnowledgeStoreAdmin` procedures. Physical Fuseki datasets and Chroma
 collections are distinct from the stable logical `datasetId`. The operation
-sequence, verification rules, and metadata-only BoK default are defined in
+sequence and verification rules are defined in
 `docs/spec/provider-administration-procedures.md`.
 
 ## Legacy SIE Boundary
@@ -145,12 +153,13 @@ The CAR does not preserve the standalone SIE query API or `RagResult` JSON
 schema. Its generated CML services and typed CNCF MCP operations are the
 canonical contracts.
 
-BoK ingestion uses explicit glossary and CAR/SAR publication metadata and does
-not fetch rendered pages. Optional non-BoK HTML indexing remains available only
-through the explicit `KnowledgeStoreAdmin.indexHtmlSite` command. Production
-embedding is owned by the Vector DB provider adapter; the CAR does not embed an
-OpenAI or OSS embedding client. The complete decision is recorded in
-`docs/spec/legacy-provider-disposition.md`.
+BoK source interpretation and metadata normalization are owned by `textus-bok`.
+SIE accepts provider-neutral datasets through `KnowledgeFederation`; it does
+not interpret glossary or CAR/SAR metadata. Optional HTML indexing remains
+available only through the explicit `KnowledgeStoreAdmin.indexHtmlSite`
+command. Production embedding is owned by the Vector DB provider adapter; the
+CAR does not embed an OpenAI or OSS embedding client. The complete boundary is
+recorded in `docs/design/knowledge-federation-bok-boundary.md`.
 
 Chroma-compatible adapters bind each collection to an exact embedding protocol,
 model, and dimension count. Existing collections with missing or mismatched
@@ -163,12 +172,12 @@ Use the normal Cozy/SBT workflow:
 - `sbt cozyGenerate`
 - `sbt compile`
 - `sbt test`
-- `sbt cozyBuildCar`
+- `sbt cozyBuildCAR`
 
 The standard repository verification command is:
 
 ```sh
-sbt test cozyBuildCar
+sbt --batch test cozyBuildCAR
 ```
 
 Generated Scala sources are written under
@@ -196,7 +205,7 @@ This repository uses `sbt-cozy 0.1.15-SNAPSHOT` with Cozy runtime
 `0.3.0-SNAPSHOT`. `build.cozyVersion` selects that development runtime through
 the Cozy launcher independently from CAR runtime compatibility. The plugin owns
 source generation, generated CML model-metadata transport, and CAR packaging,
-including the canonical `cozyBuildCar`, `cozyPublishCar`, and
+including the canonical `cozyBuildCAR`, `cozyPublishCar`, and
 `cozyPublishLocalCar` tasks.
 
 The generated CAR ABI is derived from canonical CML metadata and includes
@@ -234,7 +243,7 @@ Local operator settings such as warehouse and publication output paths belong in
 Preparation checks:
 
 ```sh
-sbt test cozyBuildCar
+sbt --batch test cozyBuildCAR
 jar tf target/textus-semantic-integration-engine-*.car | sort
 ```
 
@@ -298,7 +307,6 @@ To verify only the provider-neutral `KnowledgeFederation` component contract
 against those stores, run:
 
 ```sh
-export COZY_RUNTIME_DEV_DIR=/absolute/path/to/cozy
 docker/ks-14/scripts/run-generic-federation-smoke.sh
 ```
 
@@ -306,9 +314,7 @@ This explicit suite covers replacement, restart inspection, query, explain,
 status, rebuild, and removal through generated ActionCalls. Expected final
 marker: `SIE_GENERIC_FEDERATION_PROVIDER_OK`. Normal `sbt test` does not require
 the external stores; it cancels this dedicated suite unless the runner enables
-the provider-backed profile. The Cozy source runtime is currently explicit
-because the declared `0.3.0-SNAPSHOT` artifact route has a known binary-linkage
-failure; the runner fails before starting stores when the override is absent.
+the provider-backed profile.
 
 ### 3. Packaged CAR Full Stack
 
@@ -341,22 +347,15 @@ warehouse with `TEXTUS_SIE_WAREHOUSE` and the default packaged server port
 scripts/phase5/check-cbd-sie-composition.sh
 ```
 
-Use this focused Phase 5 gate to build the current SIE and
-`textus-cbd-support` CARs, load both as distinct main components in one SAR,
-and verify their shared `/mcp` route. The check expects six CBD Support tools
-and seven SIE tools with stable `component.service.operation` identities in
-lexical order, rejects duplicates and administration tools, and proves that
-catalog and development-directory evidence remains CBD-owned while semantic
-evidence remains SIE-owned. The complete publication-policy profile matrix
-is owned by `scripts/check-cbd-sie-sar.sh` in the `textus-cbd-support`
-repository. It verifies global, service, and operation disable controls and
-rejects all 13 non-public administration, ingestion, rebuild, import, and
-legacy-facade operations through the shared MCP invocation route. The baseline
-also grounds a BoK term through SIE, verifies an exact existence-only CAR
-reference, and hands that identity to CBD Support for catalog detail, observed
-operation metadata, and attributable usage guidance. The design-flow probe
-allows only the CML reference handoff fields in SIE search and exact-lookup
-responses.
+Use this Phase 6 gate to build and load SIE, `textus-bok`,
+`textus-cbd-support`, and scraper CARs as distinct main components in one SAR.
+The shared `/mcp` route exposes 12 CBD Support reads, four BoK reads, and three
+generic SIE reads on the standard port `18005`. The four-profile matrix verifies
+global, service, and operation narrowing, stable collision-free identities, and
+denial of 16 non-public administration or mutation operations. The workflow
+grounds terminology and discovers CAR/SAR existence through `textus-bok`, then
+hands the exact identity to CBD Support for detail and usage guidance. SIE owns
+only generic federation and retrieval in this composition.
 
 CBD Support also owns `scripts/check-cbd-standalone.sh` in its repository. That
 one-main-component SAR loads no SIE CAR, route, provider, or copied storage and
@@ -366,76 +365,20 @@ detail and attributable usage guidance through CBD Support `/mcp`.
 Detailed KS-14 prerequisites, provider endpoints, diagnostics, and maintenance
 commands are documented in `docker/ks-14/README.md`.
 
-## BoK Component Metadata
+## BoK Ownership Boundary
 
-SIE reads CAR/SAR publication knowledge from relative resources declared by a
-BoK `cncf.knowledge-source.v1` manifest. Cozy publishes catalog, canonical
-project, repository artifact, and release history resources; SIE joins them
-into evidence-bearing component profiles without scraping HTML or downloading
-CAR/SAR archives. The normative resource and profile contract is documented in
-`docs/spec/bok-component-metadata-contract.md`.
+SIE does not own BoK source schemas, terminology, CAR/SAR existence records, or
+their MCP response models. `textus-bok` reads BoK metadata through the CNCF
+resource DSL, publishes provider-neutral datasets through SIE's component API,
+and exposes `searchTerms`, `explainTerm`, `searchComponentReferences`, and
+`getComponentReference` through its own MCP service.
 
-`ingestBokKnowledgeSource` materializes those profiles together with glossary
-terms in one KnowledgeSpace snapshot. Component, version, capability,
-dependency, and artifact structure is replaced as one source-owned RDF dataset,
-while searchable component summaries and capabilities are replaced as one
-source-owned Vector dataset. Repeated ingestion is idempotent, and replacement
-or removal of BoK component metadata removes stale provider records.
-
-The request field remains `baseUri` for the current operation schema, but it is
-handled as a CNCF resource reference rather than an ambient filesystem path.
-Production deployments should use `urn:textus:<namespace>:<resource-id>` and
-bind its namespace through CNCF resource configuration. The same logical
-reference can use deterministic in-memory content in executable specifications.
-Provider mutations return `complete` only when both RDF and Vector updates
-succeed. A one-sided failure returns `degraded` with provider-specific errors;
-the same idempotent ingestion request is the recovery operation.
-
-After ingestion, SIE exposes only BoK-managed component existence through:
-
-- `searchComponentReferences`: searches CAR/SAR existence and returns a small,
-  evidence-bearing `ComponentReference`;
-- `getComponentReference`: resolves one exact existence reference by name,
-  optional version, and optional CAR/SAR kind. Pass the kind returned by search
-  whenever CAR and SAR identities share a name and version.
-
-The legacy internal MCP facade uses the compatibility names
-`sie.searchComponentReferences` and `sie.getComponentReference`. CNCF `/mcp`
-publishes the typed `SemanticRetrieval` operations directly. The former
-`sie.searchComponents`, `sie.getComponent`, and `sie.recommendComponents`
-detailed tools are no longer advertised.
-
-`ComponentReference` contains source/catalog identity when available,
-organization, name, title, CAR/SAR kind, selected version, and evidence URI. It
-does not contain compatibility, capabilities, dependencies, operations,
-artifacts, manuals, or reuse guidance. Those development-oriented details are
-owned by the independent `textus-cbd-support` CAR, which reads
-simplemodeling.org and configured component catalogs directly. Missing
-identities and unrelated requirements return `no-match`; SIE does not construct
-synthetic component references.
-
-The typed catalog advances only after the matching Vector dataset replacement
-succeeds. A degraded Vector update keeps the previous profile generation paired
-with the previous Vector generation until the same idempotent ingestion request
-succeeds on retry.
-
-Glossary ingestion also replaces a separate source-owned RDF and Vector term
-dataset. The typed term catalog advances only with the matching Vector
-generation and is exposed through typed `SemanticRetrieval` operations and the
-legacy internal MCP facade:
-
-- `sie.searchTerms`: searches identities, labels, readings, aliases,
-  definitions, categories, and related references with an optional category
-  filter;
-- `sie.explainTerm`: returns one curated definition or an explicit ambiguity,
-  conflict, insufficient-evidence, or no-match state.
-
-Terminology responses contain compact `groundingContext` data for generative AI
-prompts. BoK definitions and explicit relationships are returned as curated
-statements, while Vector DB SPI candidates are isolated under inferred
-relationships with their score and rationale. Each result carries aliases,
-source links, evidence, provenance, ingestion freshness, and quality warnings.
-SIE never fills missing definitions from model knowledge.
+`textus-cbd-support` independently owns component detail, compatibility,
+operations, dependencies, manuals, and usage guidance. The composed workflow
+uses a BoK existence identity as the handoff key; neither SIE nor `textus-bok`
+copies CBD detail. See
+`docs/design/knowledge-federation-bok-boundary.md` for the normative ownership
+and dependency direction.
 
 ## Development Plan
 
@@ -448,6 +391,7 @@ Development state is tracked under `docs/phase/`.
 - Phase 4.5: Operational Smoke Trial (DONE)
 - Phase 5: Product Integration and Runtime Hardening (DONE; public CAR
   publication deferred to a later release track)
+- Phase 6: Knowledge Federation Boundary and BoK Extraction (IN PROGRESS)
 
 The long-term strategy is documented in
 `docs/strategy/semantic-integration-engine-development-strategy.md`.

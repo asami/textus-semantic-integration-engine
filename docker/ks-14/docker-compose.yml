@@ -63,7 +63,7 @@ services:
       TEXTUS_RUNTIME_DEV_DIR: ${TEXTUS_RUNTIME_DEV_DIR:-}
     volumes:
       - ./textus-config:/workspace/.textus:ro
-      - ../../demo/knowledge-source:/workspace/demo/knowledge-source:ro
+      - ${TEXTUS_BOK_FIXTURE_ROOT:-../../../textus-bok/examples/bok-codex-sar/fixtures}:/workspace/bok-fixture:ro
       - ${TEXTUS_SIE_WAREHOUSE:-/Users/asami/src/maven-repository}/repository/car:/warehouse/repository/car:ro
       - ${TEXTUS_SIE_WAREHOUSE:-/Users/asami/src/maven-repository}/repository/sar:/warehouse/repository/sar:ro
       - ${TEXTUS_SIE_RUNTIME_DEV_BUNDLE:-./textus-runtime/runtime-dev}:/workspace/runtime-dev:ro

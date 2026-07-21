@@ -26,9 +26,8 @@ contract implemented under `P5-32`.
 - A degraded caller retries the complete source generation. Already successful
   replacement may run again because source replacement is idempotent; retry does
   not append records or create a second generation.
-- Typed term/component catalogs advance only after the Vector generation is
-  successfully replaced, so typed records never point at a failed Vector
-  generation.
+- Domain catalogs may advance only after coordinated publication is complete,
+  so domain records never point at a failed provider generation.
 
 ## Rebuild And Cleanup
 
@@ -48,11 +47,11 @@ contract implemented under `P5-32`.
 - `ProviderDatasetLifecycleSpec` proves Fuseki named-graph replacement/removal
   and Chroma complete document-set replacement, source-scoped rebuild, and
   removal through HTTP-shaped provider boundaries.
-- `BokComponentKnowledgeSpec` proves fail-once Vector replacement, complete
-  retry without duplicates, rebuild, fail-once removal, complete cleanup retry,
-  and no post-cleanup resurrection.
-- `BokTermRetrievalSpec` proves typed term generation remains on the prior
-  generation after degraded Vector publication.
+- `KnowledgeFederationRuntimeSpec` proves fail-once Vector replacement,
+  idempotent convergence, inventory-loss degradation, removal, and no
+  post-cleanup resurrection.
+- `ProviderDatasetLifecycleCoordinationSpec` proves one-sided failures cannot
+  report a complete coordinated generation.
 
 This lifecycle contract does not define provider credentials, TLS, or outbound
 origin policy; those belong to `P5-33`.

@@ -116,9 +116,9 @@ The temporary parallel surface is migration evidence only. It is not a
 permanent duplicate knowledge owner or a promise of indefinite ABI
 compatibility.
 
-## Migration Inventory
+## Completed Extraction Inventory
 
-The current SIE extraction boundary includes:
+The Phase 6 extraction removed from SIE:
 
 - CML operations `searchTerms`, `explainTerm`,
   `searchComponentReferences`, `getComponentReference`, and
@@ -129,8 +129,12 @@ The current SIE extraction boundary includes:
   and resource access under `Bok*` and `BokComponent*` names;
 - BoK dispatch and state in `ComponentFactory` and the primary component's MCP
   operation allowlist;
-- BoK fixtures, probes, scripts, README sections, specifications, and executable
-  specifications.
+- BoK fixtures, probes, active specifications, and executable specifications.
+
+BoK-owned fixtures and operational probes now live in `textus-bok`. The
+representative SAR loads SIE, `textus-bok`, CBD Support, and scraper CARs as
+distinct components and publishes their independent read tools on the standard
+SIE endpoint `http://127.0.0.1:18005/mcp`.
 
 The retained generic baseline includes `SemanticIntegrationRuntime`,
 KnowledgeSpace projection, provider dataset lifecycle, RDF DB and Vector DB

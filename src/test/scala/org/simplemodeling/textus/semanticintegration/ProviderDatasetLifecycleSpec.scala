@@ -48,7 +48,7 @@ class ProviderDatasetLifecycleSpec
       try {
         val provider = new FusekiRdfDbProvider(FusekiRdfDbConfig(endpoint = server.endpoint, dataset = "ds"))
         val dataset = RdfDataset(
-          datasetId = "urn:textus:sie:bok-components:knowledgehub",
+          datasetId = "urn:textus:sie:documentation:runtime",
           concepts = Vector(
             RdfConcept(
               "urn:textus:sie:knowledge:textus-account",
@@ -133,10 +133,10 @@ class ProviderDatasetLifecycleSpec
           collection = "simplemodeling"
         ))
         val dataset = VectorDataset(
-          datasetId = "urn:textus:sie:bok-components:knowledgehub",
+          datasetId = "urn:textus:sie:documentation:runtime",
           metadata = Some("{\"generation\":\"1\"}"),
           documents = Vector(VectorDocument(
-            documentId = "bok-component-textus-account",
+            documentId = "documentation-runtime",
             sourceId = Some("catalog-source"),
             title = Some("Textus Account"),
             uri = Some("https://example.com/components/textus-account"),
@@ -157,14 +157,14 @@ class ProviderDatasetLifecycleSpec
         rebuilt.status shouldBe "rebuilt"
         removed.status shouldBe "removed"
         removed.recordCount shouldBe 1
-        replacebody should include("\"datasetId\":\"urn:textus:sie:bok-components:knowledgehub\"")
-        replacebody should include("\"documentId\":\"bok-component-textus-account\"")
+        replacebody should include("\"datasetId\":\"urn:textus:sie:documentation:runtime\"")
+        replacebody should include("\"documentId\":\"documentation-runtime\"")
         replacebody should include("\"sourceId\":\"catalog-source\"")
         replacebody should include("\"metadata\":\"{\\\"generation\\\":\\\"1\\\"}\"")
-        rebuildbody should include("\"sourceId\":\"urn:textus:sie:bok-components:knowledgehub\"")
+        rebuildbody should include("\"sourceId\":\"urn:textus:sie:documentation:runtime\"")
         rebuildbody should include("\"chunkSize\":120")
         rebuildbody should include("\"overlap\":0")
-        removebody should include("\"datasetId\":\"urn:textus:sie:bok-components:knowledgehub\"")
+        removebody should include("\"datasetId\":\"urn:textus:sie:documentation:runtime\"")
       } finally {
         server.close()
       }

@@ -265,9 +265,9 @@ terminology and CAR/SAR existence knowledge into a new `textus-bok` CAR.
 - a permanent SIE-to-`textus-bok` compatibility dependency
 
 **Status**
-In progress. The generic SIE contract, independent `textus-bok` CAR, and
-temporary old/new parity SAR are verified. Consumer migration is the current
-boundary before the old SIE BoK surface is removed.
+In progress. The generic SIE contract, independent `textus-bok` CAR, old/new
+parity proof, SIE BoK extraction, and representative four-component SAR are
+verified. `cncf-bok-*` skill migration and final closure validation remain.
 
 **Artifact**
 - `docs/phase/phase-6.md`
@@ -275,13 +275,14 @@ boundary before the old SIE BoK surface is removed.
 
 ## Current Priority
 
-Phase 6 is the current development priority. SIE must become a generic
-knowledge federation engine, while the new `textus-bok` CAR becomes the owner
-of BoK terminology, CAR/SAR existence metadata, ingestion rules, and BoK MCP
-operations. The migration uses a one-way dependency from `textus-bok` to SIE's
-generic component contract. Compatibility is proven through parallel SAR
-composition before the BoK-specific SIE surface is removed. The authoritative
-execution ledger is `docs/phase/phase-6-checklist.md`.
+Phase 6 is the current development priority. SIE's BoK-specific surface has
+been removed after parity and consumer migration, and `textus-bok` now owns BoK
+terminology, CAR/SAR existence metadata, ingestion rules, and BoK MCP
+operations. The representative SAR exposes 12 CBD Support reads, four BoK
+reads, and three generic SIE reads through the standard port `18005`. The next
+boundary is implementing and validating `cncf-bok-terms` and
+`cncf-bok-components`; the authoritative execution ledger is
+`docs/phase/phase-6-checklist.md`.
 
 Phase 44 integration follow-up (Jul. 20, 2026): Textus SIE validates optional
 runtime-owned Fuseki and Chroma-compatible services through CNCF's managed

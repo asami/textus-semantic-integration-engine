@@ -3,10 +3,11 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Migrate supported consumers and configuration to `textus-bok`
-  for `P6-34`.
-  The final SIE MCP allowlist gate `P6-15` remains open until `P6-34` and
-  `P6-35` complete the consumer-first BoK migration.
+- Current step: Implement and validate the `cncf-bok-terms` and
+  `cncf-bok-components` Codex skills for `P6-42` and `P6-43`.
+- Completed boundary: Supported consumers use `textus-bok`, the SIE
+  BoK-specific surface is removed, and the representative SAR policy and
+  ownership workflows pass on the standard port `18005`.
 - Update rule: Update this block when the active subphase changes, an item in
   `phase-6-checklist.md` changes, or verification evidence is recorded.
 - Closure basis: This phase is CLOSED only when every item in
@@ -507,3 +508,43 @@ Packaged CAR/SAR consumer migration verified on 2026-07-21 JST:
   container were removed afterward while reusable stores remained running.
 - `P6-34` remains open only for other active consumers that still invoke the
   transitional SIE BoK surface.
+
+Generic SIE extraction and representative SAR recorded on 2026-07-21 JST:
+
+- Supported SIE scripts, fixtures, trial configuration, packaged flows, and
+  global Codex endpoint configuration now use the BoK-owned operations. The
+  old SIE BoK CML operations and types, runtime state, dispatch, fixtures,
+  probes, and active executable specifications were removed. Historical phase
+  records remain intact.
+- SIE MCP discovery now contains only generic `query`, `explain`, and `status`
+  reads. Administration and mutation operations remain denied. This completes
+  `P6-15`, `P6-34`, and `P6-35`.
+- The representative SAR loads CBD Support, `textus-bok`, SIE, and scraper
+  CARs from current artifacts. Its baseline exposed 12 CBD Support reads, four
+  BoK reads, and three generic SIE reads with stable identities and no
+  collisions. The global-disabled, SIE-service-disabled, and
+  operation-disabled profiles all narrowed publication as configured.
+- The matrix denied 16 non-public operations. The source-ownership probe kept
+  BoK domain state in `textus-bok`, CBD catalog observations and usage detail
+  in CBD Support, and generic retrieval in SIE. The complete Runtime term to
+  CAR existence to CBD usage handoff reported `BOK_CBD_DESIGN_FLOW_OK`.
+- All representative runs used SIE's standard endpoint
+  `http://127.0.0.1:18005/mcp` and ended with
+  `CBD_SIE_SAR_POLICY_MATRIX_OK`. This completes `P6-40`, `P6-41`, and
+  `P6-44`.
+- Packaging validation found duplicated Component API classes in
+  `component/main.jar`. Cozy now partitions descriptor-owned public API
+  artifacts into `spi/*-api.jar`; 38 focused Cozy tests passed and rebuilt SIE
+  CAR inspection confirmed the partition.
+- Runtime assembly also found that a lower-priority same-coordinate repository
+  could reload a stale SNAPSHOT CAR. CNCF repository resolution now suppresses
+  coordinates already satisfied by any earlier repository; its focused
+  repository suite passed 64 tests.
+- SIE's extracted suite previously passed 142 tests in 29 suites with one
+  intentional provider-backed cancellation, and `textus-bok` passed 18 tests
+  in six suites. Normal CAR lint reported no failure for SIE, `textus-bok`, or
+  CBD Support; the absent released ABI baseline and development
+  `sbt-cozy 0.1.15-SNAPSHOT` remain release-track warnings.
+- `P6-42` and `P6-43` remain open because the two `cncf-bok-*` skills do not
+  yet exist. Closure validation starts only after those skills and their live
+  consumer checks pass.

@@ -15,7 +15,6 @@ provider selection and logical source ownership are separate:
 | `initializeFuseki` | Fuseki `endpoint` plus `dataset` | RDF named graph `datasetId` | one site JSON-LD document plus optional ontology TTL documents |
 | `initializeChroma` | Chroma `endpoint` plus `collection` | Vector metadata `datasetId` | one explicitly selected source document |
 | `indexHtmlSite` | runtime-selected Vector provider | Vector metadata `datasetId` | rendered same-origin HTML pages discovered from one site JSON-LD manifest |
-| `ingestBokKnowledgeSource` | runtime-selected RDF and Vector providers | dataset IDs derived from BoK metadata resources | glossary and CAR/SAR publication metadata only |
 
 The shared default for SimpleModeling RDF and Vector source metadata is
 `urn:textus:sie:simplemodeling-site`. Optional rendered HTML uses the distinct
@@ -55,10 +54,10 @@ must not replace `datasetId` in migration, verification, or cleanup records.
 resources, extracts visible main content, replaces one Vector dataset, and
 requires exact inventory read-back for every generated document identity.
 
-Normal `ingestBokKnowledgeSource` reads explicit glossary and CAR/SAR metadata.
-It does not invoke `indexHtmlSite`, fetch rendered glossary pages, or use
-`urn:textus:sie:html-site`. This metadata-only behavior is the default for BoK
-operation and MCP knowledge publication.
+Provider-neutral publication through `KnowledgeFederation` does not invoke
+`indexHtmlSite` or use `urn:textus:sie:html-site`. Domain components decide
+which source records to publish; rendered-page indexing remains a separate,
+explicit SIE administration operation.
 
 ## Result And Failure Contract
 
@@ -77,6 +76,6 @@ rollout, rollback, cleanup, and a live operator dry run.
 - `ComponentFactorySpec` proves source-owned Fuseki clear/load/count behavior
   and Chroma dataset replacement plus exact inventory read-back.
 - `HtmlSiteIndexerSpec` proves bounded optional HTML replacement and proves that
-  default BoK metadata ingestion performs no rendered-page fetch.
+  provider-neutral metadata publication performs no rendered-page fetch.
 - `ProviderDatasetMigrationSpec` proves the shared exact inventory contract used
   before provider binding switches.

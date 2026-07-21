@@ -53,7 +53,7 @@ Closure condition:
   behavior in the in-memory mode.
 - [x] `P6-14` The same generic contract is verified in the required
   provider-backed mode without leaking Fuseki/Chroma behavior into CML.
-- [ ] `P6-15` SIE's final MCP-ready surface contains only the approved generic
+- [x] `P6-15` SIE's final MCP-ready surface contains only the approved generic
   read operations, while administration and mutation remain denied. This final
   gate closes only after `P6-34` consumer migration and `P6-35` SIE extraction.
 
@@ -84,25 +84,25 @@ Closure condition:
   exposed through MCP by CAR or SAR configuration.
 - [x] `P6-33` A temporary migration SAR proves old and new operation parity with
   deterministic, collision-free tool identities.
-- [ ] `P6-34` Supported scripts, fixtures, Codex configuration, and consumers
+- [x] `P6-34` Supported scripts, fixtures, Codex configuration, and consumers
   use `textus-bok` before the SIE BoK operations are removed.
-- [ ] `P6-35` BoK operations, CML types, runtime state, fixtures, and active
+- [x] `P6-35` BoK operations, CML types, runtime state, fixtures, and active
   behavioral specifications are removed from SIE without removing historical
   phase evidence.
 
 ## SAR, Skills, and CBD Handoff
 
-- [ ] `P6-40` A representative SAR loads SIE, `textus-bok`, and
+- [x] `P6-40` A representative SAR loads SIE, `textus-bok`, and
   `textus-cbd-support` as distinct main components with separate knowledge
   ownership.
-- [ ] `P6-41` Shared `/mcp` discovery preserves stable identities,
+- [x] `P6-41` Shared `/mcp` discovery preserves stable identities,
   deny-by-default publication, configuration narrowing, and fail-closed
   collision handling.
 - [ ] `P6-42` `cncf-bok-terms` uses the `textus-bok` MCP operations and returns
   evidence-bearing terminology grounding.
 - [ ] `P6-43` `cncf-bok-components` uses `textus-bok` for existence discovery
   and hands exact identities to CBD Support for detail and usage guidance.
-- [ ] `P6-44` The complete BoK-to-CBD component-development workflow passes
+- [x] `P6-44` The complete BoK-to-CBD component-development workflow passes
   without storing BoK domain state in SIE or CBD detail in `textus-bok`.
 
 ## Closure

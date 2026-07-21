@@ -1,28 +1,25 @@
 package org.simplemodeling.textus.semanticintegration
 
 import java.net.InetSocketAddress
-import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Path, Paths}
-import java.time.{Clock, Instant, ZoneOffset}
+import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 import com.sun.net.httpserver.{HttpExchange, HttpHandler, HttpServer}
 
 import cats.~>
 import org.goldenport.Consequence
 import org.goldenport.cncf.action.ActionCall
-import org.goldenport.cncf.component.{Component, ComponentCreate, ComponentOrigin}
+import org.goldenport.cncf.component.{ComponentCreate, ComponentOrigin}
 import org.goldenport.cncf.config.ResolvedParameters
 import org.goldenport.cncf.context.{ExecutionContext, RuntimeContext}
-import org.goldenport.cncf.http.{FakeHttpDriver, HttpDriverFactory}
-import org.goldenport.cncf.mcp.{McpJsonRpcAdapter, McpToolCatalog}
-import org.goldenport.cncf.resource.{ResourceAccess, ResourceUrlPolicy, TextusUrnResourcePolicy}
+import org.goldenport.cncf.http.HttpDriverFactory
+import org.goldenport.cncf.mcp.McpToolCatalog
 import org.goldenport.cncf.subsystem.DefaultSubsystemFactory
 import org.goldenport.cncf.unitofwork.{UnitOfWork, UnitOfWorkInterpreter, UnitOfWorkOp}
 import org.goldenport.record.Record
 import org.goldenport.record.io.RecordEncoder
 import org.goldenport.protocol.operation.OperationResponse
 import org.goldenport.protocol.Property
-import io.circe.{Json, JsonObject}
+import io.circe.Json
 import io.circe.parser.parse
 import org.scalatest.GivenWhenThen
 import org.scalatest.wordspec.AnyWordSpec
@@ -106,8 +103,9 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         val component = new impl.ComponentFactory().createUninitializedComponent()
 
         When("the operation-level MCP policy is evaluated")
-        val termready = component.isMcpReady("SemanticRetrieval", "searchTerms")
-        val referenceready = component.isMcpReady("SemanticRetrieval", "searchComponentReferences")
+        val queryready = component.isMcpReady("SemanticRetrieval", "query")
+        val explainready = component.isMcpReady("SemanticRetrieval", "explain")
+        val statusready = component.isMcpReady("SemanticRetrieval", "status")
         val mutationready = component.isMcpReady("SemanticRetrieval", "registerSource")
         val federationready = Vector(
           "replaceDataset",
@@ -121,9 +119,10 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         ).map(component.isMcpReady("SemanticRetrieval", _))
         val facadeready = component.isMcpReady("Mcp", "callTool")
 
-        Then("knowledge reads are published while mutation and the legacy facade stay private")
-        termready shouldBe true
-        referenceready shouldBe true
+        Then("generic knowledge reads are published while mutation and the legacy facade stay private")
+        queryready shouldBe true
+        explainready shouldBe true
+        statusready shouldBe true
         mutationready shouldBe false
         all(federationready) shouldBe false
         all(lifecyclereadiness) shouldBe false
@@ -301,7 +300,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         failure should include("Unsupported federation assertion object type")
       }
 
-      "project SIE knowledge tools separately from CBD detail tools" in {
+      "project only generic SIE knowledge tools" in {
         Given("an initialized SIE component")
         val subsystem = DefaultSubsystemFactory.default(Some("server"))
         val component = new impl.ComponentFactory().create(
@@ -312,24 +311,16 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         val tools = McpToolCatalog.toolsForComponent(component)
         val names = tools.map(_.name).toSet
 
-        Then("only semantic and BoK knowledge reads are visible")
+        Then("only provider-neutral semantic reads are visible")
         names shouldBe Set(
           "SemanticIntegrationEngine.SemanticRetrieval.query",
           "SemanticIntegrationEngine.SemanticRetrieval.explain",
-          "SemanticIntegrationEngine.SemanticRetrieval.status",
-          "SemanticIntegrationEngine.SemanticRetrieval.searchTerms",
-          "SemanticIntegrationEngine.SemanticRetrieval.explainTerm",
-          "SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences",
-          "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference"
+          "SemanticIntegrationEngine.SemanticRetrieval.status"
         )
         tools.map(x => x.name -> x.description).toMap shouldBe Map(
           "SemanticIntegrationEngine.SemanticRetrieval.query" -> "Search semantic context with natural-language text.",
           "SemanticIntegrationEngine.SemanticRetrieval.explain" -> "Retrieve context useful for explaining a specific entity identity.",
-          "SemanticIntegrationEngine.SemanticRetrieval.status" -> "Report graph, vector, embedding, and overall runtime readiness.",
-          "SemanticIntegrationEngine.SemanticRetrieval.searchTerms" -> "Search curated BoK terminology for knowledge grounding.",
-          "SemanticIntegrationEngine.SemanticRetrieval.explainTerm" -> "Return one evidence-bearing curated BoK term or an explicit no-match state.",
-          "SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences" -> "Search CAR and SAR existence records managed as BoK knowledge. Detailed CBD usage and compatibility guidance is provided by textus-cbd-support.",
-          "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference" -> "Return one CAR or SAR existence reference suitable for handoff to textus-cbd-support. Pass the kind returned by search when CAR and SAR share a name and version."
+          "SemanticIntegrationEngine.SemanticRetrieval.status" -> "Report graph, vector, embedding, and overall runtime readiness."
         )
         all(names) should not include "CbdRetrieval"
       }
@@ -797,190 +788,6 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
     }
   }
 
-  "CNCF MCP terminology grounding" should {
-    "preserve ambiguity and no-match through the public JSON-RPC adapter" in {
-      import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
-
-      Given("two curated BoK terms sharing one alias and definition")
-      val root = _demo_bok_root()
-      val subsystem = DefaultSubsystemFactory.default(Some("server"))
-      val factory = _scraper_factory()
-      val bundle = factory.create(
-        ComponentCreate(subsystem, ComponentOrigin.Repository("sie-term-mcp-scenario"))
-      )
-      val component = bundle.primary
-      val ingestionresponse = _ingest_bok_knowledge_source(factory, component, root)
-      subsystem.add(bundle)
-      val adapter = new McpJsonRpcAdapter(subsystem)
-
-      When("the public MCP catalog and terminology tools are called")
-      val listed = _mcp_envelope_json(
-        adapter,
-        Json.obj(
-          "jsonrpc" -> Json.fromString("2.0"),
-          "id" -> Json.fromString("term-list"),
-          "method" -> Json.fromString("tools/list"),
-          "params" -> Json.obj()
-        )
-      )
-      val toolnames = listed.hcursor.downField("result").downField("tools").focus
-        .flatMap(_.asArray)
-        .getOrElse(Vector.empty)
-        .flatMap(_.hcursor.get[String]("name").toOption)
-      val search = _mcp_call_json(
-        adapter,
-        "SemanticIntegrationEngine.SemanticRetrieval.searchTerms",
-        JsonObject("query" -> Json.fromString("Shared curated platform definition"))
-      )
-      val explanation = _mcp_call_json(
-        adapter,
-        "SemanticIntegrationEngine.SemanticRetrieval.explainTerm",
-        JsonObject("term" -> Json.fromString("Platform"))
-      )
-      val missing = _mcp_call_json(
-        adapter,
-        "SemanticIntegrationEngine.SemanticRetrieval.explainTerm",
-        JsonObject("term" -> Json.fromString("Missing Platform"))
-      )
-
-      Then("ingestion remains private and both ambiguous results retain curated evidence")
-      ingestionresponse.record should have_record_int_value("termCount", 3)
-      toolnames should contain("SemanticIntegrationEngine.SemanticRetrieval.searchTerms")
-      toolnames should contain("SemanticIntegrationEngine.SemanticRetrieval.explainTerm")
-      all(toolnames) should not include "KnowledgeStoreAdmin"
-      search.hcursor.get[String]("status").toOption shouldBe Some("ambiguous")
-      val searchresults = search.hcursor.downField("results").focus.flatMap(_.asArray)
-        .getOrElse(fail("MCP term search results are missing"))
-      searchresults should have size 2
-      searchresults.foreach { result =>
-        result.hcursor.get[String]("match_kind").toOption shouldBe Some("candidate")
-        result.hcursor.get[String]("rationale").toOption
-          .exists(_.contains("inferred")) shouldBe true
-        result.hcursor.get[String]("evidence_uri").toOption should not be empty
-      }
-      explanation.hcursor.get[String]("status").toOption shouldBe Some("ambiguous")
-      val explanationresults = explanation.hcursor.downField("results").focus.flatMap(_.asArray)
-        .getOrElse(fail("MCP term explanation results are missing"))
-      explanationresults should have size 2
-      explanationresults.foreach { result =>
-        result.hcursor.get[String]("match_kind").toOption shouldBe Some("exact")
-        result.hcursor.get[String]("definition").toOption shouldBe
-          Some("Shared curated platform definition.")
-        result.hcursor.get[String]("evidence_uri").toOption should not be empty
-      }
-      explanation.hcursor.downField("warnings").downArray.as[String].toOption
-        .exists(_.contains("select an explicit term identity")) shouldBe true
-
-      And("an unknown term remains an explicit no-match without generated grounding")
-      missing.hcursor.get[String]("status").toOption shouldBe Some("no-match")
-      missing.hcursor.downField("results").focus.flatMap(_.asArray).getOrElse(Vector.empty) shouldBe empty
-      missing.noSpaces should not include "Shared curated platform definition"
-    }
-  }
-
-  "CNCF MCP component references" should {
-    "return CAR and SAR existence records through the public JSON-RPC adapter" in {
-      Given("BoK metadata for one reusable CAR and one reusable SAR")
-      val root = _demo_bok_root()
-      val subsystem = DefaultSubsystemFactory.default(Some("server"))
-      val factory = _scraper_factory()
-      val bundle = factory.create(
-        ComponentCreate(subsystem, ComponentOrigin.Repository("sie-component-mcp-scenario"))
-      )
-      val component = bundle.primary
-      val ingestionresponse = _ingest_bok_knowledge_source(factory, component, root)
-      subsystem.add(bundle)
-      val adapter = new McpJsonRpcAdapter(subsystem)
-
-      When("component reference tools are listed and called through public MCP")
-      val listed = _mcp_envelope_json(
-        adapter,
-        Json.obj(
-          "jsonrpc" -> Json.fromString("2.0"),
-          "id" -> Json.fromString("component-list"),
-          "method" -> Json.fromString("tools/list"),
-          "params" -> Json.obj()
-        )
-      )
-      val toolnames = listed.hcursor.downField("result").downField("tools").focus
-        .flatMap(_.asArray)
-        .getOrElse(Vector.empty)
-        .flatMap(_.hcursor.get[String]("name").toOption)
-      val carsearch = _mcp_call_json(
-        adapter,
-        "SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences",
-        JsonObject(
-          "query" -> Json.fromString("signup"),
-          "kind" -> Json.fromString("car")
-        )
-      )
-      val sarsearch = _mcp_call_json(
-        adapter,
-        "SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences",
-        JsonObject(
-          "query" -> Json.fromString("executeWorkflow"),
-          "kind" -> Json.fromString("sar")
-        )
-      )
-      val lookup = _mcp_call_json(
-        adapter,
-        "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference",
-        JsonObject(
-          "name" -> Json.fromString("textus-account"),
-          "version" -> Json.fromString("0.2.0"),
-          "kind" -> Json.fromString("car")
-        )
-      )
-      val wrongkindlookup = _mcp_call_json(
-        adapter,
-        "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference",
-        JsonObject(
-          "name" -> Json.fromString("textus-account"),
-          "version" -> Json.fromString("0.2.0"),
-          "kind" -> Json.fromString("sar")
-        )
-      )
-
-      Then("only reference operations expose identities, versions, rationale, and evidence")
-      ingestionresponse.record should have_record_int_value("componentCount", 2)
-      toolnames should contain("SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences")
-      toolnames should contain("SemanticIntegrationEngine.SemanticRetrieval.getComponentReference")
-      all(toolnames) should not include "KnowledgeStoreAdmin"
-      toolnames should not contain "SemanticIntegrationEngine.SemanticRetrieval.searchComponents"
-      toolnames should not contain "SemanticIntegrationEngine.SemanticRetrieval.getComponent"
-      toolnames should not contain "SemanticIntegrationEngine.SemanticRetrieval.recommendComponents"
-      carsearch.hcursor.get[String]("status").toOption shouldBe Some("matched")
-      carsearch.hcursor.downField("results").focus.flatMap(_.asArray).map(_.size) shouldBe Some(1)
-      val carmatch = carsearch.hcursor.downField("results").downArray
-      carmatch.get[String]("match_kind").toOption shouldBe Some("exact")
-      carmatch.get[String]("rationale").toOption should not be empty
-      val carreference = carmatch.downField("reference")
-      carreference.get[String]("name").toOption shouldBe Some("textus-account")
-      carreference.get[String]("kind").toOption shouldBe Some("car")
-      carreference.get[String]("version").toOption shouldBe Some("0.2.0")
-      carreference.get[String]("evidence_uri").toOption should not be empty
-      carreference.downField("dependencies").focus shouldBe None
-      carreference.downField("capabilities").focus shouldBe None
-      sarsearch.hcursor.get[String]("status").toOption shouldBe Some("matched")
-      sarsearch.hcursor.downField("results").focus.flatMap(_.asArray).map(_.size) shouldBe Some(1)
-      val sarmatch = sarsearch.hcursor.downField("results").downArray
-      sarmatch.get[String]("match_kind").toOption shouldBe Some("exact")
-      sarmatch.get[String]("rationale").toOption should not be empty
-      val sarreference = sarmatch.downField("reference")
-      sarreference.get[String]("name").toOption shouldBe Some("textus-runtime")
-      sarreference.get[String]("kind").toOption shouldBe Some("sar")
-      sarreference.get[String]("version").toOption shouldBe Some("1.0.0")
-      sarreference.get[String]("evidence_uri").toOption should not be empty
-      lookup.hcursor.get[String]("status").toOption shouldBe Some("matched")
-      lookup.hcursor.downField("reference").get[String]("name").toOption shouldBe
-        Some("textus-account")
-      lookup.hcursor.downField("reference").get[String]("kind").toOption shouldBe Some("car")
-      lookup.hcursor.downField("reference").get[String]("evidence_uri").toOption should not be empty
-      wrongkindlookup.hcursor.get[String]("status").toOption shouldBe Some("no-match")
-      wrongkindlookup.hcursor.downField("reference").focus.forall(_.isNull) shouldBe true
-    }
-  }
-
   "MCP service" should {
     "support query and status tools" which {
       "return a KnowledgeFrame without registering KnowledgeSpace" in {
@@ -1068,313 +875,6 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
       }
     }
 
-    "publish the BoK KnowledgeSource ingestion tool" which {
-      "is advertised and returns a frame-only ingestion result" in {
-        import SemanticIntegrationEngineComponent.McpService.*
-
-        Given("a manifest-backed BoK KnowledgeSource and MCP service")
-        val root = _bok_root(withmanifest = true)
-        val factory = _scraper_factory()
-        val component = SemanticIntegrationEngineComponent()
-
-        When("MCP tools are listed")
-        val listaction =
-          McpListToolsRequest.unsafeForTest(null, Record.dataAuto())
-        val listcore = ActionCall.Core(
-          listaction,
-          ExecutionContext.create(),
-          Some(component),
-          None
-        )
-        val listresponse = factory.Mcp
-          .createListToolsActionCall(listcore, listaction)
-          .execute()
-          .toOption
-          .get
-        val listjson = parse(
-          RecordEncoder.json(
-            listresponse.asInstanceOf[OperationResponse.RecordResponse].record
-          )
-        ).toOption.get
-
-        Then("the BoK ingestion tool is advertised")
-        listjson should advertise_mcp_tool("sie.ingestBokKnowledgeSource")
-
-        When("the BoK ingestion tool is called with frame-only output")
-        val action = McpToolCallRequest.unsafeForTest(
-          null,
-          Record.dataAuto(
-            "name" -> "sie.ingestBokKnowledgeSource",
-            "arguments" -> s"""{"baseUri":"${_bok_reference(root)}","registerKnowledgeSpace":false,"includeKnowledgeFrame":true}"""
-          )
-        )
-        val core = ActionCall.Core(
-          action,
-          _bok_context(root),
-          Some(component),
-          None
-        )
-        val response = factory.Mcp
-          .createCallToolActionCall(core, action)
-          .execute()
-          .toOption
-          .get
-        val record =
-          response.asInstanceOf[OperationResponse.RecordResponse].record
-        val json = json_content(record)
-
-        Then("the MCP response contains the ingested KnowledgeFrame summary")
-        json should have_json_string_value("knowledgeSpaceState", "frame_only")
-        json should have_json_int_value("termCount", 1)
-        json should have_json_int_value("warningCount", 0)
-        json should have_json_string("knowledgeFrame")
-      }
-    }
-
-    "publish BoK component existence references" which {
-      "ingests CAR and SAR profiles and returns reference-only handoff records through MCP" in {
-        import SemanticIntegrationEngineComponent.McpService.*
-
-        Given("an MCP service and BoK metadata for one CAR and one SAR")
-        val root = _demo_bok_root()
-        val factory = _scraper_factory()
-        val component = SemanticIntegrationEngineComponent()
-
-        def _call_(toolname: String, arguments: String) = {
-          val action = McpToolCallRequest.unsafeForTest(
-            null,
-            Record.dataAuto("name" -> toolname, "arguments" -> arguments)
-          )
-          val core = ActionCall.Core(
-            action,
-            _bok_context(root),
-            Some(component),
-            None
-          )
-          val response = factory.Mcp
-            .createCallToolActionCall(core, action)
-            .execute()
-            .toOption
-            .get
-          json_content(response.asInstanceOf[OperationResponse.RecordResponse].record)
-        }
-
-        When("the CAR and SAR metadata are ingested through MCP")
-        val ingestion = _call_(
-          "sie.ingestBokKnowledgeSource",
-          s"""{"baseUri":"${_bok_reference(root)}"}"""
-        )
-
-        Then("both reusable component profiles are published")
-        ingestion should have_json_int_value("componentCount", 2)
-
-        When("the MCP tool catalog is listed")
-        val listaction = McpListToolsRequest.unsafeForTest(null, Record.dataAuto())
-        val listcore = ActionCall.Core(
-          listaction,
-          ExecutionContext.create(),
-          Some(component),
-          None
-        )
-        val listresponse = factory.Mcp
-          .createListToolsActionCall(listcore, listaction)
-          .execute()
-          .toOption
-          .get
-        val listjson = parse(RecordEncoder.json(
-          listresponse.asInstanceOf[OperationResponse.RecordResponse].record
-        )).toOption.get
-
-        Then("only the two reference-only component tools are advertised")
-        listjson should advertise_mcp_tool("sie.searchComponentReferences")
-        listjson should advertise_mcp_tool("sie.getComponentReference")
-        listjson should not(advertise_mcp_tool("sie.searchComponents"))
-        listjson should not(advertise_mcp_tool("sie.getComponent"))
-        listjson should not(advertise_mcp_tool("sie.recommendComponents"))
-
-        When("the exact signup capability is searched as a CAR existence record")
-        val search = _call_(
-          "sie.searchComponentReferences",
-          """{"query":"signup","kind":"car"}"""
-        )
-
-        Then("the result contains identity and evidence without CBD usage detail")
-        search.hcursor.get[String]("status").toOption shouldBe Some("matched")
-        search.hcursor.downField("results").downArray.get[String]("matchKind").toOption shouldBe Some("exact")
-        val reference = search.hcursor.downField("results").downArray.downField("reference")
-        reference.get[String]("name").toOption shouldBe Some("textus-account")
-        reference.get[String]("kind").toOption shouldBe Some("car")
-        reference.get[String]("version").toOption shouldBe Some("0.2.0")
-        reference.get[String]("evidenceUri").toOption should not be empty
-        reference.downField("dependencies").focus shouldBe None
-        reference.downField("capabilities").focus shouldBe None
-        reference.downField("runtimeCompatibility").focus shouldBe None
-
-        When("the exact workflow capability is searched as a SAR")
-        val sarsearch = _call_(
-          "sie.searchComponentReferences",
-          """{"query":"executeWorkflow","kind":"sar"}"""
-        )
-
-        Then("the SAR existence record uses the same ComponentReference contract")
-        sarsearch.hcursor.get[String]("status").toOption shouldBe Some("matched")
-        sarsearch.hcursor.downField("results").downArray.get[String]("matchKind").toOption shouldBe Some("exact")
-        sarsearch.hcursor.downField("results").downArray.downField("reference")
-          .get[String]("kind").toOption shouldBe Some("sar")
-        sarsearch.hcursor.downField("results").downArray.downField("reference")
-          .get[String]("name").toOption shouldBe Some("textus-runtime")
-        sarsearch.hcursor.downField("results").downArray.downField("reference")
-          .get[String]("version").toOption shouldBe Some("1.0.0")
-
-        When("the exact component reference is requested")
-        val detail = _call_(
-          "sie.getComponentReference",
-          """{"name":"textus-account","version":"0.2.0","kind":"car"}"""
-        )
-        val wrongkinddetail = _call_(
-          "sie.getComponentReference",
-          """{"name":"textus-account","version":"0.2.0","kind":"sar"}"""
-        )
-
-        Then("the result remains a reference and delegates usage understanding to CBD support")
-        detail.hcursor.get[String]("status").toOption shouldBe Some("matched")
-        detail.hcursor.downField("reference").get[String]("name").toOption shouldBe Some("textus-account")
-        detail.hcursor.downField("reference").get[String]("version").toOption shouldBe Some("0.2.0")
-        detail.hcursor.downField("reference").get[String]("kind").toOption shouldBe Some("car")
-        detail.hcursor.downField("reference").downField("dependencies").focus shouldBe None
-
-        And("the kind discriminator is preserved by the legacy MCP facade")
-        wrongkinddetail.hcursor.get[String]("status").toOption shouldBe Some("no-match")
-        wrongkinddetail.hcursor.downField("reference").focus.exists(_.isNull) shouldBe true
-
-        When("an unavailable component is requested")
-        val missingdetail = _call_("sie.getComponentReference", """{"name":"missing-component"}""")
-
-        Then("the operation returns no-match without a synthetic reference")
-        missingdetail.hcursor.get[String]("status").toOption shouldBe Some("no-match")
-        missingdetail.hcursor.downField("reference").focus.exists(_.isNull) shouldBe true
-      }
-    }
-
-    "publish BoK terminology grounding tools" which {
-      "searches, explains, combines, and refuses unsupported grounding through MCP" in {
-        import SemanticIntegrationEngineComponent.McpService.*
-
-        Given("an MCP service with one ingested glossary term and reusable component")
-        val root = _demo_bok_root()
-        val factory = _scraper_factory()
-        val component = SemanticIntegrationEngineComponent()
-
-        def _call_(toolname: String, arguments: String) = {
-          val action = McpToolCallRequest.unsafeForTest(
-            null,
-            Record.dataAuto("name" -> toolname, "arguments" -> arguments)
-          )
-          val core = ActionCall.Core(
-            action,
-            _bok_context(root),
-            Some(component),
-            None
-          )
-          val response = factory.Mcp
-            .createCallToolActionCall(core, action)
-            .execute()
-            .toOption
-            .get
-          json_content(response.asInstanceOf[OperationResponse.RecordResponse].record)
-        }
-
-        _call_(
-          "sie.ingestBokKnowledgeSource",
-          s"""{"baseUri":"${_bok_reference(root)}"}"""
-        )
-
-        When("the MCP tool catalog is listed")
-        val listaction = McpListToolsRequest.unsafeForTest(null, Record.dataAuto())
-        val listcore = ActionCall.Core(
-          listaction,
-          ExecutionContext.create(),
-          Some(component),
-          None
-        )
-        val listresponse = factory.Mcp
-          .createListToolsActionCall(listcore, listaction)
-          .execute()
-          .toOption
-          .get
-        val listjson = parse(RecordEncoder.json(
-          listresponse.asInstanceOf[OperationResponse.RecordResponse].record
-        )).toOption.get
-
-        Then("term search and explanation contracts are advertised")
-        listjson should advertise_mcp_tool("sie.searchTerms")
-        listjson should advertise_mcp_tool("sie.explainTerm")
-
-        When("an alias is searched and its canonical term is explained")
-        val exact = _call_(
-          "sie.searchTerms",
-          """{"query":"Execution Runtime","category":"architecture"}"""
-        )
-        val explanation = _call_(
-          "sie.explainTerm",
-          """{"term":"architecture:runtime"}"""
-        )
-
-        Then("the response carries compact curated grounding, evidence, provenance, sources, and freshness")
-        exact.hcursor.get[String]("status").toOption shouldBe Some("matched")
-        exact.hcursor.downField("results").downArray.get[String]("matchKind").toOption shouldBe Some("exact")
-        exact.hcursor.downField("groundingContext").downField("curatedStatements")
-          .focus.flatMap(_.asArray) should not be empty
-        exact.hcursor.downField("groundingContext").downField("inferredRelationships")
-          .focus.flatMap(_.asArray) shouldBe Some(Vector.empty)
-        explanation.hcursor.downField("results").downArray.downField("term")
-          .get[String]("definition").toOption.exists(_.contains("SmartDox metadata")) shouldBe true
-        explanation.hcursor.downField("results").downArray.downField("term")
-          .downField("relationships").downField("curated").focus.flatMap(_.asArray) should not be empty
-        explanation.hcursor.downField("results").downArray.downField("term")
-          .downField("evidence").downArray.get[String]("kind").toOption shouldBe Some("glossary-term")
-        explanation.hcursor.downField("results").downArray.downField("term")
-          .downField("provenance").get[String]("sourceValue").toOption shouldBe Some("knowledgehub")
-        explanation.hcursor.downField("results").downArray.downField("term")
-          .downField("freshness").get[String]("state").toOption shouldBe Some("observed-at-ingestion")
-
-        When("a definition phrase is searched semantically")
-        val candidate = _call_(
-          "sie.searchTerms",
-          """{"query":"SmartDox metadata"}"""
-        )
-
-        Then("the provider candidate is isolated from curated statements as an inferred relationship")
-        candidate.hcursor.get[String]("status").toOption shouldBe Some("matched")
-        candidate.hcursor.downField("results").downArray.get[String]("matchKind").toOption shouldBe Some("candidate")
-        candidate.hcursor.downField("groundingContext").downField("curatedStatements")
-          .focus.flatMap(_.asArray) should not be empty
-        candidate.hcursor.downField("groundingContext").downField("inferredRelationships")
-          .downArray.get[String]("basis").toOption shouldBe Some("vector-db-spi")
-
-        When("the same design request uses terminology grounding and component reference discovery")
-        val componentreferences = _call_(
-          "sie.searchComponentReferences",
-          """{"query":"signup","kind":"car"}"""
-        )
-
-        Then("term grounding and component existence retain independent evidence")
-        componentreferences.hcursor.get[String]("status").toOption shouldBe Some("matched")
-        componentreferences.hcursor.downField("results").downArray.downField("reference")
-          .get[String]("evidenceUri").toOption should not be empty
-        explanation.hcursor.downField("results").downArray.downField("term")
-          .downField("evidence").focus.flatMap(_.asArray) should not be empty
-
-        When("an unknown term is explained")
-        val missing = _call_("sie.explainTerm", """{"term":"missing-term"}""")
-
-        Then("MCP returns no-match without a generated definition")
-        missing.hcursor.get[String]("status").toOption shouldBe Some("no-match")
-        missing.hcursor.get[Int]("resultCount").toOption shouldBe Some(0)
-        missing.hcursor.downField("groundingContext").downField("curatedStatements")
-          .focus.flatMap(_.asArray) shouldBe Some(Vector.empty)
-      }
-    }
   }
 
   "KnowledgeStoreAdmin service" should {
@@ -1391,7 +891,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         names should contain_operation("initializeChroma")
         names should contain_operation("rebuildChroma")
         names should contain_operation("indexHtmlSite")
-        names should contain_operation("ingestBokKnowledgeSource")
+        names.exists(_.endsWith(".ingestBokKnowledgeSource")) shouldBe false
       }
     }
 
@@ -1438,163 +938,6 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         } finally {
           server.close()
         }
-      }
-    }
-
-    "ingest BoK KnowledgeSource metadata" which {
-      "materializes manifest-backed BoK metadata" in {
-        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
-
-        Given("a BoK KnowledgeSource with an explicit CNCF manifest")
-        val root = _bok_root(withmanifest = true)
-        val observedat = Instant.parse("2031-02-03T04:05:06Z")
-        val factory = _scraper_factory()
-        val component = SemanticIntegrationEngineComponent()
-        val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
-          null,
-          Record.dataAuto(
-            "baseUri" -> _bok_reference(root),
-            "registerKnowledgeSpace" -> false,
-            "includeKnowledgeFrame" -> true
-          )
-        )
-        val core = ActionCall.Core(
-          action,
-          _bok_context(root, Clock.fixed(observedat, ZoneOffset.UTC)),
-          Some(component),
-          None
-        )
-
-        When("ingestBokKnowledgeSource is executed without registering KnowledgeSpace")
-        val response = factory.KnowledgeStoreAdmin
-          .createIngestBokKnowledgeSourceActionCall(core, action)
-          .execute()
-          .toOption
-          .get
-        val record =
-          response.asInstanceOf[OperationResponse.RecordResponse].record
-
-        Then("it returns a frame-only materialization summary")
-        record should have_record_string_containing("knowledgeFrameId", "bok-knowledge-source-ingest")
-        record should be_frame_only_knowledge_space
-        record should have_record_int_value("termCount", 1)
-        record should have_record_int_value("warningCount", 0)
-        record should have_record_string("knowledgeFrame")
-        record.getString("knowledgeFrame").get should include(observedat.toString)
-        component.knowledgeSpace.counts.frameCount shouldBe 0
-      }
-
-      "materializes glossary and CAR/SAR metadata as one provider-backed snapshot" in {
-        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
-
-        Given("a BoK KnowledgeSource containing glossary and reusable CAR/SAR metadata")
-        val root = _demo_bok_root()
-        val factory = _scraper_factory()
-        val component = SemanticIntegrationEngineComponent()
-        val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
-          null,
-          Record.dataAuto("baseUri" -> _bok_reference(root))
-        )
-        val core = ActionCall.Core(
-          action,
-          _bok_context(root),
-          Some(component),
-          None
-        )
-
-        When("the complete BoK source is ingested")
-        val response = factory.KnowledgeStoreAdmin
-          .createIngestBokKnowledgeSourceActionCall(core, action)
-          .execute()
-          .toOption
-          .get
-        val record = response.asInstanceOf[OperationResponse.RecordResponse].record
-
-        Then("one combined snapshot and both provider replacement results are observable")
-        record should have_record_int_value("termCount", 3)
-        record should have_record_int_value("componentCount", 2)
-        record should have_record_string_containing("componentDatasetId", "bok-components")
-        record should have_record_string_containing("termDatasetId", "bok-terms")
-        record should have_record_string_containing("componentProviderPublicationState", "complete")
-        record should have_record_string_containing("termProviderPublicationState", "complete")
-        record should have_record_string_containing("providerPublicationState", "complete")
-        record should have_record_string_containing("overallProviderPublicationState", "complete")
-        record should have_record_string_containing("rdfPublicationStatus", "replaced")
-        record should have_record_string_containing("vectorPublicationStatus", "replaced")
-        record should have_record_string_containing("termRdfPublicationStatus", "replaced")
-        record should have_record_string_containing("termVectorPublicationStatus", "replaced")
-        component.knowledgeSpace.status.isReady shouldBe true
-        component.knowledgeSpace.counts.nodeCount should be > 3
-        component.knowledgeSpace.counts.relationshipCount should be > 1
-      }
-
-      "records fallback warnings for current Cozy BoK layout" in {
-        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
-
-        Given("a current Cozy BoK layout without a CNCF manifest")
-        val root = _bok_root(withmanifest = false)
-        val factory = _scraper_factory()
-        val component = SemanticIntegrationEngineComponent()
-        val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
-          null,
-          Record.dataAuto(
-            "baseUri" -> _bok_reference(root),
-            "registerKnowledgeSpace" -> false
-          )
-        )
-        val core = ActionCall.Core(
-          action,
-          _bok_context(root),
-          Some(component),
-          None
-        )
-
-        When("BoK ingestion runs through the compatibility fallback")
-        val response = factory.KnowledgeStoreAdmin
-          .createIngestBokKnowledgeSourceActionCall(core, action)
-          .execute()
-          .toOption
-          .get
-        val record =
-          response.asInstanceOf[OperationResponse.RecordResponse].record
-
-        Then("the fallback succeeds and records one warning")
-        record should have_record_int_value("termCount", 1)
-        record should have_record_int_value("warningCount", 1)
-        record should be_frame_only_knowledge_space
-      }
-
-      "fails broken terms metadata" in {
-        import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
-
-        Given("malformed current Cozy BoK terms metadata")
-        val root = _test_work_root("sie-bok-broken-")
-        _write(
-          root.resolve("metadata/glossary/terms.json"),
-          """{"terms":[{"id":"broken"}]}"""
-        )
-        val factory = _scraper_factory()
-        val action = BokKnowledgeSourceIngestionRequest.unsafeForTest(
-          null,
-          Record.dataAuto(
-            "baseUri" -> _bok_reference(root)
-          )
-        )
-        val core = ActionCall.Core(
-          action,
-          _bok_context(root),
-          Some(SemanticIntegrationEngineComponent()),
-          None
-        )
-
-        When("BoK ingestion is executed")
-        val result = factory.KnowledgeStoreAdmin
-          .createIngestBokKnowledgeSourceActionCall(core, action)
-          .execute()
-          .toOption
-
-        Then("the operation fails deterministically")
-        result shouldBe None
       }
     }
 
@@ -2259,153 +1602,4 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
     }
   }
 
-  private def _bok_root(withmanifest: Boolean): Path = {
-    val root = _test_work_root("sie-bok-component-")
-    if (withmanifest)
-      _write(
-        root.resolve("metadata/cncf/knowledge-source.json"),
-        """{
-          |  "schemaVersion": "cncf.knowledge-source.v1",
-          |  "kind": "bok-site",
-          |  "id": "knowledgehub",
-          |  "label": "KnowledgeHub",
-          |  "sourceRef": {
-          |    "kind": "bok-site",
-          |    "value": "knowledgehub",
-          |    "uri": "https://example.com/"
-          |  },
-          |  "resources": [
-          |    {
-          |      "kind": "glossary-terms",
-          |      "href": "metadata/glossary/terms.json",
-          |      "mediaType": "application/json"
-          |    }
-          |  ]
-          |}""".stripMargin
-      )
-    _write(root.resolve("metadata/glossary/terms.json"), _bok_terms_json)
-    root
-  }
-
-  private def _demo_bok_root(): Path = {
-    val root = Paths.get("demo", "knowledge-source").toAbsolutePath.normalize()
-    val manifest = root.resolve("metadata/cncf/knowledge-source.json")
-    if (!Files.isRegularFile(manifest))
-      fail(s"Demo KnowledgeSource manifest is missing: $manifest")
-    root
-  }
-
-  private def _bok_reference(root: Path): String =
-    s"urn:textus:bok:${root.getFileName.toString}"
-
-  private def _bok_context(
-      root: Path,
-      clock: Clock = Clock.systemUTC()
-  ): ExecutionContext = {
-    val parent = Option(root.getParent).getOrElse(root)
-    val access = ResourceAccess.standard(
-      ResourceUrlPolicy(),
-      TextusUrnResourcePolicy(Map("bok" -> parent)),
-      FakeHttpDriver.okText("unused")
-    )
-    ExecutionContext.withResourceAccess(ExecutionContext.create(clock), access)
-  }
-
-  private def _mcp_envelope_json(
-      adapter: McpJsonRpcAdapter,
-      request: Json
-  ): Json =
-    parse(adapter.handle(request.noSpaces)).fold(
-      error => fail(s"MCP response is not valid JSON: ${error.getMessage}"),
-      identity
-    )
-
-  private def _mcp_call_json(
-      adapter: McpJsonRpcAdapter,
-      toolname: String,
-      arguments: JsonObject
-  ): Json = {
-    val envelope = _mcp_envelope_json(
-      adapter,
-      Json.obj(
-        "jsonrpc" -> Json.fromString("2.0"),
-        "id" -> Json.fromString(toolname),
-        "method" -> Json.fromString("tools/call"),
-        "params" -> Json.obj(
-          "name" -> Json.fromString(toolname),
-          "arguments" -> Json.fromJsonObject(arguments)
-        )
-      )
-    )
-    val text = envelope.hcursor.downField("result").downField("content").downArray
-      .get[String]("text")
-      .fold(error => fail(s"MCP result text is missing: ${error.getMessage}"), identity)
-    parse(text).fold(
-      error => fail(s"MCP result text is not JSON: ${error.getMessage}"),
-      identity
-    )
-  }
-
-  private def _ingest_bok_knowledge_source(
-      factory: impl.ComponentFactory,
-      component: Component,
-      root: Path
-  ): OperationResponse.RecordResponse = {
-    import SemanticIntegrationEngineComponent.KnowledgeStoreAdminService.*
-
-    val ingestionaction = BokKnowledgeSourceIngestionRequest.unsafeForTest(
-      null,
-      Record.dataAuto("baseUri" -> _bok_reference(root))
-    )
-    val ingestioncore = ActionCall.Core(
-      ingestionaction,
-      _bok_context(root),
-      Some(component),
-      None
-    )
-    factory.KnowledgeStoreAdmin
-      .createIngestBokKnowledgeSourceActionCall(ingestioncore, ingestionaction)
-      .execute()
-      .toOption
-      .get
-      .asInstanceOf[OperationResponse.RecordResponse]
-  }
-
-  private def _test_work_root(prefix: String): Path = {
-    val parent = Paths.get("target", "test-work", "component-factory")
-    Files.createDirectories(parent)
-    Files.createTempDirectory(parent, prefix)
-  }
-
-  private def _write(
-      path: Path,
-      content: String
-  ): Unit = {
-    Files.createDirectories(path.getParent)
-    Files.writeString(path, content, StandardCharsets.UTF_8)
-  }
-
-  private val _bok_terms_json =
-    """{
-      |  "terms": [
-      |    {
-      |      "id": "architecture:runtime",
-      |      "slug": "runtime",
-      |      "title": "Runtime",
-      |      "reading": "らんたいむ",
-      |      "category": "architecture",
-      |      "source_path": "glossary/architecture/runtime.dox",
-      |      "public_path": "glossary/architecture/runtime.html",
-      |      "definition_html": "<p>Runtime definition from SmartDox metadata.</p>",
-      |      "summary": "Runtime summary.",
-      |      "aliases": ["Execution Runtime"],
-      |      "term_type": "event",
-      |      "article_refs": [{"title": "Runtime Article", "path": "architecture/runtime-article.html", "relation": "article"}],
-      |      "term_refs": [],
-      |      "rdf_refs": [{"resource": "https://example.com/runtime-resource", "label": "runtime-resource", "predicate": "https://schema.org/about", "direction": "outgoing"}],
-      |      "video_refs": [{"title": "Runtime Video", "path": "/repository/video/runtime.mp4", "relation": "video"}],
-      |      "quality": {"isolated": false, "unreferenced": false, "weakly_connected": false}
-      |    }
-      |  ]
-      |}""".stripMargin
 }
