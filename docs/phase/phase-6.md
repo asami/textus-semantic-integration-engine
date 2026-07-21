@@ -3,8 +3,8 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Read and normalize BoK metadata through the CNCF resource DSL
-  for `P6-22`.
+- Current step: Publish and replace normalized BoK datasets through the generic
+  SIE component contract for `P6-23`.
   The final SIE MCP allowlist gate `P6-15` remains open until `P6-34` and
   `P6-35` complete the consumer-first BoK migration.
 - Update rule: Update this block when the active subphase changes, an item in
@@ -259,3 +259,24 @@ textus-bok domain-model boundary recorded on 2026-07-21 JST:
   `/Users/asami/src/dev2026/textus-bok/target/textus-bok-0.1.0-SNAPSHOT.car`.
 - This completes `P6-21`. CNCF resource DSL source reading and deterministic
   normalization are the next boundary as `P6-22`.
+
+textus-bok resource normalization recorded on 2026-07-21 JST:
+
+- `BokSourceReader` resolves the logical source manifest and all child metadata
+  exclusively through `ExecutionContext.resources`; safe relative references
+  are enforced by the CNCF resource DSL.
+- Structured glossary metadata becomes typed, evidence-bearing `BokTerm`
+  values. The canonical CNCF component repository index becomes deterministic,
+  existence-only CAR/SAR references without reading rendered pages or archives.
+- Executable specifications cover metadata-only normalization, unsupported
+  schemas, absolute child rejection, empty recognized sources, deterministic
+  ordering, duplicate identity rejection, and absence of filesystem/HTML
+  dependencies.
+- Normal `sbt --batch test cozyBuildCAR` resolution used CNCF
+  `0.5.1-SNAPSHOT`, reused 38 generated Scala sources, passed 10 tests in 3
+  suites, and built
+  `/Users/asami/src/dev2026/textus-bok/target/textus-bok-0.1.0-SNAPSHOT.car`.
+- Normal CAR lint reported no failure. The missing released ABI baseline and
+  SNAPSHOT sbt-cozy dependency remain release-readiness warnings.
+- This completes `P6-22`. Generic SIE component-contract publication and
+  replacement are the next boundary as `P6-23`.
