@@ -113,10 +113,10 @@ Closure condition:
   and `textus-bok` with recorded counts, artifacts, and warnings.
 - [x] `P6-52` Generic in-memory, required provider-backed, metadata-only BoK,
   MCP, and representative SAR workflows pass from current artifacts.
-- [ ] `P6-53` Strategy, phase, checklist, design/specification, README, operator
+- [x] `P6-53` Strategy, phase, checklist, design/specification, README, operator
   guidance, skills, and generated public surfaces agree with implemented
   ownership.
-- [ ] `P6-54` Final `cncf-review` has no actionable finding and all Phase 6
+- [x] `P6-54` Final `cncf-review` has no actionable finding and all Phase 6
   repositories have validated commits with no unexplained phase work dirty.
 - [x] `P6-55` Final evidence records commands, dates, test counts, artifacts,
   commits, residual warnings, and deferred release-track publication before the

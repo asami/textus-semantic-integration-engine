@@ -1,15 +1,16 @@
 # Phase 6: Knowledge Federation Boundary and BoK Extraction
 
 Stage Status:
-- Current status: IN_PROGRESS
+- Current status: DONE
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Complete final review and the Phase 6 closure release commit.
+- Current step: Phase closed. Public CAR publication and released ABI
+  baselines remain deferred to the later release track.
 - Completed boundary: Supported consumers use `textus-bok`, the SIE
   BoK-specific surface is removed, and the representative SAR policy and
   ownership workflows pass on the standard port `18005`.
 - Update rule: Update this block when the active subphase changes, an item in
   `phase-6-checklist.md` changes, or verification evidence is recorded.
-- Closure basis: This phase is CLOSED only when every item in
+- Closure basis: This phase is DONE only when every item in
   `phase-6-checklist.md` is checked and final cross-repository validation and
   review evidence is recorded here.
 
@@ -597,7 +598,23 @@ Phase 6 closure candidate validation recorded on 2026-07-21 JST:
 - Public SIE and BoK CAR publication, released ABI baselines, and replacement
   of development SNAPSHOT prerequisites remain owned by the later release
   track. Phase 6 does not claim those deferred outcomes.
-- `P6-50` through `P6-52` and `P6-55` are satisfied. `P6-53` and `P6-54`
-  remain open until final status documentation is aligned, the closure
-  candidate receives a clean `cncf-review`, and its repository-local release
-  commit is created.
+- At this closure-candidate checkpoint, `P6-50` through `P6-52` and `P6-55`
+  were satisfied. `P6-53` and `P6-54` remained open until the final status
+  documentation was aligned, the candidate received a clean `cncf-review`,
+  and its repository-local release commit was created.
+
+Final Phase 6 closure recorded on 2026-07-21 JST:
+
+- Closure evidence was committed as SIE `8347e53` after `git diff --check`,
+  normal CAR lint, complete cross-repository tests, current CAR builds, and
+  live standard-port verification passed.
+- Final review found no actionable behavioral, naming, documentation,
+  executable-specification, generated-surface, or ownership inconsistency in
+  the Phase 6 closure changes. The two normal CAR lint warnings remain solely
+  deferred release-track prerequisites.
+- Strategy, phase ledger, checklist, README, operator guidance, global
+  `cncf-bok-*` skills, and generated public surfaces now agree that SIE owns
+  generic knowledge federation, `textus-bok` owns BoK terminology and
+  CAR/SAR existence, and CBD Support owns component detail and usage guidance.
+- Every Phase 6 checklist item is complete. Phase 6 is DONE; no Phase 7
+  implementation is started by this closure.

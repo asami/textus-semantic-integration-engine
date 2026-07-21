@@ -265,9 +265,10 @@ terminology and CAR/SAR existence knowledge into a new `textus-bok` CAR.
 - a permanent SIE-to-`textus-bok` compatibility dependency
 
 **Status**
-In progress. The generic SIE contract, independent `textus-bok` CAR, old/new
-parity proof, SIE BoK extraction, and representative four-component SAR are
-verified. `cncf-bok-*` skill migration and final closure validation remain.
+Complete. The generic SIE contract, independent `textus-bok` CAR, old/new
+parity proof, SIE BoK extraction, representative four-component SAR, and
+`cncf-bok-*` skill migration are verified. Public CAR publication and released
+ABI baselines remain deferred to the later release track.
 
 **Artifact**
 - `docs/phase/phase-6.md`
@@ -275,14 +276,14 @@ verified. `cncf-bok-*` skill migration and final closure validation remain.
 
 ## Current Priority
 
-Phase 6 is the current development priority. SIE's BoK-specific surface has
-been removed after parity and consumer migration, and `textus-bok` now owns BoK
-terminology, CAR/SAR existence metadata, ingestion rules, and BoK MCP
-operations. The representative SAR exposes 12 CBD Support reads, four BoK
-reads, and three generic SIE reads through the standard port `18005`. The next
-boundary is implementing and validating `cncf-bok-terms` and
-`cncf-bok-components`; the authoritative execution ledger is
-`docs/phase/phase-6-checklist.md`.
+Phase 6 is complete. SIE's BoK-specific surface has been removed after parity
+and consumer migration, and `textus-bok` owns BoK terminology, CAR/SAR
+existence metadata, ingestion rules, and BoK MCP operations. The representative
+SAR exposes 12 CBD Support reads, four BoK reads, and three generic SIE reads
+through the standard port `18005`; `cncf-bok-terms` and
+`cncf-bok-components` use the BoK-owned endpoint. The current priority is the
+separate release track for public CAR publication, released ABI baselines, and
+non-SNAPSHOT prerequisites. No later implementation phase is active.
 
 Phase 44 integration follow-up (Jul. 20, 2026): Textus SIE validates optional
 runtime-owned Fuseki and Chroma-compatible services through CNCF's managed

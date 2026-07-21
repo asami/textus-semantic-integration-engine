@@ -391,7 +391,8 @@ Development state is tracked under `docs/phase/`.
 - Phase 4.5: Operational Smoke Trial (DONE)
 - Phase 5: Product Integration and Runtime Hardening (DONE; public CAR
   publication deferred to a later release track)
-- Phase 6: Knowledge Federation Boundary and BoK Extraction (IN PROGRESS)
+- Phase 6: Knowledge Federation Boundary and BoK Extraction (DONE; public CAR
+  publication deferred to a later release track)
 
 The long-term strategy is documented in
 `docs/strategy/semantic-integration-engine-development-strategy.md`.
