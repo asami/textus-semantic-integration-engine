@@ -3,8 +3,7 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Preserve BoK matching states and source-replacement semantics
-  with executable specifications for `P6-24`.
+- Current step: Complete operator and developer documentation for `P6-25`.
   The final SIE MCP allowlist gate `P6-15` remains open until `P6-34` and
   `P6-35` complete the consumer-first BoK migration.
 - Update rule: Update this block when the active subphase changes, an item in
@@ -307,3 +306,24 @@ textus-bok federation publication recorded on 2026-07-21 JST:
   CAR publication.
 - This completes `P6-23`. Domain matching and replacement parity are the next
   boundary as `P6-24`.
+
+textus-bok matching parity recorded on 2026-07-21 JST:
+
+- `BokKnowledgeCatalog` owns typed BoK generations and commits a replacement
+  only after generic SIE publication reports `complete`; degraded publication
+  retains the previous complete generation.
+- Exact term and component-reference matches remain distinct from semantic
+  candidates. Candidate document identities and scores are obtained through
+  generated SIE `SemanticRetrieval.query` component calls, without importing
+  SIE runtime or provider SPI types. Dataset and source identity remain part of
+  candidate attribution, and bounded overfetch prevents unrelated generic
+  results from causing a false BoK no-match after domain filtering.
+- Ambiguity, conflict, insufficient-evidence, and no-match are classified
+  before result limiting, and complete generation replacement removes stale
+  typed records.
+- `sbt --batch test` passed 14 tests in 5 suites. The matching specifications
+  cover exact and candidate results, ambiguity, conflict,
+  insufficient-evidence, no-match, source replacement, stale removal, and
+  retention of the last complete generation after degraded publication.
+- This completes `P6-24`. Operator and developer documentation is the next
+  boundary as `P6-25`.

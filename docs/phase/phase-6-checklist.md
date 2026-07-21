@@ -68,7 +68,7 @@ Closure condition:
   without direct filesystem/network access or rendered HTML scraping.
 - [x] `P6-23` BoK datasets are published and replaced through the generic SIE
   component contract rather than concrete provider APIs.
-- [ ] `P6-24` Existing exact, candidate, ambiguity, conflict,
+- [x] `P6-24` Existing exact, candidate, ambiguity, conflict,
   insufficient-evidence, no-match, source replacement, and stale-removal
   behaviors are preserved by executable specifications.
 - [ ] `P6-25` `textus-bok` has operator and developer documentation for source
