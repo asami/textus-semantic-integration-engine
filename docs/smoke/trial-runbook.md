@@ -2,10 +2,10 @@
 
 ## Scope
 
-This runbook starts the Phase 4.5 provider-backed trial with separate SIE and
-CBD Support MCP endpoints. It uses an actual Cozy-generated BoK site, keeps BoK
-ingestion metadata-only by default, and records CAR/SAR existence separately
-from CBD usage detail.
+This runbook starts the provider-backed trial with a composed Textus BoK/SIE
+SAR and a separate CBD Support MCP endpoint. It uses an actual Cozy-generated
+BoK site, keeps BoK ingestion metadata-only by default, and records CAR/SAR
+existence separately from CBD usage detail.
 
 ## Source Baseline
 
@@ -37,6 +37,7 @@ do not commit private catalog credentials or tokens.
 ```sh
 export TEXTUS_SMOKE_BOK_ROOT=/Users/asami/src/Project2026/bok-knowledgehub/website.d
 export TEXTUS_CBD_SUPPORT_ROOT=/Users/asami/src/dev2026/textus-cbd-support
+export TEXTUS_BOK_ROOT=/Users/asami/src/dev2026/textus-bok
 scripts/smoke/start-trial.sh
 ```
 
@@ -45,19 +46,25 @@ The owned endpoints are:
 | Port | Owner | Route |
 | ---: | --- | --- |
 | 19531 | generated BoK HTTP source | `/metadata/cncf/knowledge-source.json` |
-| 18005 | SIE | `/mcp` |
+| 18005 | Textus BoK/SIE SAR | `/mcp` |
 | 19534 | CBD Support | `/mcp` |
 
 Fuseki remains on port 9030 and the Chroma-compatible adapter remains on port
-8081. Runtime PIDs and logs are stored below `target/smoke-trial/`. Start-up
-refuses occupied ports and cleans only processes it started when verification
-fails.
+8081. Runtime PIDs and logs are stored below `target/smoke-trial/`. The BoK
+HTTP source, BoK/SIE SAR, and CBD server run as separately labeled user launchd
+jobs so `check-trial.sh` can verify them after the starting shell exits.
+Start-up refuses occupied ports and cleans only processes it started when
+verification fails.
+The trial generation token hashes relative metadata/RDF inputs together with
+the BoK normalization contract, so provider replacement is idempotent for an
+unchanged trial and advances when either source data or projection semantics
+changes.
 
 ### Virtual Execution Window
 
 CNCF `0.5.1-SNAPSHOT` or later can start an advancing offset clock at an
 explicit instant. Set the value once and the trial launcher passes it to both
-SIE and CBD Support:
+the BoK/SIE SAR and CBD Support:
 
 ```sh
 export TEXTUS_SMOKE_VIRTUAL_START_AT=2026-07-28T09:00:00+09:00
@@ -85,14 +92,17 @@ must never be reported as unrecorded wall-clock elapsed time.
 Register the two knowledge roles separately:
 
 ```sh
-codex mcp add textus-sie-smoke --url http://127.0.0.1:18005/mcp
+codex mcp add textus-bok-smoke --url http://127.0.0.1:18005/mcp
 codex mcp add textus-cbd-support-smoke --url http://127.0.0.1:19534/mcp
 codex mcp list
 ```
 
-SIE must expose exactly seven read-only tools. CBD Support must expose exactly
-six read-only retrieval tools. Administration, ingestion, provider mutation,
-and HtmlIndexer operations must remain absent.
+The composed endpoint must expose exactly seven component read tools: three
+generic SIE retrieval tools and four BoK-owned terminology/component-existence
+tools. CNCF may additionally expose its `tool.*` platform tools. CBD Support
+must expose the six component retrieval tools used by the handoff and may also
+expose its six read-only CAR Review result tools. Administration, ingestion,
+provider mutation, and HtmlIndexer operations must remain absent.
 
 Codex currently receives no `readOnlyHint` annotation from CNCF. Interactive
 sessions can approve these exact read-only tools when prompted. For a bounded
@@ -100,9 +110,9 @@ non-interactive smoke run, approve only the two named trial servers:
 
 ```sh
 codex exec --ephemeral --sandbox read-only \
-  -c 'mcp_servers.textus-sie-smoke.default_tools_approval_mode="approve"' \
+  -c 'mcp_servers.textus-bok-smoke.default_tools_approval_mode="approve"' \
   -c 'mcp_servers.textus-cbd-support-smoke.default_tools_approval_mode="approve"' \
-  'Use SIE to ground RDF and discover nict-knowledgehub, then use CBD Support to obtain its usage evidence.'
+  'Use Textus BoK to ground RDF and discover nict-knowledgehub, then use CBD Support to obtain its usage evidence.'
 ```
 
 Do not use a global approval override for unrelated MCP servers. CNCF-owned
@@ -110,12 +120,12 @@ read-only tool annotations remain a tracked interoperability improvement.
 
 The representative handoff is:
 
-1. use SIE to ground a BoK term;
-2. use SIE to discover the CAR/SAR identity and evidence;
+1. use Textus BoK to ground a BoK term;
+2. use Textus BoK to discover the CAR/SAR identity and evidence;
 3. pass the CAR identity, kind, and version to CBD Support;
 4. use CBD Support to obtain catalog-backed operations and usage evidence.
 
-Pass the exact identity returned by SIE (`nict-knowledgehub`), rather than an
+Pass the exact identity returned by Textus BoK (`nict-knowledgehub`), rather than an
 informal spelling such as `nict knowledgehub`, to the CBD detail operation.
 
 ## Check And Record
@@ -133,11 +143,11 @@ checks as design sessions.
 
 ```sh
 scripts/smoke/stop-trial.sh
-codex mcp remove textus-sie-smoke
+codex mcp remove textus-bok-smoke
 codex mcp remove textus-cbd-support-smoke
 ```
 
-The stop script removes the owned SIE, CBD, and local BoK HTTP processes. It
+The stop script removes the owned BoK/SIE SAR, CBD, and local BoK HTTP processes. It
 leaves Fuseki and the Chroma-compatible adapter running for reuse. Use the KS-14
 Docker lifecycle separately when those shared stores should be stopped.
 
@@ -147,5 +157,5 @@ The current dirty `nict-knowledgehub` development checkout cannot rebuild its
 CAR because its legacy generated component descriptor omits the project version.
 Phase 4.5 therefore uses the previously generated archive and records the
 explicit `0.1.0-smoke` catalog coordinate. Repairing that separate project is
-not required to test SIE metadata ingestion, but it must not be mistaken for a
+not required to test BoK metadata replacement, but it must not be mistaken for a
 public release validation.

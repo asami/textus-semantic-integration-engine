@@ -13,7 +13,7 @@ fi
 # shellcheck disable=SC1090
 source "$STATE_FILE"
 
-for owned in "BoK:$BOK_PID" "SIE:$SIE_PID" "CBD:$CBD_PID"; do
+for owned in "BoK source:$BOK_PID" "BoK/SIE SAR:$SIE_PID" "CBD:$CBD_PID"; do
   name="${owned%%:*}"
   pid="${owned##*:}"
   if ! kill -0 "$pid" 2>/dev/null; then
@@ -28,6 +28,7 @@ curl -fsS "http://127.0.0.1:$CBD_PORT/openapi.json" >/dev/null
 "$SCRIPT_DIR/probe-actual-bok.py" \
   --base-url "http://127.0.0.1:$SIE_PORT" \
   --source-root "$BOK_ROOT" \
-  --source-base-url "http://127.0.0.1:$BOK_PORT/"
+  --source-uri "$(cd "$BOK_ROOT" && pwd -P | sed 's#^#file://#')/" \
+  --generation "$BOK_GENERATION"
 "$SCRIPT_DIR/probe-cbd-handoff.py" --base-url "http://127.0.0.1:$CBD_PORT"
-echo "SIE_OPERATIONAL_SMOKE_TRIAL_OK"
+echo "BOK_SIE_OPERATIONAL_SMOKE_TRIAL_OK"

@@ -3,7 +3,6 @@
 import argparse
 import json
 import urllib.error
-import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -12,10 +11,10 @@ EXPECTED_TOOLS = {
     "SemanticIntegrationEngine.SemanticRetrieval.query",
     "SemanticIntegrationEngine.SemanticRetrieval.explain",
     "SemanticIntegrationEngine.SemanticRetrieval.status",
-    "SemanticIntegrationEngine.SemanticRetrieval.searchTerms",
-    "SemanticIntegrationEngine.SemanticRetrieval.explainTerm",
-    "SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences",
-    "SemanticIntegrationEngine.SemanticRetrieval.getComponentReference",
+    "Bok.BokRetrieval.searchTerms",
+    "Bok.BokRetrieval.explainTerm",
+    "Bok.BokRetrieval.searchComponentReferences",
+    "Bok.BokRetrieval.getComponentReference",
 }
 
 
@@ -35,15 +34,6 @@ def _post_json(baseurl: str, path: str, data: dict, timeout: float) -> dict:
         f"{baseurl}{path}",
         data=json.dumps(data).encode("utf-8"),
         headers={"Content-Type": "application/json"},
-    )
-    return _request_json(request, timeout)
-
-
-def _post_form(baseurl: str, path: str, data: dict, timeout: float) -> dict:
-    request = urllib.request.Request(
-        f"{baseurl}{path}",
-        data=urllib.parse.urlencode(data).encode("utf-8"),
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
     )
     return _request_json(request, timeout)
 
@@ -98,31 +88,38 @@ def _source_counts(root: Path) -> tuple[int, dict[str, int]]:
     return termcount, componentcounts
 
 
-def _run(baseurl: str, sourceroot: Path, sourcebaseurl: str, timeout: float) -> None:
+def _run(
+    baseurl: str,
+    sourceroot: Path,
+    sourceuri: str,
+    sourceid: str,
+    datasetid: str,
+    generation: str,
+    timeout: float,
+) -> None:
     termcount, componentcounts = _source_counts(sourceroot)
     _require(termcount >= 2, f"Actual BoK source has too few terms: {termcount}")
     _require(componentcounts["car"] >= 1, f"Actual BoK source has no CAR: {componentcounts}")
     _require(componentcounts["sar"] >= 1, f"Actual BoK source has no SAR: {componentcounts}")
 
-    ingestion = _post_form(
+    replacement = _post_json(
         baseurl,
-        "/rest/v1/semantic-integration-engine/knowledge-store-admin/ingest-bok-knowledge-source",
+        "/rest/v1/bok/bok-retrieval/replace-knowledge-source",
         {
-            "baseUri": sourcebaseurl,
-            "registerKnowledgeSpace": "true",
-            "includeKnowledgeFrame": "false",
+            "source": {
+                "sourceId": sourceid,
+                "datasetId": datasetid,
+                "generation": generation,
+                "resource": sourceuri,
+            }
         },
         timeout,
     )
-    _require(ingestion.get("knowledge_space_state") == "ready", f"Ingestion is not ready: {ingestion}")
-    _require(ingestion.get("term_count") == termcount, f"Term count mismatch: {ingestion}")
+    _require(replacement.get("status") == "complete", f"Replacement is not complete: {replacement}")
+    _require(replacement.get("term_count") == termcount, f"Term count mismatch: {replacement}")
     _require(
-        ingestion.get("component_count") >= componentcounts["car"] + componentcounts["sar"],
-        f"Component count mismatch: {ingestion}",
-    )
-    _require(
-        ingestion.get("overall_provider_publication_state") == "complete",
-        f"Provider publication is incomplete: {ingestion}",
+        replacement.get("component_count") == componentcounts["car"] + componentcounts["sar"],
+        f"Component count mismatch: {replacement}",
     )
 
     listed = _post_json(
@@ -132,13 +129,17 @@ def _run(baseurl: str, sourceroot: Path, sourcebaseurl: str, timeout: float) -> 
         timeout,
     )
     toolnames = {x.get("name") for x in listed.get("result", {}).get("tools", [])}
-    _require(toolnames == EXPECTED_TOOLS, f"Unexpected SIE MCP tools: {toolnames}")
+    componenttools = {name for name in toolnames if name and not name.startswith("tool.")}
+    platformtools = toolnames - componenttools
+    _require(componenttools == EXPECTED_TOOLS, f"Unexpected component MCP tools: {componenttools}")
+    _require(all(name and name.startswith("tool.") for name in platformtools),
+             f"Unexpected platform MCP tools: {platformtools}")
 
     terms = _mcp_call(
         baseurl,
         "terms",
-        "SemanticIntegrationEngine.SemanticRetrieval.searchTerms",
-        {"query": "RDF"},
+        "Bok.BokRetrieval.searchTerms",
+        {"query": "technology:rdf", "category": "technology"},
         timeout,
     )
     _require(terms.get("status") == "matched", f"Actual term lookup failed: {terms}")
@@ -147,7 +148,7 @@ def _run(baseurl: str, sourceroot: Path, sourcebaseurl: str, timeout: float) -> 
         components = _mcp_call(
             baseurl,
             kind,
-            "SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences",
+            "Bok.BokRetrieval.searchComponentReferences",
             {"query": "nict-knowledgehub", "kind": kind},
             timeout,
         )
@@ -157,29 +158,36 @@ def _run(baseurl: str, sourceroot: Path, sourcebaseurl: str, timeout: float) -> 
         matching = [x for x in references if x.get("name") == "nict-knowledgehub" and x.get("kind") == kind]
         _require(len(matching) == 1, f"Unexpected {kind.upper()} references: {components}")
         reference = matching[0]
-        _require(reference.get("evidence_uri"), f"{kind.upper()} reference has no evidence: {reference}")
+        _require(reference.get("evidence", {}).get("uri"),
+                 f"{kind.upper()} reference has no evidence: {reference}")
         _require("capabilities" not in reference, f"{kind.upper()} reference leaks CBD detail: {reference}")
         _require("dependencies" not in reference, f"{kind.upper()} reference leaks CBD detail: {reference}")
 
     print(
         "actual_bok="
         f"terms:{termcount},cars:{componentcounts['car']},sars:{componentcounts['sar']} "
-        f"published_components:{ingestion.get('component_count')}"
+        f"published_components:{replacement.get('component_count')}"
     )
-    print("SIE_ACTUAL_BOK_SMOKE_OK")
+    print("BOK_ACTUAL_KNOWLEDGE_SMOKE_OK")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Verify provider-backed SIE with an actual BoK source.")
+    parser = argparse.ArgumentParser(description="Verify the provider-backed BoK SAR with an actual BoK source.")
     parser.add_argument("--base-url", default="http://127.0.0.1:18005")
     parser.add_argument("--source-root", required=True, type=Path)
-    parser.add_argument("--source-base-url", required=True)
+    parser.add_argument("--source-uri", required=True)
+    parser.add_argument("--source-id", default="actual-bok-smoke")
+    parser.add_argument("--dataset-id", default="actual-bok-smoke")
+    parser.add_argument("--generation", required=True)
     parser.add_argument("--timeout", default=20.0, type=float)
     args = parser.parse_args()
     _run(
         args.base_url.rstrip("/"),
         args.source_root.resolve(),
-        args.source_base_url.rstrip("/") + "/",
+        args.source_uri.rstrip("/") + "/",
+        args.source_id,
+        args.dataset_id,
+        args.generation,
         args.timeout,
     )
 

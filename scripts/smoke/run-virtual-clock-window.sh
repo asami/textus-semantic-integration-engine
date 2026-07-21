@@ -19,7 +19,7 @@ if [[ -z "${TEXTUS_SMOKE_BOK_ROOT:-}" ]]; then
 fi
 
 mkdir -p "$EVIDENCE_ROOT"
-printf 'virtual_start\twall_started_at\tsie_clock\tcbd_clock\tresult\n' >"$SUMMARY_FILE"
+printf 'virtual_start\twall_started_at\tbok_sie_clock\tcbd_clock\tresult\n' >"$SUMMARY_FILE"
 current_runtime_dir=""
 
 cleanup_current() {
@@ -55,7 +55,7 @@ for virtual_start in "$@"; do
     TEXTUS_SMOKE_VIRTUAL_START_AT="$virtual_start" \
     "$SCRIPT_DIR/start-trial.sh"
 
-  sie_clock="$(sed -n 's/.*runtime clock mode=offset \(current=[^ ]* virtual-start=[^ ]*\).*/\1/p' "$current_runtime_dir/sie.log" | head -1)"
+  sie_clock="$(sed -n 's/.*runtime clock mode=offset \(current=[^ ]* virtual-start=[^ ]*\).*/\1/p' "$current_runtime_dir/bok-sar/server.log" | head -1)"
   cbd_clock="$(sed -n 's/.*runtime clock mode=offset \(current=[^ ]* virtual-start=[^ ]*\).*/\1/p' "$current_runtime_dir/cbd.log" | head -1)"
   wall_started_at="$(sed -n 's/^WALL_STARTED_AT=//p' "$current_runtime_dir/state.env")"
   if [[ -z "$sie_clock" || -z "$cbd_clock" ]]; then
@@ -72,4 +72,4 @@ done
 
 trap - EXIT INT TERM
 cat "$SUMMARY_FILE"
-echo "SIE_VIRTUAL_CLOCK_WINDOW_OK"
+echo "BOK_SIE_VIRTUAL_CLOCK_WINDOW_OK"

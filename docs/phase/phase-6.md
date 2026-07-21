@@ -468,3 +468,25 @@ Provider-backed BoK SAR migration slice verified on 2026-07-21 JST:
 - The complete stores-only lifecycle reported `SIE_HTML_INDEX_BOUNDARY_OK` and
   `KI10_SMOKE_OK`. `P6-34` remains open for trial, packaged-demo, and other
   supported consumers that still invoke transitional SIE BoK operations.
+
+Operational trial migration implemented on 2026-07-21 JST:
+
+- `start-trial.sh` now starts the Textus BoK-owned SAR on SIE's standard
+  `18005` endpoint instead of a standalone SIE process. Its owned launchd job
+  is stopped through the BoK runner rather than by unmanaged PID termination.
+- The actual-BoK probe replaces metadata through `BokRetrieval` and requires
+  the composed catalog to contain three generic SIE reads and four BoK-owned
+  reads, with no transitional SIE BoK operations.
+- The trial passes CNCF's advancing offset clock to both the BoK/SIE SAR and
+  CBD Support. BoK existence discovery and CBD usage detail remain independent
+  MCP calls in the representative handoff.
+- A live generated-BoK trial ran with CNCF offset time
+  `2026-07-28T09:00:00+09:00`, Fuseki, and Chroma. It reported two terms, one
+  CAR, one SAR, `BOK_ACTUAL_KNOWLEDGE_SMOKE_OK`, and the CBD usage handoff
+  `nict-knowledgehub:car@0.1.0-smoke`.
+- An independent `check-trial.sh` invocation reported
+  `BOK_SIE_OPERATIONAL_SMOKE_TRIAL_OK`, proving that the owned BoK HTTP,
+  BoK/SIE SAR, and CBD launchd jobs survive the starting shell. The stop
+  command removed all three jobs while retaining the shared stores.
+- `P6-34` remains open for packaged-demo and other supported consumers that
+  still invoke transitional SIE BoK operations.

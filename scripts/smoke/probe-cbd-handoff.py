@@ -15,6 +15,15 @@ EXPECTED_TOOLS = {
     "CbdSupport.CbdRetrieval.status",
 }
 
+OPTIONAL_REVIEW_TOOLS = {
+    "CbdSupport.CbdRetrieval.getReviewRun",
+    "CbdSupport.CbdRetrieval.getReviewReport",
+    "CbdSupport.CbdRetrieval.getReviewSummary",
+    "CbdSupport.CbdRetrieval.getReviewViews",
+    "CbdSupport.CbdRetrieval.listReviewFindings",
+    "CbdSupport.CbdRetrieval.listReviewAssurances",
+}
+
 
 def _request(baseurl: str, payload: dict, timeout: float) -> dict:
     request = urllib.request.Request(
@@ -59,7 +68,9 @@ def _run(baseurl: str, timeout: float) -> None:
         timeout,
     )
     toolnames = {x.get("name") for x in listed.get("result", {}).get("tools", [])}
-    _require(toolnames == EXPECTED_TOOLS, f"Unexpected CBD MCP tools: {toolnames}")
+    _require(EXPECTED_TOOLS <= toolnames, f"Required CBD MCP tools are missing: {toolnames}")
+    _require(toolnames <= EXPECTED_TOOLS | OPTIONAL_REVIEW_TOOLS,
+             f"Unexpected CBD MCP tools: {toolnames}")
 
     search = _call(
         baseurl,

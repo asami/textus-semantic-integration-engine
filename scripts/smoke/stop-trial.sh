@@ -12,8 +12,13 @@ if [[ ! -f "$STATE_FILE" ]]; then
 fi
 # shellcheck disable=SC1090
 source "$STATE_FILE"
+: "${BOK_HTTP_LAUNCH_LABEL:=org.textus.bok-http-smoke-trial}"
+: "${CBD_LAUNCH_LABEL:=org.textus.cbd-smoke-trial}"
 
-for owned in "CBD:$CBD_PID:$CBD_PORT" "SIE:$SIE_PID:$SIE_PORT" "BoK:$BOK_PID:$BOK_PORT"; do
+launchctl remove "$BOK_HTTP_LAUNCH_LABEL" >/dev/null 2>&1 || true
+launchctl remove "$CBD_LAUNCH_LABEL" >/dev/null 2>&1 || true
+
+for owned in "CBD:$CBD_PID:$CBD_PORT" "BoK source:$BOK_PID:$BOK_PORT"; do
   name="${owned%%:*}"
   rest="${owned#*:}"
   pid="${rest%%:*}"
@@ -29,6 +34,12 @@ for owned in "CBD:$CBD_PID:$CBD_PORT" "SIE:$SIE_PID:$SIE_PORT" "BoK:$BOK_PID:$BO
   fi
 done
 
+TEXTUS_BOK_CODEX_RUN_DIR="$BOK_SAR_RUN_DIR" \
+  TEXTUS_BOK_CODEX_LAUNCH_LABEL="$BOK_SAR_LAUNCH_LABEL" \
+  CNCF_SERVER_PORT="$SIE_PORT" \
+  CNCF_HTTP_BASEURL="http://127.0.0.1:$SIE_PORT" \
+  "$TEXTUS_BOK_ROOT/scripts/run-bok-codex-sar.sh" stop
+
 rm -f "$STATE_FILE"
-echo "Owned SIE, CBD, and BoK HTTP smoke processes stopped."
+echo "Owned BoK/SIE SAR, CBD, and BoK HTTP smoke processes stopped."
 echo "Fuseki and Chroma-compatible stores remain running for reuse."
