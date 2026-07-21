@@ -107,17 +107,17 @@ Closure condition:
 
 ## Closure
 
-- [ ] `P6-50` Focused and complete executable specifications pass in every
+- [x] `P6-50` Focused and complete executable specifications pass in every
   changed Phase 6 repository.
-- [ ] `P6-51` `sbt --batch test cozyBuildCAR` and normal CAR lint pass for SIE
+- [x] `P6-51` `sbt --batch test cozyBuildCAR` and normal CAR lint pass for SIE
   and `textus-bok` with recorded counts, artifacts, and warnings.
-- [ ] `P6-52` Generic in-memory, required provider-backed, metadata-only BoK,
+- [x] `P6-52` Generic in-memory, required provider-backed, metadata-only BoK,
   MCP, and representative SAR workflows pass from current artifacts.
 - [ ] `P6-53` Strategy, phase, checklist, design/specification, README, operator
   guidance, skills, and generated public surfaces agree with implemented
   ownership.
 - [ ] `P6-54` Final `cncf-review` has no actionable finding and all Phase 6
   repositories have validated commits with no unexplained phase work dirty.
-- [ ] `P6-55` Final evidence records commands, dates, test counts, artifacts,
+- [x] `P6-55` Final evidence records commands, dates, test counts, artifacts,
   commits, residual warnings, and deferred release-track publication before the
   phase is marked CLOSED.

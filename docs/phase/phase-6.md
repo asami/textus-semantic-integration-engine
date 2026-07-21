@@ -3,8 +3,7 @@
 Stage Status:
 - Current status: IN_PROGRESS
 - Owner: Textus SIE and Textus BoK maintainers
-- Current step: Implement and validate the `cncf-bok-terms` and
-  `cncf-bok-components` Codex skills for `P6-42` and `P6-43`.
+- Current step: Complete final review and the Phase 6 closure release commit.
 - Completed boundary: Supported consumers use `textus-bok`, the SIE
   BoK-specific surface is removed, and the representative SAR policy and
   ownership workflows pass on the standard port `18005`.
@@ -561,3 +560,44 @@ Generic SIE extraction and representative SAR recorded on 2026-07-21 JST:
   subsystem name, and live-probed with MCP protocol revision `2025-11-25` on
   SIE's standard endpoint `http://127.0.0.1:18005/mcp`. Closure validation is
   now the next boundary.
+
+Phase 6 closure candidate validation recorded on 2026-07-21 JST:
+
+- Complete repository suites passed for every Phase 6 implementation
+  repository: Cozy passed 649 tests in 57 suites with two intentional
+  cancellations; CNCF passed 2,216 tests in 320 suites with two cancellations,
+  one ignored test, and 59 pending placeholders; CBD Support passed 231 tests
+  in 54 suites; SIE passed 142 tests in 29 suites with one explicitly opt-in
+  provider-backed test canceled; and `textus-bok` passed 18 tests in six
+  suites. No suite aborted or failed.
+- Current `sbt --batch test cozyBuildCAR` runs produced
+  `target/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car` and
+  `/Users/asami/src/dev2026/textus-bok/target/textus-bok-0.1.0-SNAPSHOT.car`.
+  Normal CAR lint reported no failure for either archive. The absent released
+  ABI baseline and development `sbt-cozy 0.1.15-SNAPSHOT` remain explicit
+  release-track warnings.
+- Generic in-memory behavior is covered by the current SIE suite. The current
+  provider-backed KS-14 lifecycle previously passed
+  `SIE_GENERIC_FEDERATION_PROVIDER_OK`, `SIE_HTML_INDEX_BOUNDARY_OK`,
+  `KI10_SMOKE_OK`, `SIE_PACKAGED_CAR_ROUTES_OK`, and
+  `SIE_PACKAGED_CAR_MCP_OK` from the Phase 6 artifacts. The representative SAR
+  passed `CBD_SIE_SAR_POLICY_MATRIX_OK` and `BOK_CBD_DESIGN_FLOW_OK` with 12
+  CBD Support reads, four BoK reads, three generic SIE reads, and 16 denied
+  non-public operations.
+- A final live probe on SIE's standard endpoint
+  `http://127.0.0.1:18005/mcp` listed four BoK reads and three generic SIE
+  reads. SIE status was `healthy` with `in-memory-rdf`, `in-memory-vector`, and
+  `lexical`; BoK returned exact `architecture:component` terminology with its
+  source evidence. No legacy SIE BoK operation was published.
+- The validated implementation commits are Cozy `2083680`, CNCF `528ea31f`,
+  CBD Support `90b6350`, SIE `dd4c0b2` plus evidence commit `1f20551`, and
+  `textus-bok` `53c678d` plus evidence commit `9d67f0f`. Unrelated dirty work
+  remaining in Cozy, CNCF, and CBD Support is outside the Phase 6 change set
+  and was not staged or modified by this closure.
+- Public SIE and BoK CAR publication, released ABI baselines, and replacement
+  of development SNAPSHOT prerequisites remain owned by the later release
+  track. Phase 6 does not claim those deferred outcomes.
+- `P6-50` through `P6-52` and `P6-55` are satisfied. `P6-53` and `P6-54`
+  remain open until final status documentation is aligned, the closure
+  candidate receives a clean `cncf-review`, and its repository-local release
+  commit is created.
