@@ -450,3 +450,21 @@ SIE local demo consumer migration slice implemented on 2026-07-21 JST:
 - The README first-success path now names the four BoK-owned MCP reads and the
   zero-legacy-tool probe result. Provider-backed smoke and CBD Support consumers
   remain open under `P6-34`.
+
+Provider-backed BoK SAR migration slice verified on 2026-07-21 JST:
+
+- SIE's operational default port is consistently `18005` across local,
+  launchd, KS-14, Docker, smoke, demo, and operator documentation surfaces.
+- The BoK SAR runner now makes its owned current-CAR directory the descriptor's
+  sole component search repository. A same-version SIE CAR in
+  `~/.cncf/local/repository` can no longer shadow the current build; this was
+  verified after the stale CAR was shown to lack RDF literal object typing.
+- `run-ki10-smoke.sh` now starts the BoK-owned SAR with Fuseki and Chroma,
+  verifies four BoK tools and zero transitional SIE BoK tools, and reports
+  `BOK_CODEX_SAR_OK` with `rdf=fuseki` and `vector=chroma`.
+- The HtmlIndexer probe now replaces metadata through Textus BoK, proves that
+  metadata-only replacement performs no HTML fetch or HTML dataset mutation,
+  and then verifies the explicit SIE `indexHtmlSite` administration command.
+- The complete stores-only lifecycle reported `SIE_HTML_INDEX_BOUNDARY_OK` and
+  `KI10_SMOKE_OK`. `P6-34` remains open for trial, packaged-demo, and other
+  supported consumers that still invoke transitional SIE BoK operations.

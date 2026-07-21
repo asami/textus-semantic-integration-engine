@@ -6,15 +6,16 @@ Run every command below from the repository root.
 
 ## Public MCP Contract
 
-CNCF exposes these seven read-only tools through JSON-RPC `POST /mcp`:
+CNCF exposes these seven read-only tools through the operational BoK SAR's
+JSON-RPC `POST /mcp`:
 
 - `SemanticIntegrationEngine.SemanticRetrieval.query`
 - `SemanticIntegrationEngine.SemanticRetrieval.explain`
 - `SemanticIntegrationEngine.SemanticRetrieval.status`
-- `SemanticIntegrationEngine.SemanticRetrieval.searchTerms`
-- `SemanticIntegrationEngine.SemanticRetrieval.explainTerm`
-- `SemanticIntegrationEngine.SemanticRetrieval.searchComponentReferences`
-- `SemanticIntegrationEngine.SemanticRetrieval.getComponentReference`
+- `Bok.BokRetrieval.searchTerms`
+- `Bok.BokRetrieval.explainTerm`
+- `Bok.BokRetrieval.searchComponentReferences`
+- `Bok.BokRetrieval.getComponentReference`
 
 Knowledge ingestion, provider administration, rebuild, HtmlIndexer, and the
 legacy `Mcp.callTool` facade are not public MCP tools. SIE returns CAR/SAR
@@ -42,7 +43,7 @@ Default host ports must be available for the selected mode:
 |------|-------|
 | `8081` | Chroma-compatible `sie-embedding` adapter |
 | `9030` | Fuseki dataset `/ds` |
-| `19532` | local CNCF server |
+| `18005` | local CNCF server (SIE standard port) |
 | `19533` | degraded-provider smoke CNCF server |
 | `19536` | packaged-CAR CNCF server |
 
@@ -58,15 +59,15 @@ container. Use `CNCF_SERVER_PORT` for local modes and
 scripts/demo/run-local-mcp-demo.sh
 ```
 
-This external-service-free path starts an owned local CNCF process with
-in-memory RDF and Vector providers. It ingests the shared BoK fixture and checks
-the complete typed MCP contract, terminology result classes, and CAR/SAR
-existence references.
+This external-service-free path starts the Textus BoK operational SAR with
+in-memory RDF and Vector providers. It replaces the shared BoK fixture and
+checks the BoK-owned typed MCP contract and the absence of transitional SIE BoK
+tools.
 
 Expected final output:
 
 ```text
-SIE_BOK_FIXTURE_PROBE_OK
+BOK_CODEX_SAR_OK
 SIE_MCP_DEMO_OK
 ```
 
@@ -107,13 +108,14 @@ Remove and rebuild that owned KS-14 collection, or run an explicit migration,
 before changing the embedding model or dimensions.
 
 The smoke verifies paper information import, InformationSpace and KnowledgeSpace
-state, provider-backed query, typed MCP BoK retrieval, and the boundary between
-default metadata-only ingestion and explicit `KnowledgeStoreAdmin.indexHtmlSite`.
+state, provider-backed query, BoK-owned typed MCP retrieval, and the boundary
+between Textus BoK metadata-only replacement and explicit
+`KnowledgeStoreAdmin.indexHtmlSite`.
 
 Expected final markers:
 
 ```text
-SIE_BOK_FIXTURE_PROBE_OK
+BOK_CODEX_SAR_OK
 SIE_HTML_INDEX_BOUNDARY_OK
 KI10_SMOKE_OK
 ```
@@ -245,13 +247,13 @@ Check store reachability before diagnosing SIE:
 docker/ks-14/scripts/check-stores.sh
 ```
 
-When CNCF is running on port `19532`, inspect the typed runtime status directly:
+When CNCF is running on the standard port `18005`, inspect the typed runtime status directly:
 
 ```sh
 curl -fsS -X POST \
   -H 'Content-Type: application/json' \
   --data '{"jsonrpc":"2.0","id":"status","method":"tools/call","params":{"name":"SemanticIntegrationEngine.SemanticRetrieval.status","arguments":{"detail":"summary"}}}' \
-  http://127.0.0.1:19532/mcp
+  http://127.0.0.1:18005/mcp
 ```
 
 A provider failure is represented by `overall=degraded` and provider-specific

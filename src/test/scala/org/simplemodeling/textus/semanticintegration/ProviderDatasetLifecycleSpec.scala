@@ -63,6 +63,12 @@ class ProviderDatasetLifecycleSpec
               "urn:textus:sie:knowledge:textus-account",
               "urn:textus:sie:relationship:provides-capability",
               "urn:textus:sie:knowledge:signup"
+            ),
+            RdfRelation(
+              "urn:textus:sie:knowledge:textus-account",
+              "urn:textus:sie:predicate:definition",
+              "Reusable <account> definition with a quoted \"contract\".",
+              objectType = "literal"
             )
           )
         )
@@ -75,7 +81,7 @@ class ProviderDatasetLifecycleSpec
 
         Then("both mutations are observable and use source-scoped SPARQL updates")
         replaced.status shouldBe "replaced"
-        replaced.recordCount shouldBe 2
+        replaced.recordCount shouldBe 3
         removed.status shouldBe "removed"
         updatebodies should have size 2
         updatebodies.head should include("DELETE+WHERE")
@@ -83,6 +89,8 @@ class ProviderDatasetLifecycleSpec
         updatebodies.head should include("provides-capability")
         val decodedupdate = URLDecoder.decode(updatebodies.head, "UTF-8")
         decodedupdate should include("Reusable account component\\nwith a quoted \\\"contract\\\"\\tand stable behavior.")
+        decodedupdate should include("\"Reusable <account> definition with a quoted \\\"contract\\\".\"")
+        decodedupdate should not include "<Reusable <account> definition"
         decodedupdate should not include "component\nwith"
         updatebodies.last should include("DELETE+WHERE")
         updatebodies.last should not include "INSERT+DATA"

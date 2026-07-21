@@ -11,70 +11,26 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 
-COMPONENT_DATASET_ID = (
-    "urn:textus:sie:bok-components:bok-site-phase4-html-boundary"
-)
 DATASET_ID = "urn:textus:sie:phase4-html-site"
+METADATA_DATASET_ID = "urn:textus:bok:phase4-html-boundary"
 HTML_MARKER = "P4-33 explicit HTML indexing marker"
 INDEX_PATH = (
     "/rest/v1/semantic-integration-engine/knowledge-store-admin/index-html-site"
 )
-INGEST_PATH = (
-    "/rest/v1/semantic-integration-engine/knowledge-store-admin/"
-    "ingest-bok-knowledge-source"
+REPLACE_PATH = (
+    "/rest/v1/bok/bok-retrieval/replace-knowledge-source"
 )
-TERM_DATASET_ID = "urn:textus:sie:bok-terms:bok-site-phase4-html-boundary"
 
 
 class _BoundaryHandler(BaseHTTPRequestHandler):
     request_counts = {
-        "manifest": 0,
-        "terms": 0,
         "site": 0,
         "html": 0,
     }
 
     def do_GET(self) -> None:
         endpoint = f"http://127.0.0.1:{self.server.server_address[1]}"
-        if self.path == "/metadata/cncf/knowledge-source.json":
-            self.request_counts["manifest"] += 1
-            self._send_json(
-                {
-                    "schemaVersion": "cncf.knowledge-source.v1",
-                    "kind": "bok-site",
-                    "id": "phase4-html-boundary",
-                    "label": "Phase 4 HTML Boundary",
-                    "sourceRef": {
-                        "kind": "bok-site",
-                        "value": "phase4-html-boundary",
-                        "uri": f"{endpoint}/",
-                    },
-                    "resources": [
-                        {
-                            "kind": "glossary-terms",
-                            "href": "metadata/glossary/terms.json",
-                            "mediaType": "application/json",
-                        }
-                    ],
-                }
-            )
-        elif self.path == "/metadata/glossary/terms.json":
-            self.request_counts["terms"] += 1
-            self._send_json(
-                {
-                    "terms": [
-                        {
-                            "id": "architecture:runtime",
-                            "slug": "runtime",
-                            "title": "Runtime",
-                            "source_path": "glossary/runtime.dox",
-                            "public_path": "glossary/runtime.html",
-                            "definition_html": "<p>Metadata-only runtime definition.</p>",
-                        }
-                    ]
-                }
-            )
-        elif self.path == "/site.jsonld":
+        if self.path == "/site.jsonld":
             self.request_counts["site"] += 1
             self._send_json(
                 {"@graph": [{"@id": f"{endpoint}/glossary/runtime.html"}]}
@@ -195,15 +151,14 @@ def _remove_probe_datasets(
     fusekiurl: str,
     timeout: float,
 ) -> None:
-    for datasetid in (DATASET_ID, COMPONENT_DATASET_ID, TERM_DATASET_ID):
+    for datasetid in (DATASET_ID, METADATA_DATASET_ID):
         _remove_vector_dataset(chromaurl, collection, datasetid, timeout)
-    for datasetid in (COMPONENT_DATASET_ID, TERM_DATASET_ID):
-        _post_form_empty(
-            fusekiurl,
-            "/update",
-            {"update": f"DELETE WHERE {{ GRAPH <{datasetid}> {{ ?s ?p ?o . }} }}"},
-            timeout,
-        )
+    _post_form_empty(
+        fusekiurl,
+        "/update",
+        {"update": f"DELETE WHERE {{ GRAPH <{METADATA_DATASET_ID}> {{ ?s ?p ?o . }} }}"},
+        timeout,
+    )
 
 
 def _assert_probe_datasets_absent(
@@ -212,7 +167,7 @@ def _assert_probe_datasets_absent(
     fusekiurl: str,
     timeout: float,
 ) -> None:
-    for datasetid in (DATASET_ID, COMPONENT_DATASET_ID, TERM_DATASET_ID):
+    for datasetid in (DATASET_ID, METADATA_DATASET_ID):
         inventory = _provider_dataset_inventory(
             chromaurl,
             collection,
@@ -223,13 +178,12 @@ def _assert_probe_datasets_absent(
             inventory.get("recordCount") == 0,
             f"Probe Vector dataset was not removed: {datasetid}: {inventory}",
         )
-    for datasetid in (COMPONENT_DATASET_ID, TERM_DATASET_ID):
-        query = f"ASK {{ GRAPH <{datasetid}> {{ ?s ?p ?o . }} }}"
-        response = _post_form(fusekiurl, "/query", {"query": query}, timeout)
-        _require(
-            response.get("boolean") is False,
-            f"Probe RDF dataset was not removed: {datasetid}: {response}",
-        )
+    query = f"ASK {{ GRAPH <{METADATA_DATASET_ID}> {{ ?s ?p ?o . }} }}"
+    response = _post_form(fusekiurl, "/query", {"query": query}, timeout)
+    _require(
+        response.get("boolean") is False,
+        f"Probe RDF dataset was not removed: {METADATA_DATASET_ID}: {response}",
+    )
 
 
 def _run(
@@ -241,8 +195,6 @@ def _run(
     timeout: float,
 ) -> None:
     _BoundaryHandler.request_counts = {
-        "manifest": 0,
-        "terms": 0,
         "site": 0,
         "html": 0,
     }
@@ -250,7 +202,7 @@ def _run(
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     sourceurl = f"http://127.0.0.1:{server.server_address[1]}"
-    metadatabaseuri = metadatasource.resolve().as_uri() + "/"
+    metadatasourceuri = metadatasource.resolve().as_uri() + "/"
 
     try:
         _remove_probe_datasets(chromaurl, collection, fusekiurl, timeout)
@@ -259,25 +211,28 @@ def _run(
         paths = openapi.get("paths", {})
         _require(INDEX_PATH in paths, f"Explicit HTML administration route is missing: {paths.keys()}")
 
-        ingestion = _post_form(
+        replacement = _post_json(
             baseurl,
-            INGEST_PATH,
+            REPLACE_PATH,
             {
-                "baseUri": metadatabaseuri,
-                "registerKnowledgeSpace": "false",
-                "includeKnowledgeFrame": "false",
+                "source": {
+                    "sourceId": "phase4-html-boundary",
+                    "datasetId": METADATA_DATASET_ID,
+                    "generation": "2026-07-21T00:00:00Z",
+                    "resource": metadatasourceuri,
+                }
             },
             timeout,
         )
-        _require(ingestion.get("term_count") == 3, f"Metadata ingestion failed: {ingestion}")
+        _require(replacement.get("term_count") == 1, f"Metadata replacement failed: {replacement}")
         _require(
-            ingestion.get("overall_provider_publication_state") == "complete",
-            f"Provider metadata publication is incomplete: {ingestion}",
+            replacement.get("status") == "complete",
+            f"Provider metadata publication is incomplete: {replacement}",
         )
         _require(
             _BoundaryHandler.request_counts["site"] == 0
             and _BoundaryHandler.request_counts["html"] == 0,
-            f"Default metadata ingestion invoked HTML indexing: {_BoundaryHandler.request_counts}",
+            f"Metadata-only replacement invoked HTML indexing: {_BoundaryHandler.request_counts}",
         )
         _require(
             _provider_dataset_inventory(
@@ -286,7 +241,7 @@ def _run(
                 DATASET_ID,
                 timeout,
             ).get("recordCount") == 0,
-            "Default metadata ingestion created the explicit HTML dataset.",
+            "Metadata-only replacement created the explicit HTML dataset.",
         )
 
         indexed = _post_form(
@@ -318,7 +273,7 @@ def _run(
         )
 
         print(
-            "metadata_ingestion=complete html_fetches=0 "
+            "metadata_replacement=complete html_fetches=0 "
             "explicit_html_indexing=indexed processed_count=1"
         )
     finally:
@@ -339,11 +294,7 @@ def main() -> int:
     parser.add_argument("--chroma-url", default="http://127.0.0.1:8081")
     parser.add_argument("--collection", default="simplemodeling")
     parser.add_argument("--fuseki-url", default="http://127.0.0.1:9030/ds")
-    parser.add_argument(
-        "--metadata-source",
-        type=Path,
-        default=Path(__file__).resolve().parents[2] / "demo/knowledge-source",
-    )
+    parser.add_argument("--metadata-source", required=True, type=Path)
     parser.add_argument("--timeout-seconds", type=float, default=10.0)
     args = parser.parse_args()
 

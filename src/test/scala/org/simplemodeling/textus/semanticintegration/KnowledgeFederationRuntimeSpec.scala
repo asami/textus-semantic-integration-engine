@@ -120,6 +120,29 @@ class KnowledgeFederationRuntimeSpec
       providers.rdfDb.inspectDataset("urn:test:federation:runtime").TAKE.metadata should not be empty
     }
 
+    "reject assertion object types outside the provider-neutral contract" in {
+      Given("an assertion whose object type is neither an IRI nor a literal")
+      val providers = SemanticProviderSet(
+        new InMemoryRdfDbProvider(),
+        new InMemoryVectorDbProvider()
+      )
+      val federation = new KnowledgeFederationRuntime(
+        SemanticIntegrationRuntime.create(providers)
+      )
+      val valid = _workflow_replacement()
+      val replacement = valid.copy(
+        assertions = valid.assertions.map(_.copy(objectType = Some("html")))
+      )
+
+      When("the invalid generation is submitted")
+      val rejected = federation.replaceDataset(_invocation(), replacement)
+
+      Then("validation fails before provider mutation")
+      rejected.toOption shouldBe None
+      providers.rdfDb.inspectDataset(replacement.datasetId).TAKE.recordCount shouldBe 0
+      providers.vectorDb.inspectDataset(replacement.datasetId).TAKE.recordCount shouldBe 0
+    }
+
     "complete an idempotent retry after one provider fails" in {
       Given("a Vector provider that rejects the first complete replacement")
       val rdf = new InMemoryRdfDbProvider()

@@ -26,5 +26,5 @@ scripts/demo/probe-bok-knowledge.py
 ```
 
 Set `CNCF_HTTP_BASEURL` or pass `--base-url` when the server does not use the
-default `http://127.0.0.1:19532` address. A successful probe ends with
+default `http://127.0.0.1:18005` address. A successful probe ends with
 `SIE_BOK_FIXTURE_PROBE_OK`.

@@ -6,7 +6,7 @@ services:
     depends_on: !reset []
     networks: !reset []
     ports:
-      - "${TEXTUS_SIE_CNCF_PORT:-19532}:19532"
+      - "${TEXTUS_SIE_CNCF_PORT:-18005}:18005"
       - "9030:3030"
       - "8081:8081"
 

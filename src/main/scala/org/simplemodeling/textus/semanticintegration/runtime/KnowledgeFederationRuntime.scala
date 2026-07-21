@@ -253,6 +253,8 @@ final class KnowledgeFederationRuntime(runtime: SemanticIntegrationRuntime) {
         s"Federation assertion predicate must not be empty: assertion=${assertion.id}"
       case assertion if assertion.objectValue.trim.isEmpty =>
         s"Federation assertion object must not be empty: assertion=${assertion.id}"
+      case assertion if !Set("iri", "literal").contains(assertion.objectType.getOrElse("iri").trim.toLowerCase) =>
+        s"Unsupported federation assertion object type: assertion=${assertion.id}, objectType=${assertion.objectType.get}"
     }
     invalid.fold(Consequence.unit)(x => Consequence.stateInvalid(x))
   }
@@ -339,7 +341,8 @@ final class KnowledgeFederationRuntime(runtime: SemanticIntegrationRuntime) {
             "assertionId" -> Json.fromString(assertion.id),
             "objectType" -> assertion.objectType.fold(Json.Null)(Json.fromString)
           )
-        ))
+        )),
+        assertion.objectType.getOrElse("iri").trim.toLowerCase
       )
     }
     RdfDataset(replacement.datasetId, concepts, relations)
@@ -447,31 +450,36 @@ final class KnowledgeFederationRuntime(runtime: SemanticIntegrationRuntime) {
         Consequence.stateInvalid(s"Federation dataset manifest is invalid: ${error.getMessage}")
       case Right(json) =>
         val cursor = json.hcursor
-        val result = for {
-          schema <- cursor.get[Int]("schema")
-          _ <- Either.cond(schema == 1, (), new IllegalArgumentException("unsupported schema"))
-          sourceid <- cursor.get[String]("sourceId")
-          generation <- cursor.get[String]("generation")
-          contentdigest <- cursor.get[String]("contentDigest")
-          documentcount <- cursor.get[Int]("documentCount")
-          assertioncount <- cursor.get[Int]("assertionCount")
-          evidencecount <- cursor.get[Int]("evidenceCount")
-          rdfrecordids <- cursor.get[Vector[String]]("rdfRecordIds")
-          vectorrecordids <- cursor.get[Vector[String]]("vectorRecordIds")
-        } yield DatasetManifest(
-          sourceid,
-          generation,
-          contentdigest,
-          documentcount,
-          assertioncount,
-          evidencecount,
-          rdfrecordids.distinct.sorted,
-          vectorrecordids.distinct.sorted
-        )
-        result.fold(
-          error => Consequence.stateInvalid(s"Federation dataset manifest is invalid: ${error.getMessage}"),
-          Consequence.success
-        )
+        cursor.get[Int]("schema") match {
+          case Left(error) =>
+            Consequence.stateInvalid(s"Federation dataset manifest is invalid: ${error.getMessage}")
+          case Right(1) =>
+            val result = for {
+              sourceid <- cursor.get[String]("sourceId")
+              generation <- cursor.get[String]("generation")
+              contentdigest <- cursor.get[String]("contentDigest")
+              documentcount <- cursor.get[Int]("documentCount")
+              assertioncount <- cursor.get[Int]("assertionCount")
+              evidencecount <- cursor.get[Int]("evidenceCount")
+              rdfrecordids <- cursor.get[Vector[String]]("rdfRecordIds")
+              vectorrecordids <- cursor.get[Vector[String]]("vectorRecordIds")
+            } yield DatasetManifest(
+              sourceid,
+              generation,
+              contentdigest,
+              documentcount,
+              assertioncount,
+              evidencecount,
+              rdfrecordids.distinct.sorted,
+              vectorrecordids.distinct.sorted
+            )
+            result.fold(
+              error => Consequence.stateInvalid(s"Federation dataset manifest is invalid: ${error.getMessage}"),
+              Consequence.success
+            )
+          case Right(schema) =>
+            Consequence.stateInvalid(s"Federation dataset manifest schema is unsupported: $schema")
+        }
     }
 
   private def _observe(

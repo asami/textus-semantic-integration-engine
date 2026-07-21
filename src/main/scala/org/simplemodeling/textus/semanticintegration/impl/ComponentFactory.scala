@@ -2107,12 +2107,21 @@ final class ComponentFactory private[semanticintegration] (
     _optional_string(record, key).getOrElse("")
 
   private def _optional_string(record: Record, key: String): Option[String] =
-    record.getAny(key).flatMap {
+    record.getAny(key)
+      .flatMap(_external_string)
+      .orElse(record.getString(key))
+      .map(_.trim)
+      .filter(_.nonEmpty)
+
+  private def _external_string(value: Any): Option[String] =
+    value match {
+      case null => None
       case value: String => Some(value)
       case value: NominalScalar => Option(value.value).map(_.toString)
       case value: Json => value.asString.orElse(Some(value.noSpaces))
-      case _ => record.getString(key)
-    }.map(_.trim).filter(_.nonEmpty)
+      case value: Option[?] => value.flatMap(_external_string)
+      case _ => None
+    }
 
   private def _optional_int(record: Record, key: String): Option[Int] =
     record.getInt(key)

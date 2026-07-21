@@ -260,6 +260,47 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         component.isMcpReady("KnowledgeFederation", "inspectDataset") shouldBe false
       }
 
+      "preserve optional assertion types across the generated federation API boundary" in {
+        import SemanticIntegrationEngineComponent.KnowledgeFederationService.*
+
+        Given("a generated-style assertion record containing an optional unsupported object type")
+        val factory = new impl.ComponentFactory()
+        val component = SemanticIntegrationEngineComponent()
+        val execution = new HttpExecution().context
+        val replacement = FederationDatasetReplacementRequest.unsafeForTest(
+          null,
+          Record.dataAuto(
+            "datasetId" -> "urn:test:federation:optional-object-type",
+            "sourceId" -> "optional-object-type-source",
+            "generation" -> "generation-1",
+            "documents" -> Vector.empty,
+            "assertions" -> Vector(Record.dataAuto(
+              "id" -> "assertion-1",
+              "subject" -> "urn:example:subject",
+              "predicate" -> "urn:example:predicate",
+              "objectValue" -> "value",
+              "objectType" -> Some("unsupported"),
+              "evidenceIds" -> Vector.empty
+            )),
+            "evidence" -> Vector.empty
+          )
+        )
+        val core = ActionCall.Core(replacement, execution, Some(component), None)
+
+        When("the handwritten action adapter validates the generated request")
+        val result = factory.KnowledgeFederation
+          .createReplaceDatasetActionCall(core, replacement)
+          .execute()
+
+        Then("the optional wrapper is unwrapped instead of silently defaulting to an IRI")
+        result should matchPattern { case Consequence.Failure(_) => }
+        val failure = result match {
+          case Consequence.Failure(conclusion) => conclusion.display
+          case Consequence.Success(_) => fail("Expected unsupported assertion object type to fail")
+        }
+        failure should include("Unsupported federation assertion object type")
+      }
+
       "project SIE knowledge tools separately from CBD detail tools" in {
         Given("an initialized SIE component")
         val subsystem = DefaultSubsystemFactory.default(Some("server"))

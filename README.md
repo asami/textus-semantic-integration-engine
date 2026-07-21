@@ -290,7 +290,7 @@ Use this to run CNCF locally against KS-14 Fuseki and the Chroma-compatible
 `sie-embedding` adapter in Docker. It verifies provider-backed information
 import, typed MCP BoK retrieval, KnowledgeSpace state, metadata-only ingestion,
 and the explicit HtmlIndexer boundary. Expected markers include
-`SIE_BOK_FIXTURE_PROBE_OK`, `SIE_HTML_INDEX_BOUNDARY_OK`, and `KI10_SMOKE_OK`.
+`BOK_CODEX_SAR_OK`, `SIE_HTML_INDEX_BOUNDARY_OK`, and `KI10_SMOKE_OK`.
 The owned local CNCF server is removed; the external store containers remain
 available for subsequent provider tests.
 

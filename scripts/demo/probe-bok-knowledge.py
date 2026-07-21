@@ -273,7 +273,7 @@ def _run(
 
 def main() -> int:
     projectroot = Path(__file__).resolve().parents[2]
-    defaultport = os.environ.get("CNCF_SERVER_PORT", "19532")
+    defaultport = os.environ.get("CNCF_SERVER_PORT", "18005")
     parser = argparse.ArgumentParser(
         description="Ingest and verify the deterministic SIE BoK fixture against a live CNCF server."
     )

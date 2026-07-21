@@ -130,7 +130,8 @@ final class KnowledgeFederationProviderBackedSpec
           "id" -> "assertion-1",
           "subject" -> _entity_id,
           "predicate" -> "urn:example:preserves",
-          "objectValue" -> "urn:example:evidence",
+          "objectValue" -> "Curated evidence with a <literal> marker.",
+          "objectType" -> "literal",
           "evidenceIds" -> Vector("evidence-1")
         )),
         "evidence" -> Vector(Record.dataAuto(

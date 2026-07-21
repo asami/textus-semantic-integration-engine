@@ -58,7 +58,8 @@ final case class RdfRelation(
   subject: String,
   predicate: String,
   target: String,
-  metadata: Option[String] = None
+  metadata: Option[String] = None,
+  objectType: String = "iri"
 )
 
 final case class RdfDataset(

@@ -171,7 +171,7 @@ def _run(baseurl: str, sourceroot: Path, sourcebaseurl: str, timeout: float) -> 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Verify provider-backed SIE with an actual BoK source.")
-    parser.add_argument("--base-url", default="http://127.0.0.1:19532")
+    parser.add_argument("--base-url", default="http://127.0.0.1:18005")
     parser.add_argument("--source-root", required=True, type=Path)
     parser.add_argument("--source-base-url", required=True)
     parser.add_argument("--timeout", default=20.0, type=float)

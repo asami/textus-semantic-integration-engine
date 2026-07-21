@@ -358,8 +358,14 @@ final class FusekiRdfDbProvider private[semanticintegration] (
     Vector(label) ++ description ++ entitytype ++ metadata
   }
 
-  private def _relation_triple(relation: RdfRelation): String =
-    s"<${_iri(relation.subject)}> <${_iri(relation.predicate)}> <${_iri(relation.target)}> ."
+  private def _relation_triple(relation: RdfRelation): String = {
+    val target =
+      if (relation.objectType == "literal")
+        s"\"${_sparql_string(relation.target)}\""
+      else
+        s"<${_iri(relation.target)}>"
+    s"<${_iri(relation.subject)}> <${_iri(relation.predicate)}> $target ."
+  }
 
   private def _dataset_metadata_triple(datasetid: String, metadata: String): String =
     s"<${_dataset_manifest_iri(datasetid)}> <urn:textus:sie:dataset-metadata> \"${_sparql_string(metadata)}\" ."
