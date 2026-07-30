@@ -27,7 +27,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
 
 /*
  * @since   May. 20, 2026
- * @version Jul. 16, 2026
+ * @version Jul. 30, 2026
  * @author  ASAMI, Tomoharu
  */
 final class InformationKnowledgeEngineProvider(
@@ -85,7 +85,7 @@ final class InformationKnowledgeEngineProvider(
       val frameid = snapshot.frames.headOption.map(_.id)
       val status = InformationPublicationStatus(
         publicationKey = s"publication-${information.id.print}",
-        state = InformationPublicationState.Published,
+        state = InformationPublicationState.published,
         target = request.target,
         message = Some("published through textus-sie providers"),
         knowledgeFrameId = frameid,
@@ -114,7 +114,7 @@ final class InformationKnowledgeEngineProvider(
       knowledgeNodeId = Some(KnowledgeNodeId(s"rdf-${_safe_id(concept.id)}")),
       authority = Some("textus-sie"),
       confidence = Some(1.0),
-      status = InformationBindingStatus.Candidate
+      status = InformationBindingStatus.candidate
     )
     InformationResolutionCandidate(
       candidateKey = s"candidate-${information.id.print}-${index}",

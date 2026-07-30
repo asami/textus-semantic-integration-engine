@@ -27,7 +27,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   May. 20, 2026
- * @version Jul. 16, 2026
+ * @version Jul. 30, 2026
  * @author  ASAMI, Tomoharu
  */
 final class InformationKnowledgeEngineProviderSpec
@@ -69,7 +69,7 @@ final class InformationKnowledgeEngineProviderSpec
       val after = context.clock.instant()
 
       Then("RDF, Vector, and Knowledge projections are published together")
-      result.status.state shouldBe InformationPublicationState.Published
+      result.status.state shouldBe InformationPublicationState.published
       result.status.publishedAt.exists(x => !x.isBefore(before) && !x.isAfter(after)) shouldBe true
       result.status.knowledgeFrameId should not be empty
       result.snapshot.map(_.frames.size) shouldBe Some(1)

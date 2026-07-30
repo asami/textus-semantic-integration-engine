@@ -11,8 +11,8 @@ compatibility. `build.sbt` only projects that metadata into SBT.
 |---|---|---|---|
 | CAR coordinate | `textus-semantic-integration-engine:0.2.0-SNAPSHOT` | Current development artifact | Development-only; not publishable as the final CAR release |
 | Language toolchain | Scala `3.3.8` | Compile/runtime binary target | Released |
-| CNCF compile/test | `org.goldenport::goldenport-cncf:0.5.1-SNAPSHOT` | Exact API and runtime used for this development line | Development prerequisite owned by CNCF |
-| CNCF CAR runtime | minimum/tested `0.5.1-SNAPSHOT` | Runtime contract declared by the current development metadata | Development-only compatibility declaration |
+| CNCF compile/test | `org.goldenport::goldenport-cncf:0.5.2-SNAPSHOT` | Exact API and runtime used for this development line | Development prerequisite owned by CNCF |
+| CNCF CAR runtime | minimum/tested `0.5.2-SNAPSHOT` | Runtime contract declared by the current development metadata | Development-only compatibility declaration |
 | Scraping component API | `textus-scraper:0.1.1-SNAPSHOT` | HTML fetch and visible-text extraction through `TextusScraperApi` | Development CAR dependency declared by sbt-cozy and the assembly descriptor |
 | Test only | `org.scalatest::scalatest:3.2.19` | Executable specification framework | Not a CAR runtime dependency |
 | CAR ABI dependencies | `TextusScraperApi` | Component-to-component HTML processing contract | Required socket resolved from the assembled scraper CAR |

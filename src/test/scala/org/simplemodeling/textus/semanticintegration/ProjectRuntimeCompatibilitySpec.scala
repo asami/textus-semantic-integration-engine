@@ -10,7 +10,7 @@ import org.scalatest.wordspec.AnyWordSpec
 
 /*
  * @since   Jul. 16, 2026
- * @version Jul. 16, 2026
+ * @version Jul. 30, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ProjectRuntimeCompatibilitySpec
@@ -30,11 +30,11 @@ final class ProjectRuntimeCompatibilitySpec
       projectyaml should include("version: \"0.2.0-SNAPSHOT\"")
       projectyaml should include("scalaVersion: \"3.3.8\"")
       projectyaml should include("cozyVersion: \"0.3.0-SNAPSHOT\"")
-      projectyaml should include("org.goldenport::goldenport-cncf:0.5.1-SNAPSHOT")
+      projectyaml should include("org.goldenport::goldenport-cncf:0.5.2-SNAPSHOT")
 
       And("the declared CNCF runtime range remains distinct from the compile selection")
-      projectyaml should include("minimum: \"0.5.1-SNAPSHOT\"")
-      projectyaml should include("- \"0.5.1-SNAPSHOT\"")
+      projectyaml should include("minimum: \"0.5.2-SNAPSHOT\"")
+      projectyaml should include("- \"0.5.2-SNAPSHOT\"")
 
       And("HTML interpretation is delegated to the Textus Scraper component API")
       projectyaml should not include "org.jsoup:jsoup"

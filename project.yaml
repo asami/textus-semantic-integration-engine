@@ -26,7 +26,7 @@ build:
   cozyVersion: "0.3.0-SNAPSHOT"
   dependencies:
     compile:
-      - "org.goldenport::goldenport-cncf:0.5.1-SNAPSHOT"
+      - "org.goldenport::goldenport-cncf:0.5.2-SNAPSHOT"
     test:
       - "org.scalatest::scalatest:3.2.19"
       - "org.scalacheck::scalacheck:1.18.1"
@@ -45,10 +45,10 @@ packaging:
       domain: "semantic-integration"
     runtime:
       cncf:
-        minimum: "0.5.1-SNAPSHOT"
+        minimum: "0.5.2-SNAPSHOT"
         excluded: []
         tested:
-          - "0.5.1-SNAPSHOT"
+          - "0.5.2-SNAPSHOT"
 
 warehouse:
   repository_artifacts:

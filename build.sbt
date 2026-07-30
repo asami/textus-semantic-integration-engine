@@ -22,6 +22,11 @@ lazy val root = project
       "--runtime",
       SemanticIntegrationProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "build.cozyVersion")
     ),
+    cozyGenerationVersionOverrides += "generation.versions.cncf" -> SemanticIntegrationProjectYamlBuild.dependencyVersion(
+      cozyProjectMetadata.value,
+      "org.goldenport",
+      "goldenport-cncf"
+    ),
     cozyManifestMetadata ++=
       cozyProjectMetadata.value.mapUnder("packaging.car.manifest_metadata") ++
         Map("component" -> SemanticIntegrationProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "project.component.name"))
