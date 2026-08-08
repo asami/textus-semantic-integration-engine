@@ -1,13 +1,21 @@
 import org.goldenport.cozy.CozyPlugin.autoImport._
+import org.goldenport.cozy.CozyProjectIdentityEvidence
 import sbt.Keys.*
+
+lazy val projectIdentityEvidence = settingKey[CozyProjectIdentityEvidence]("Admitted project.yaml component identity evidence")
 
 lazy val root = project
   .in(file("."))
   .enablePlugins(org.goldenport.cozy.CozyPlugin)
   .settings(
-    organization := SemanticIntegrationProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "project.organization"),
-    name := SemanticIntegrationProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "project.name"),
-    version := SemanticIntegrationProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "project.component.version"),
+    projectIdentityEvidence := SemanticIntegrationProjectYamlBuild.admitted(
+      cozyProjectMetadata.value,
+      scalaBinaryVersion.value
+    ),
+    organization := SemanticIntegrationProjectYamlBuild.organization(projectIdentityEvidence.value),
+    moduleName := SemanticIntegrationProjectYamlBuild.moduleName(projectIdentityEvidence.value),
+    name := moduleName.value,
+    version := SemanticIntegrationProjectYamlBuild.version(projectIdentityEvidence.value),
     scalaVersion := SemanticIntegrationProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "build.scalaVersion"),
     useCoursier := false,
 
@@ -15,7 +23,11 @@ lazy val root = project
     libraryDependencies ++= SemanticIntegrationProjectYamlBuild.dependencies(cozyProjectMetadata.value),
 
     cozyGeneratorBackend := "cozy",
-    cozyCarDependencies += CarDependency("textus-scraper", "0.1.1-SNAPSHOT"),
+    cozyCarDependencies += CarDependency(
+      "org.simplemodeling.textus",
+      "Scraper",
+      "0.1.1-SNAPSHOT"
+    ),
     cozyDelegateProjectDir := None,
     cozyDelegateCommand := Seq(
       "cozy",
@@ -27,7 +39,8 @@ lazy val root = project
       "org.goldenport",
       "goldenport-cncf"
     ),
+    cozyCarName := SemanticIntegrationProjectYamlBuild.carBaseName(projectIdentityEvidence.value),
     cozyManifestMetadata ++=
       cozyProjectMetadata.value.mapUnder("packaging.car.manifest_metadata") ++
-        Map("component" -> SemanticIntegrationProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "project.component.name"))
+        SemanticIntegrationProjectYamlBuild.manifestMetadata(projectIdentityEvidence.value)
   )

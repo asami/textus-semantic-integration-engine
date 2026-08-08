@@ -1,17 +1,14 @@
 project:
-  name: "textus-semantic-integration-engine"
+  namespace: "org.simplemodeling.textus"
+  id: "SemanticIntegrationEngine"
   title: "Textus Semantic Integration Engine Component"
   path: "components/textus/semantic-integration-engine"
   kind: car
-  organization: "org.textus"
-  scalaPackage: "org.simplemodeling.textus.semanticintegration"
   component:
-    name: "textus-semantic-integration-engine"
-    className: "SemanticIntegrationEngine"
     displayName: "Textus Semantic Integration Engine"
     version: "0.2.0-SNAPSHOT"
     config:
-      textus.server.default-port: "18005"
+      textus.server.default-port: "18006"
   summary: "Semantic retrieval and knowledge integration component for Textus applications."
   summary_i18n:
     ja: Textus アプリケーション向けの意味検索・知識統合コンポーネントです。
@@ -23,7 +20,7 @@ project:
 
 build:
   scalaVersion: "3.3.8"
-  cozyVersion: "0.3.0-SNAPSHOT"
+  cozyVersion: "0.3.4-SNAPSHOT"
   dependencies:
     compile:
       - "org.goldenport::goldenport-cncf:0.5.2-SNAPSHOT"

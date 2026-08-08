@@ -14,6 +14,7 @@ import org.goldenport.cncf.context.{ExecutionContext, RuntimeContext}
 import org.goldenport.cncf.http.HttpDriverFactory
 import org.goldenport.cncf.mcp.McpToolCatalog
 import org.goldenport.cncf.subsystem.DefaultSubsystemFactory
+import org.goldenport.cncf.testutil.RuntimeBindingAdmissionFixture
 import org.goldenport.cncf.unitofwork.{UnitOfWork, UnitOfWorkInterpreter, UnitOfWorkOp}
 import org.goldenport.record.Record
 import org.goldenport.record.io.RecordEncoder
@@ -30,7 +31,8 @@ import org.simplemodeling.textus.scraper.value.{FetchPageRequest, FetchPageResul
 /*
  * @since   May. 18, 2026
  *  version Jun. 28, 2026
- * @version Jul. 21, 2026
+ *  version Jul. 21, 2026
+ * @version Aug.  8, 2026
  * @author  ASAMI, Tomoharu
  */
 class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVocabulary {
@@ -376,7 +378,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           val factory = new impl.ComponentFactory(config)
           val component = SemanticIntegrationEngineComponent()
           val execution = new HttpExecution().context
-          execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+          RuntimeBindingAdmissionFixture.withResolvedParameters(execution, ResolvedParameters.fromFrameworkProperties(
             List(Property(
               "textus.sie.chroma.authentication.scheme",
               "api-key",
@@ -462,7 +464,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           new HttpExecution().context,
           enabled = true
         )
-        execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+        RuntimeBindingAdmissionFixture.withResolvedParameters(execution, ResolvedParameters.fromFrameworkProperties(
           List(Property(
             "textus.sie.retrieval.default-limit",
             "0",
@@ -554,7 +556,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         val factory = new impl.ComponentFactory()
         val component = SemanticIntegrationEngineComponent()
         val execution = new HttpExecution().context
-        execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+        RuntimeBindingAdmissionFixture.withResolvedParameters(execution, ResolvedParameters.fromFrameworkProperties(
           List(Property(
             "textus.sie.retrieval.maximum-limit",
             "not-an-integer",
@@ -588,7 +590,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         val factory = new impl.ComponentFactory()
         val component = SemanticIntegrationEngineComponent()
         val execution = new HttpExecution().context
-        execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+        RuntimeBindingAdmissionFixture.withResolvedParameters(execution, ResolvedParameters.fromFrameworkProperties(
           List(
             Property("textus.sie.chunking.default-size", "100", None),
             Property("textus.sie.chunking.default-overlap", "10", None),
@@ -657,7 +659,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         Given("an index request above its execution document-size policy")
         val factory = new impl.ComponentFactory()
         val execution = new HttpExecution().context
-        execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+        RuntimeBindingAdmissionFixture.withResolvedParameters(execution, ResolvedParameters.fromFrameworkProperties(
           List(
             Property("textus.sie.indexing.maximum-document-characters", "100", None),
             Property("textus.sie.indexing.maximum-chunks-per-document", "10", None)
@@ -694,7 +696,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         Given("a registered source whose requested chunking exceeds the execution chunk maximum")
         val factory = new impl.ComponentFactory()
         val execution = new HttpExecution().context
-        execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+        RuntimeBindingAdmissionFixture.withResolvedParameters(execution, ResolvedParameters.fromFrameworkProperties(
           List(
             Property("textus.sie.chunking.default-size", "80", None),
             Property("textus.sie.chunking.default-overlap", "79", None),
@@ -750,7 +752,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         Given("two source documents and an execution policy admitting only one")
         val factory = new impl.ComponentFactory()
         val execution = new HttpExecution().context
-        execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+        RuntimeBindingAdmissionFixture.withResolvedParameters(execution, ResolvedParameters.fromFrameworkProperties(
           List(
             Property("textus.sie.indexing.maximum-documents-per-dataset", "1", None),
             Property("textus.sie.indexing.maximum-chunks-per-dataset", "10", None),
@@ -1150,7 +1152,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         try {
           val factory = new impl.ComponentFactory()
           val execution = new HttpExecution().context
-          execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+          RuntimeBindingAdmissionFixture.withResolvedParameters(execution, ResolvedParameters.fromFrameworkProperties(
             List(
               Property("textus.sie.chunking.default-size", "100", None),
               Property("textus.sie.chunking.default-overlap", "10", None),
@@ -1201,7 +1203,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         try {
           val factory = new impl.ComponentFactory()
           val execution = new HttpExecution().context
-          execution.runtime.setResolvedParameters(ResolvedParameters.fromFrameworkProperties(
+          RuntimeBindingAdmissionFixture.withResolvedParameters(execution, ResolvedParameters.fromFrameworkProperties(
             List(
               Property("textus.sie.chunking.default-size", "100", None),
               Property("textus.sie.chunking.default-overlap", "10", None),
@@ -1554,9 +1556,11 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
     }
 
     private lazy val _runtime = new RuntimeContext(
-      core = _base.runtime.core.copy(
+      core = RuntimeContext.core(
         name = "component-factory-http-test",
-        httpDriverOption = Some(HttpDriverFactory.default)
+        parent = Some(_base.scope),
+        observabilitycontext = _base.observability,
+        httpdriveroption = Some(HttpDriverFactory.default)
       ),
       unitOfWorkSupplier = () => _unit_of_work,
       unitOfWorkInterpreterFn = _interpreter,

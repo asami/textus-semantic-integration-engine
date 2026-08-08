@@ -1,7 +1,9 @@
 subsystem: textus-semantic-integration-engine
 version: 0.2.0-SNAPSHOT
 components:
-  - name: textus-semantic-integration-engine
+  - namespace: org.simplemodeling.textus
+    id: SemanticIntegrationEngine
     version: 0.2.0-SNAPSHOT
-  - name: textus-scraper
+  - namespace: org.simplemodeling.textus
+    id: Scraper
     version: 0.1.1-SNAPSHOT

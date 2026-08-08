@@ -7,7 +7,8 @@ import org.goldenport.record.Record
 
 /*
  * @since   Jul. 16, 2026
- * @version Jul. 16, 2026
+ *  version Jul. 16, 2026
+ * @version Aug.  8, 2026
  * @author  ASAMI, Tomoharu
  */
 private[semanticintegration] object SemanticObservability {
@@ -162,9 +163,9 @@ private[semanticintegration] object SemanticObservability {
   ): Unit = {
     val record = Record.dataAuto(attributes.toVector*)
     if (error)
-      executioncontext.observability.emitWarn(executioncontext.cncfCore.scope, name, record)
+      executioncontext.observability.emitWarn(executioncontext.scope, name, record)
     else
-      executioncontext.observability.emitInfo(executioncontext.cncfCore.scope, name, record)
+      executioncontext.observability.emitInfo(executioncontext.scope, name, record)
   }
 
   private def _duration(executioncontext: ExecutionContext, startedat: Instant): Option[Long] =

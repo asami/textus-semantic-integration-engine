@@ -12,13 +12,15 @@ import org.goldenport.cncf.servicecontainer.{
   ServiceContainerRuntime
 }
 import org.goldenport.cncf.subsystem.DefaultSubsystemFactory
+import org.goldenport.cncf.testutil.RuntimeBindingAdmissionFixture
 import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
 /*
  * @since   Jul. 20, 2026
- * @version Jul. 20, 2026
+ *  version Jul. 20, 2026
+ * @version Aug.  8, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ComponentFactoryManagedServiceSpec
@@ -30,7 +32,7 @@ final class ComponentFactoryManagedServiceSpec
       Given("a component factory bound to a Subsystem with a recording lifecycle runtime")
       val subsystem = DefaultSubsystemFactory.default(Some("server"))
       val runtime = new RecordingRuntime()
-      subsystem.installServiceContainerRuntimeC(runtime).toOption shouldBe Some(())
+      RuntimeBindingAdmissionFixture.withServiceContainerRuntime(subsystem, runtime) shouldBe subsystem
       val factory = new impl.ComponentFactory()
       factory.create(ComponentCreate(
         subsystem,

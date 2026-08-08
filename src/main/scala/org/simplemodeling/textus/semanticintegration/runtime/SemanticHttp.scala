@@ -15,7 +15,8 @@ import org.goldenport.protocol.Property
 
 /*
  * @since   Jul. 14, 2026
- * @version Jul. 16, 2026
+ *  version Jul. 16, 2026
+ * @version Aug.  8, 2026
  * @author  ASAMI, Tomoharu
  */
 final case class SemanticHttpResponse(
@@ -126,9 +127,11 @@ object SemanticHttp {
     }
 
     private lazy val _runtime = new RuntimeContext(
-      core = _base.runtime.core.copy(
+      core = RuntimeContext.core(
         name = "semantic-http",
-        httpDriverOption = Some(HttpDriverFactory.default)
+        parent = Some(_base.scope),
+        observabilitycontext = _base.observability,
+        httpdriveroption = Some(HttpDriverFactory.default)
       ),
       unitOfWorkSupplier = () => _unit_of_work,
       unitOfWorkInterpreterFn = _interpreter,

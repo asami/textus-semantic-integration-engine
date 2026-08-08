@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 3,
+  "component": {
+    "namespace": "org.simplemodeling.textus",
+    "id": "SemanticIntegrationEngine",
+    "version": "0.2.0-SNAPSHOT"
+  },
+  "config": {
+    "textus.server.default-port": "18006"
+  }
+}

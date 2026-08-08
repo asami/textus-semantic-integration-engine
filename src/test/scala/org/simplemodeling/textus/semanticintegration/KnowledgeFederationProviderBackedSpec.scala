@@ -5,6 +5,7 @@ import org.goldenport.Consequence
 import org.goldenport.cncf.action.ActionCall
 import org.goldenport.cncf.context.{ExecutionContext, RuntimeContext}
 import org.goldenport.cncf.http.HttpDriverFactory
+import org.goldenport.cncf.testutil.RuntimeBindingAdmissionFixture
 import org.goldenport.cncf.unitofwork.{UnitOfWork, UnitOfWorkInterpreter, UnitOfWorkOp}
 import org.goldenport.protocol.operation.OperationResponse
 import org.goldenport.record.Record
@@ -19,7 +20,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.SemanticRuntimeConf
 
 /*
  * @since   Jul. 21, 2026
- * @version Jul. 21, 2026
+ *  version Jul. 21, 2026
+ * @version Aug.  8, 2026
  * @author  ASAMI, Tomoharu
  */
 final class KnowledgeFederationProviderBackedSpec
@@ -266,9 +268,11 @@ final class KnowledgeFederationProviderBackedSpec
     }
 
     private lazy val _runtime = new RuntimeContext(
-      core = _base.runtime.core.copy(
+      core = RuntimeContext.core(
         name = "knowledge-federation-provider-backed-spec",
-        httpDriverOption = Some(HttpDriverFactory.default)
+        parent = Some(_base.scope),
+        observabilitycontext = _base.observability,
+        httpdriveroption = Some(HttpDriverFactory.default)
       ),
       unitOfWorkSupplier = () => _unit_of_work,
       unitOfWorkInterpreterFn = _interpreter,
