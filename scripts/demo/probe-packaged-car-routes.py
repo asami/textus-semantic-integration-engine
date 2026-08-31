@@ -158,7 +158,7 @@ def _run(baseurl: str, timeout: float) -> None:
 
 
 def main() -> int:
-    defaultport = os.environ.get("TEXTUS_SIE_CNCF_PORT", "18005")
+    defaultport = os.environ.get("TEXTUS_SIE_CNCF_PORT", "18006")
     parser = argparse.ArgumentParser(
         description="Verify canonical documentation and MCP routes for a packaged BoK/SIE SAR."
     )

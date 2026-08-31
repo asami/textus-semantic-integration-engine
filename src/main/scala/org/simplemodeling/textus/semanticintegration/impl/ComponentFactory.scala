@@ -76,7 +76,7 @@ import org.simplemodeling.textus.scraper.api.TextusScraperApi
 /*
  * @since   May. 15, 2026
  *  version Jun. 28, 2026
- * @version Jul. 21, 2026
+ * @version Jul. 30, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ComponentFactory private[semanticintegration] (

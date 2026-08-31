@@ -58,7 +58,7 @@ services:
     container_name: textus-sie-ks14-cncf
     working_dir: /workspace
     ports:
-      - "${TEXTUS_SIE_CNCF_PORT:-18005}:18005"
+      - "${TEXTUS_SIE_CNCF_PORT:-18006}:18006"
     environment:
       TEXTUS_RUNTIME_DEV_DIR: ${TEXTUS_RUNTIME_DEV_DIR:-}
     volumes:

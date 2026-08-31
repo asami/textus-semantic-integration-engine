@@ -29,19 +29,19 @@ scripts/demo/run-local-mcp-demo.sh
 ```
 
 It delegates to the operational SAR in the sibling `textus-bok` repository,
-uses SIE's standard port `18005`, and exposes four BoK-owned reads beside SIE's
+uses SIE's standard port `18006`, and exposes four BoK-owned reads beside SIE's
 three generic reads.
 
 Success ends with:
 
 ```text
-BOK_CODEX_SAR_OK endpoint=http://127.0.0.1:18005/mcp bok_tools=4 legacy_sie_bok_tools=0
-Textus BoK Codex SAR ready: http://127.0.0.1:18005/mcp
+BOK_CODEX_SAR_OK endpoint=http://127.0.0.1:18006/mcp bok_tools=4 legacy_sie_bok_tools=0
+Textus BoK Codex SAR ready: http://127.0.0.1:18006/mcp
 ```
 
 The server remains available for Codex after startup. Use
 `scripts/demo/run-local-mcp-demo.sh status` or `stop` for lifecycle operations.
-The default is SIE's standard port `18005`; set `CNCF_SERVER_PORT` only when a
+The default is SIE's standard port `18006`; set `CNCF_SERVER_PORT` only when a
 separate local deployment requires another port.
 
 ## Current CAR
@@ -339,7 +339,7 @@ provider endpoints still require HTTPS. The lifecycle removes its CNCF
 container, temporary runtime bundle, and fixture provider datasets while leaving
 the reusable Fuseki and embedding-store containers running. Override the
 warehouse with `TEXTUS_SIE_WAREHOUSE` and the default packaged server port
-`18005` with `TEXTUS_SIE_CNCF_PORT`.
+`18006` with `TEXTUS_SIE_CNCF_PORT`.
 
 ### 4. Representative Multi-Component SAR
 
@@ -350,7 +350,7 @@ scripts/phase5/check-cbd-sie-composition.sh
 Use this Phase 6 gate to build and load SIE, `textus-bok`,
 `textus-cbd-support`, and scraper CARs as distinct main components in one SAR.
 The shared `/mcp` route exposes 12 CBD Support reads, four BoK reads, and three
-generic SIE reads on the standard port `18005`. The four-profile matrix verifies
+generic SIE reads on the standard port `18006`. The four-profile matrix verifies
 global, service, and operation narrowing, stable collision-free identities, and
 denial of 16 non-public administration or mutation operations. The workflow
 grounds terminology and discovers CAR/SAR existence through `textus-bok`, then

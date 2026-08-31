@@ -280,7 +280,7 @@ Phase 6 is complete. SIE's BoK-specific surface has been removed after parity
 and consumer migration, and `textus-bok` owns BoK terminology, CAR/SAR
 existence metadata, ingestion rules, and BoK MCP operations. The representative
 SAR exposes 12 CBD Support reads, four BoK reads, and three generic SIE reads
-through the standard port `18005`; `cncf-bok-terms` and
+through the standard port `18006`; `cncf-bok-terms` and
 `cncf-bok-components` use the BoK-owned endpoint. The current priority is the
 separate release track for public CAR publication, released ABI baselines, and
 non-SNAPSHOT prerequisites. No later implementation phase is active.

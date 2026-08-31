@@ -46,7 +46,7 @@ The owned endpoints are:
 | Port | Owner | Route |
 | ---: | --- | --- |
 | 19531 | generated BoK HTTP source | `/metadata/cncf/knowledge-source.json` |
-| 18005 | Textus BoK/SIE SAR | `/mcp` |
+| 18006 | Textus BoK/SIE SAR | `/mcp` |
 | 19534 | CBD Support | `/mcp` |
 
 Fuseki remains on port 9030 and the Chroma-compatible adapter remains on port
@@ -92,7 +92,7 @@ must never be reported as unrecorded wall-clock elapsed time.
 Register the two knowledge roles separately:
 
 ```sh
-codex mcp add textus-bok-smoke --url http://127.0.0.1:18005/mcp
+codex mcp add textus-bok-smoke --url http://127.0.0.1:18006/mcp
 codex mcp add textus-cbd-support-smoke --url http://127.0.0.1:19534/mcp
 codex mcp list
 ```

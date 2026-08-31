@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 TEXTUS_BOK_ROOT="${TEXTUS_BOK_ROOT:-$(cd "$PROJECT_ROOT/.." && pwd)/textus-bok}"
 BOK_SAR_RUNNER="$TEXTUS_BOK_ROOT/scripts/run-bok-codex-sar.sh"
-CNCF_SERVER_PORT="${CNCF_SERVER_PORT:-18005}"
+CNCF_SERVER_PORT="${CNCF_SERVER_PORT:-18006}"
 ACTION="${1:-start}"
 
 if [[ ! -x "$BOK_SAR_RUNNER" ]]; then

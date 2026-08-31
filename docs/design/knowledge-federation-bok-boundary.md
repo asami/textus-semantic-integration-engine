@@ -134,7 +134,7 @@ The Phase 6 extraction removed from SIE:
 BoK-owned fixtures and operational probes now live in `textus-bok`. The
 representative SAR loads SIE, `textus-bok`, CBD Support, and scraper CARs as
 distinct components and publishes their independent read tools on the standard
-SIE endpoint `http://127.0.0.1:18005/mcp`.
+SIE endpoint `http://127.0.0.1:18006/mcp`.
 
 The retained generic baseline includes `SemanticIntegrationRuntime`,
 KnowledgeSpace projection, provider dataset lifecycle, RDF DB and Vector DB

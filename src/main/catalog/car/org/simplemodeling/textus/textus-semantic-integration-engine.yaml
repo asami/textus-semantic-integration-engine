@@ -1,0 +1,26 @@
+schemaVersion: 2
+kind: car
+namespace: org.simplemodeling.textus
+id: SemanticIntegrationEngine
+artifactId: textus-semantic-integration-engine
+latestSnapshot: 0.2.0-SNAPSHOT
+status: active
+aliases: []
+tags: []
+terms: []
+versions:
+  - version: 0.2.0-SNAPSHOT
+    channel: snapshot
+    status: active
+    component: org.simplemodeling.textus.SemanticIntegrationEngine
+    publishedAt: 2026-08-16T04:49:46.312536+09:00
+    file: repository/car/org/simplemodeling/textus/textus-semantic-integration-engine/0.2.0-SNAPSHOT/textus-semantic-integration-engine-0.2.0-SNAPSHOT.car
+    runtime:
+      cncf:
+        minimum: 0.5.2-SNAPSHOT
+        excluded: []
+        tested:
+          - 0.5.2-SNAPSHOT
+    checksum:
+      sha256: 92ae36a45e5827daa963ffb826f72448fd7a8439b9a8370387255695a8d226bf
+    integrityKey: org.simplemodeling.textus:textus-semantic-integration-engine:0.2.0-SNAPSHOT@sha256:92ae36a45e5827daa963ffb826f72448fd7a8439b9a8370387255695a8d226bf

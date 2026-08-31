@@ -43,7 +43,7 @@ Default host ports must be available for the selected mode:
 |------|-------|
 | `8081` | Chroma-compatible `sie-embedding` adapter |
 | `9030` | Fuseki dataset `/ds` |
-| `18005` | local or packaged CNCF server (SIE standard port) |
+| `18006` | local or packaged CNCF server (SIE standard port) |
 | `19533` | degraded-provider smoke CNCF server |
 
 Lifecycle scripts refuse to reuse an unowned CNCF server or KS-14 CNCF
@@ -155,7 +155,7 @@ This path builds the SIE, BoK, and scraper CARs, publishes their exact project
 versions to the selected local warehouse, and verifies byte equality between
 each project and warehouse archive. It packages the BoK-owned subsystem
 descriptor as a SAR, then starts Dockerized CNCF with the project-resolved
-CNCF runtime classpath (currently `0.5.1-SNAPSHOT`) and loads that SAR through
+CNCF runtime classpath (currently `0.5.2-SNAPSHOT`) and loads that SAR through
 the CNCF launcher.
 
 The lifecycle automatically combines `docker-compose.yml` with
@@ -246,13 +246,13 @@ Check store reachability before diagnosing SIE:
 docker/ks-14/scripts/check-stores.sh
 ```
 
-When CNCF is running on the standard port `18005`, inspect the typed runtime status directly:
+When CNCF is running on the standard port `18006`, inspect the typed runtime status directly:
 
 ```sh
 curl -fsS -X POST \
   -H 'Content-Type: application/json' \
   --data '{"jsonrpc":"2.0","id":"status","method":"tools/call","params":{"name":"SemanticIntegrationEngine.SemanticRetrieval.status","arguments":{"detail":"summary"}}}' \
-  http://127.0.0.1:18005/mcp
+  http://127.0.0.1:18006/mcp
 ```
 
 A provider failure is represented by `overall=degraded` and provider-specific

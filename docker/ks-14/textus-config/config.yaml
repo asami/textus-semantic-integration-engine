@@ -5,7 +5,7 @@ runtime:
 
 textus:
   server:
-    port: 18005
+    port: 18006
   resource:
     url:
       file:
