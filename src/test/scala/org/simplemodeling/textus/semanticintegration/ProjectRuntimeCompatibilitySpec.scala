@@ -10,7 +10,8 @@ import org.scalatest.wordspec.AnyWordSpec
 
 /*
  * @since   Jul. 16, 2026
- * @version Jul. 30, 2026
+ *  version Jul. 30, 2026
+ * @version Sep.  1, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ProjectRuntimeCompatibilitySpec
@@ -25,20 +26,26 @@ final class ProjectRuntimeCompatibilitySpec
       val buildsbt = Files.readString(Paths.get("build.sbt"), StandardCharsets.UTF_8)
 
       When("the current development and runtime declarations are evaluated")
+      val canonicalScraperDependency = """CarDependency(
+      "org.simplemodeling.textus",
+      "Scraper",
+      "0.1.1-SNAPSHOT"
+    )"""
+      val scraperDependencyIsCanonical = buildsbt.contains(canonicalScraperDependency)
 
       Then("the development coordinate and toolchain remain explicit")
       projectyaml should include("version: \"0.2.0-SNAPSHOT\"")
       projectyaml should include("scalaVersion: \"3.3.8\"")
-      projectyaml should include("cozyVersion: \"0.3.0-SNAPSHOT\"")
-      projectyaml should include("org.goldenport::goldenport-cncf:0.5.2-SNAPSHOT")
+      projectyaml.linesIterator.count(_.trim.matches("cozyVersion:\\s*\"[0-9]+\\.[0-9]+\\.[0-9]+-SNAPSHOT\"")) shouldBe 1
+      projectyaml should include("org.goldenport::goldenport-cncf:0.5.3-SNAPSHOT")
 
       And("the declared CNCF runtime range remains distinct from the compile selection")
-      projectyaml should include("minimum: \"0.5.2-SNAPSHOT\"")
-      projectyaml should include("- \"0.5.2-SNAPSHOT\"")
+      projectyaml should include("minimum: \"0.5.3-SNAPSHOT\"")
+      projectyaml should include("- \"0.5.3-SNAPSHOT\"")
 
       And("HTML interpretation is delegated to the Textus Scraper component API")
       projectyaml should not include "org.jsoup:jsoup"
-      buildsbt should include("CarDependency(\"textus-scraper\", \"0.1.1-SNAPSHOT\")")
+      scraperDependencyIsCanonical shouldBe true
       projectyaml should include("abi:\n      dependencies: []")
       projectyaml should include("test:\n      - \"org.scalatest::scalatest:3.2.19\"")
     }

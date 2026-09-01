@@ -11,9 +11,9 @@ import urllib.request
 SIE_ROUTE = "semantic-integration-engine"
 BOK_ROUTE = "bok"
 EXPECTED_TOOLS = {
-    "SemanticIntegrationEngine.SemanticRetrieval.query",
-    "SemanticIntegrationEngine.SemanticRetrieval.explain",
-    "SemanticIntegrationEngine.SemanticRetrieval.status",
+    "org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.query",
+    "org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.explain",
+    "org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.status",
     "Bok.BokRetrieval.searchTerms",
     "Bok.BokRetrieval.explainTerm",
     "Bok.BokRetrieval.searchComponentReferences",

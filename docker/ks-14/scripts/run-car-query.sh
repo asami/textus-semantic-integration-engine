@@ -8,7 +8,7 @@ QUERY="${1:-KnowledgeSpace}"
 cd "$KS14_DIR"
 docker compose --profile server exec -T cncf \
   textus client textus-semantic-integration-engine.car \
-  SemanticIntegrationEngine.SemanticRetrieval.query \
+  org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.query \
   --text "$QUERY" \
   --limit 5 \
   --includeRdf true \

@@ -6,7 +6,6 @@ import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.information.{
   InformationAuthorityResolutionRequest,
   Information,
-  InformationId,
   InformationPublicationRequest,
   InformationPublicationState
 }
@@ -14,6 +13,7 @@ import org.goldenport.record.Record
 import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
+import org.simplemodeling.model.datatype.{EntityCollectionId, EntityId}
 import org.simplemodeling.textus.semanticintegration.runtime.{
   InformationKnowledgeEngineProvider,
   SemanticIntegrationRuntime
@@ -27,7 +27,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 
 /*
  * @since   May. 20, 2026
- * @version Jul. 30, 2026
+ *  version Jul. 30, 2026
+ * @version Sep.  1, 2026
  * @author  ASAMI, Tomoharu
  */
 final class InformationKnowledgeEngineProviderSpec
@@ -108,7 +109,13 @@ final class InformationKnowledgeEngineProviderSpec
 
   private def _paper_information(): Information =
     Information(
-      id = InformationId("paper-1"),
+      id = EntityId(
+        major = "textus",
+        minor = "semantic_integration",
+        collection = EntityCollectionId("textus", "semantic_integration", "information"),
+        timestamp = Some(Instant.parse("2026-07-16T00:00:00Z")),
+        entropy = Some("paper_1")
+      ),
       domain = "paper",
       rawData = Record.data(
         "title" -> "Knowledge Import",

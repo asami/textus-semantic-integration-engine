@@ -32,7 +32,8 @@ import org.simplemodeling.textus.scraper.value.{FetchPageRequest, FetchPageResul
  * @since   May. 18, 2026
  *  version Jun. 28, 2026
  *  version Jul. 21, 2026
- * @version Aug.  8, 2026
+ *  version Aug.  8, 2026
+ * @version Sep.  1, 2026
  * @author  ASAMI, Tomoharu
  */
 class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVocabulary {
@@ -315,14 +316,14 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         Then("only provider-neutral semantic reads are visible")
         names shouldBe Set(
-          "SemanticIntegrationEngine.SemanticRetrieval.query",
-          "SemanticIntegrationEngine.SemanticRetrieval.explain",
-          "SemanticIntegrationEngine.SemanticRetrieval.status"
+          "org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.query",
+          "org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.explain",
+          "org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.status"
         )
         tools.map(x => x.name -> x.description).toMap shouldBe Map(
-          "SemanticIntegrationEngine.SemanticRetrieval.query" -> "Search semantic context with natural-language text.",
-          "SemanticIntegrationEngine.SemanticRetrieval.explain" -> "Retrieve context useful for explaining a specific entity identity.",
-          "SemanticIntegrationEngine.SemanticRetrieval.status" -> "Report graph, vector, embedding, and overall runtime readiness."
+          "org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.query" -> "Search semantic context with natural-language text.",
+          "org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.explain" -> "Retrieve context useful for explaining a specific entity identity.",
+          "org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.status" -> "Report graph, vector, embedding, and overall runtime readiness."
         )
         all(names) should not include "CbdRetrieval"
       }

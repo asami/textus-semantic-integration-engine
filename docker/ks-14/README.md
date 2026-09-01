@@ -9,9 +9,9 @@ Run every command below from the repository root.
 CNCF exposes these seven read-only tools through the operational BoK SAR's
 JSON-RPC `POST /mcp`:
 
-- `SemanticIntegrationEngine.SemanticRetrieval.query`
-- `SemanticIntegrationEngine.SemanticRetrieval.explain`
-- `SemanticIntegrationEngine.SemanticRetrieval.status`
+- `org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.query`
+- `org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.explain`
+- `org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.status`
 - `Bok.BokRetrieval.searchTerms`
 - `Bok.BokRetrieval.explainTerm`
 - `Bok.BokRetrieval.searchComponentReferences`
@@ -141,7 +141,7 @@ SIE_GENERIC_FEDERATION_PROVIDER_OK
 
 The dedicated ScalaTest suite is canceled during normal test discovery when
 `TEXTUS_SIE_PROVIDER_BACKED_TEST` is not enabled, so the ordinary unit-test path
-does not require Docker. Until the declared Cozy `0.3.0-SNAPSHOT` artifact route
+does not require Docker. Until the declared Cozy `0.3.3-SNAPSHOT` artifact route
 is repaired, `COZY_RUNTIME_DEV_DIR` is a required explicit source-runtime
 dependency and the runner fails before starting stores when it is absent.
 
@@ -155,7 +155,7 @@ This path builds the SIE, BoK, and scraper CARs, publishes their exact project
 versions to the selected local warehouse, and verifies byte equality between
 each project and warehouse archive. It packages the BoK-owned subsystem
 descriptor as a SAR, then starts Dockerized CNCF with the project-resolved
-CNCF runtime classpath (currently `0.5.2-SNAPSHOT`) and loads that SAR through
+CNCF runtime classpath (currently `0.5.3-SNAPSHOT`) and loads that SAR through
 the CNCF launcher.
 
 The lifecycle automatically combines `docker-compose.yml` with
@@ -187,6 +187,46 @@ The default local warehouse is `~/.cncf/local`; override it with
 `TEXTUS_SIE_WAREHOUSE`. The lifecycle removes its CNCF container, temporary
 runtime bundle, and fixture datasets while leaving the reusable store
 containers running.
+
+#### Prebuilt Packaged-Only Admission
+
+Use the following explicit-input mode only with artifacts created in a
+task-private local recursive-publish warehouse and its matching prebuilt
+runtime bundle. It is a Phase 61.5.1 admission check, not a release,
+publication, or fallback path.
+
+```sh
+export TEXTUS_SIE_PREBUILT_WAREHOUSE=/absolute/path/to/task-private-warehouse
+export TEXTUS_SIE_PREBUILT_RUNTIME_BUNDLE=/absolute/path/to/prebuilt-runtime-bundle
+export TEXTUS_SIE_PREBUILT_SIE_CAR_SHA256=<sha256-of-sie-car>
+export TEXTUS_SIE_PREBUILT_SCRAPER_CAR_SHA256=<sha256-of-scraper-car>
+export TEXTUS_SIE_PREBUILT_BOK_CAR_SHA256=<sha256-of-bok-car>
+export TEXTUS_SIE_PREBUILT_BOK_SAR_SHA256=<sha256-of-bok-sar>
+docker/ks-14/scripts/run-packaged-car-mcp-demo.sh --prebuilt
+```
+
+`--prebuilt` accepts no positional arguments. It requires a non-default,
+task-private warehouse and a non-project-output bundle containing
+`target/cncf.d/runtime-classpath.txt` and `component.d/`. The warehouse and
+bundle must each contain byte-identical, SHA-256-matching copies of the
+canonical `textus-semantic-integration-engine`, `textus-scraper`, and
+`textus-bok` CARs. The bundle must also already contain the explicit
+`textus-bok-codex-0.1.0-SNAPSHOT.sar` whose SHA-256 is supplied above.
+
+This mode neither invokes SBT nor builds, packages, publishes, creates a
+runtime bundle, updates a runtime classpath, writes a SAR, or falls back to
+source CARs, project `target` output, `~/.cncf/local`, or a shared/public
+warehouse. Invalid input is rejected before Docker ownership checks. It keeps
+the normal route, MCP, provider-ownership, container, and port-cleanup probes.
+
+Expected prebuilt-mode markers are:
+
+```text
+SIE_PACKAGED_CAR_ROUTES_OK
+BOK_CODEX_SAR_OK
+SIE_PREBUILT_PACKAGED_ONLY_OK
+SIE_PACKAGED_CAR_MCP_OK
+```
 
 ### Provider Migration Dry Run
 
@@ -251,7 +291,7 @@ When CNCF is running on the standard port `18006`, inspect the typed runtime sta
 ```sh
 curl -fsS -X POST \
   -H 'Content-Type: application/json' \
-  --data '{"jsonrpc":"2.0","id":"status","method":"tools/call","params":{"name":"SemanticIntegrationEngine.SemanticRetrieval.status","arguments":{"detail":"summary"}}}' \
+  --data '{"jsonrpc":"2.0","id":"status","method":"tools/call","params":{"name":"org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.status","arguments":{"detail":"summary"}}}' \
   http://127.0.0.1:18006/mcp
 ```
 

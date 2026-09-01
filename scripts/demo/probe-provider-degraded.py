@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 
 
-STATUS_TOOL = "SemanticIntegrationEngine.SemanticRetrieval.status"
+STATUS_TOOL = "org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.status"
 
 
 def _request_json(request: urllib.request.Request, timeout: float) -> dict:
