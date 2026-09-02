@@ -198,10 +198,15 @@ publication, or fallback path.
 ```sh
 export TEXTUS_SIE_PREBUILT_WAREHOUSE=/absolute/path/to/task-private-warehouse
 export TEXTUS_SIE_PREBUILT_RUNTIME_BUNDLE=/absolute/path/to/prebuilt-runtime-bundle
+export TEXTUS_SIE_PREBUILT_LAUNCHER_CLOSURE=/absolute/path/to/sealed-launcher-closure
+export TEXTUS_SIE_PREBUILT_LAUNCHER_CLOSURE_SHA256=<sha256-of-sealed-launcher-json>
+export TEXTUS_SIE_PREBUILT_COMPONENT_DEPENDENCY_CACHE=/absolute/path/to/component-dependency-cache
+export TEXTUS_SIE_PREBUILT_COMPONENT_DEPENDENCY_CACHE_SHA256=<sha256-of-component-dependency-cache-json>
 export TEXTUS_SIE_PREBUILT_SIE_CAR_SHA256=<sha256-of-sie-car>
 export TEXTUS_SIE_PREBUILT_SCRAPER_CAR_SHA256=<sha256-of-scraper-car>
 export TEXTUS_SIE_PREBUILT_BOK_CAR_SHA256=<sha256-of-bok-car>
 export TEXTUS_SIE_PREBUILT_BOK_SAR_SHA256=<sha256-of-bok-sar>
+export TEXTUS_SIE_PREBUILT_BOK_FIXTURE_MANIFEST_SHA256=<sha256-of-bok-fixture-manifest-json>
 docker/ks-14/scripts/run-packaged-car-mcp-demo.sh --prebuilt
 ```
 
@@ -213,11 +218,66 @@ canonical `textus-semantic-integration-engine`, `textus-scraper`, and
 `textus-bok` CARs. The bundle must also already contain the explicit
 `textus-bok-codex-0.1.0-SNAPSHOT.sar` whose SHA-256 is supplied above.
 
+Prepare the runtime bundle with its explicit BoK fixture source, then prepare
+the closure from an explicit task-private launcher warehouse and the Scraper
+dependency cache as separate task-private inputs:
+
+```sh
+scripts/demo/prepare-runtime-dev-bundle.py \
+  --runtime-classpath /absolute/path/to/runtime-classpath.txt \
+  --output "$TEXTUS_SIE_PREBUILT_RUNTIME_BUNDLE" \
+  --container-root /workspace/runtime-dev \
+  --bok-fixture-source /absolute/path/to/bok-fixtures
+../cncf-launcher/scripts/prepare-sealed-launcher.sh \
+  --warehouse /absolute/path/to/task-private-launcher-warehouse \
+  --output "$TEXTUS_SIE_PREBUILT_LAUNCHER_CLOSURE"
+scripts/demo/prepare-component-dependency-cache.py \
+  --output "$TEXTUS_SIE_PREBUILT_COMPONENT_DEPENDENCY_CACHE"
+```
+
+`TEXTUS_SIE_PREBUILT_LAUNCHER_CLOSURE` must identify a canonical existing,
+task-private standalone closure containing `bin/cncf` and
+`sealed-launcher.json`; its supplied SHA-256 binds the root manifest.
+`TEXTUS_SIE_PREBUILT_COMPONENT_DEPENDENCY_CACHE` must contain the deterministic
+`component-dependency-cache.json` manifest for exactly
+`org.jsoup:jsoup:1.18.1`; its supplied SHA-256 likewise binds the root
+manifest. The cache manifest lists every regular non-symlink file beneath
+`cache/`, in canonical ordered paths with SHA-256 digests, including the
+resolved jsoup JAR and its Coursier metadata. Before Docker ownership checks,
+prebuilt admission canonicalizes both roots, rejects any ancestor or descendant
+overlap with a source checkout, `target`, inherited source, or default shared
+warehouse/cache location, checks each root manifest, and verifies an exact
+cache-file inventory with no traversal, duplicate, symlink, special, missing,
+or extra file.
+
+The optional fixture-source preparation argument copies the supplied fixture
+tree into `bok-fixture/` in the existing runtime bundle and writes the ordered,
+unique, SHA-256-sealed `bok-fixture-manifest.json`. Supplying that manifest hash
+is mandatory for `--prebuilt`: admission rejects malformed, missing, symlinked,
+escaping, altered, or unlisted fixture content before Docker checks state. The
+host-side BoK probe remains the test driver, but the prebuilt container mounts
+only the sealed `runtime-bundle/bok-fixture` child and never a BoK checkout.
+
+Prebuilt compose replaces the inherited BoK source-fixture mount with the
+sealed `runtime-bundle/bok-fixture` child, mounts the sealed inputs read-only,
+and executes
+`/workspace/prebuilt-launcher/bin/cncf` directly with the formal
+`--runtime-bundle-dir` `/workspace/runtime-dev` input. It passes the sealed
+component cache plus `--textus.component.dependencies.offline=true`; runtime
+does not run `cs install`, resolve or install the launcher, use a Coursier
+cache/network path, or resolve component dependencies over the network. C3
+supersedes C2 only for this runtime path:
+the retained C2 static source boundary uses local Ivy, not Maven. No source
+checkout or project runtime development directory is used in this mode;
+`/workspace/runtime-dev` is the prebuilt bundle mount.
+
 This mode neither invokes SBT nor builds, packages, publishes, creates a
 runtime bundle, updates a runtime classpath, writes a SAR, or falls back to
-source CARs, project `target` output, `~/.cncf/local`, or a shared/public
-warehouse. Invalid input is rejected before Docker ownership checks. It keeps
-the normal route, MCP, provider-ownership, container, and port-cleanup probes.
+source CARs, project `target` output, `~/.cncf/local`, a shared/public
+warehouse, a shared Coursier cache, or a network dependency resolution. Invalid
+input is rejected before Docker ownership checks. It keeps the normal route,
+MCP, provider-ownership, container, and port-cleanup probes. This documented
+contract does not claim that a live packaged acceptance session has run.
 
 Expected prebuilt-mode markers are:
 

@@ -1,0 +1,25 @@
+services:
+  cncf:
+    volumes: !override
+      - ./textus-config:/workspace/.textus:ro
+      - ${TEXTUS_SIE_RUNTIME_DEV_BUNDLE}:/workspace/runtime-dev:ro
+      - ${TEXTUS_SIE_RUNTIME_DEV_BUNDLE}/bok-fixture:/workspace/bok-fixture:ro
+      - ${TEXTUS_SIE_PREBUILT_LAUNCHER_CLOSURE}:/workspace/prebuilt-launcher:ro
+      - ${TEXTUS_SIE_PREBUILT_COMPONENT_DEPENDENCY_CACHE}:/workspace/prebuilt-component-dependencies:ro
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        test -f /workspace/prebuilt-launcher/sealed-launcher.json
+        test -x /workspace/prebuilt-launcher/bin/cncf
+        test -f /workspace/prebuilt-component-dependencies/component-dependency-cache.json
+        test -d /workspace/prebuilt-component-dependencies/cache
+        exec /workspace/prebuilt-launcher/bin/cncf \
+          --runtime-bundle-dir /workspace/runtime-dev \
+          --textus.subsystem.file=${TEXTUS_SIE_SAR_ARCHIVE:-/workspace/runtime-dev/textus-bok-codex-0.1.0-SNAPSHOT.sar} \
+          --textus.repository.dir=component-dir:/workspace/runtime-dev/component.d \
+          --textus.component.dependencies.cache.dir=/workspace/prebuilt-component-dependencies/cache \
+          --textus.component.dependencies.offline=true \
+          server \
+          --no-project-classpath
+    command: []

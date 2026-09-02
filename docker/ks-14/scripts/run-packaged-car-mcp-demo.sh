@@ -18,6 +18,8 @@ SAR_VERSION="0.1.0-SNAPSHOT"
 SAR_SELECTOR="$SAR_NAME:$SAR_VERSION"
 WAREHOUSE_SAR=""
 runtime_bundle=""
+prebuilt_launcher_closure=""
+prebuilt_component_dependency_cache=""
 runtime_bundle_owned="false"
 mode="legacy"
 owned_cncf="false"
@@ -49,12 +51,19 @@ case "$#" in
     mode="prebuilt"
     require_prebuilt_input TEXTUS_SIE_PREBUILT_WAREHOUSE
     require_prebuilt_input TEXTUS_SIE_PREBUILT_RUNTIME_BUNDLE
+    require_prebuilt_input TEXTUS_SIE_PREBUILT_LAUNCHER_CLOSURE
+    require_prebuilt_input TEXTUS_SIE_PREBUILT_LAUNCHER_CLOSURE_SHA256
+    require_prebuilt_input TEXTUS_SIE_PREBUILT_COMPONENT_DEPENDENCY_CACHE
+    require_prebuilt_input TEXTUS_SIE_PREBUILT_COMPONENT_DEPENDENCY_CACHE_SHA256
     require_prebuilt_input TEXTUS_SIE_PREBUILT_SIE_CAR_SHA256
     require_prebuilt_input TEXTUS_SIE_PREBUILT_SCRAPER_CAR_SHA256
     require_prebuilt_input TEXTUS_SIE_PREBUILT_BOK_CAR_SHA256
     require_prebuilt_input TEXTUS_SIE_PREBUILT_BOK_SAR_SHA256
+    require_prebuilt_input TEXTUS_SIE_PREBUILT_BOK_FIXTURE_MANIFEST_SHA256
     WAREHOUSE="$TEXTUS_SIE_PREBUILT_WAREHOUSE"
     runtime_bundle="$TEXTUS_SIE_PREBUILT_RUNTIME_BUNDLE"
+    prebuilt_launcher_closure="$TEXTUS_SIE_PREBUILT_LAUNCHER_CLOSURE"
+    prebuilt_component_dependency_cache="$TEXTUS_SIE_PREBUILT_COMPONENT_DEPENDENCY_CACHE"
     ;;
   *)
     usage
@@ -67,9 +76,9 @@ if ! command -v ruby >/dev/null 2>&1; then
   exit 1
 fi
 
-required_inputs=("$BOK_ROOT/project.yaml" "$SCRAPER_ROOT/project.yaml" "$BOK_FIXTURE_ROOT/metadata/cncf/knowledge-source.json")
+required_inputs=("$BOK_ROOT/project.yaml" "$SCRAPER_ROOT/project.yaml")
 if [[ "$mode" == "legacy" ]]; then
-  required_inputs+=("$SAR_DESCRIPTOR")
+  required_inputs+=("$BOK_FIXTURE_ROOT/metadata/cncf/knowledge-source.json" "$SAR_DESCRIPTOR")
 fi
 for required in "${required_inputs[@]}"; do
   if [[ ! -f "$required" ]]; then
@@ -85,40 +94,58 @@ project_value() {
     "$projectroot/project.yaml"
 }
 
+car_warehouse_path() {
+  local projectroot="$1"
+  ruby -ryaml -e '
+    data = YAML.safe_load(File.read(ARGV.fetch(0)), aliases: false)
+    warehouse = ARGV.fetch(1)
+    warehouse = File.realpath(warehouse) if ARGV.fetch(2) == "prebuilt"
+    warehouse_car_root = File.join(warehouse, "repository", "car")
+    project = data.fetch("project")
+    namespace = project.fetch("namespace")
+    module_name = data.fetch("warehouse").fetch("repository_artifacts").fetch("modules").fetch(0)
+    version = project.fetch("component").fetch("version")
+    metadata_components = namespace.split(".") + [module_name, version]
+    abort "Invalid prebuilt warehouse CAR metadata component." unless metadata_components.all? { |component| component.is_a?(String) && !component.empty? && component != "." && component != ".." && !component.include?("/") && !component.include?("\\") }
+    candidate = File.join(warehouse_car_root, *namespace.split("."), module_name, version, "#{module_name}-#{version}.car")
+    if ARGV.fetch(2) == "prebuilt"
+      candidate = File.realpath(candidate)
+      abort "Prebuilt warehouse CAR escapes task-private warehouse CAR hierarchy: #{candidate}" unless candidate.start_with?(warehouse_car_root + "/")
+    end
+    puts candidate
+  ' "$projectroot/project.yaml" "$WAREHOUSE" "$mode"
+}
+
 publish_car() {
   local projectroot="$1"
-  local name
+  local module_name
   local version
   local targetcar
   local warehousecar
-  name="$(project_value "$projectroot" 'data.fetch("project").fetch("name")')"
+  module_name="$(project_value "$projectroot" 'data.fetch("warehouse").fetch("repository_artifacts").fetch("modules").fetch(0)')"
   version="$(project_value "$projectroot" 'data.fetch("project").fetch("component").fetch("version")')"
-  targetcar="$projectroot/target/$name-$version.car"
-  warehousecar="$WAREHOUSE/repository/car/$name/$version/$name-$version.car"
+  targetcar="$projectroot/target/$module_name-$version.car"
+  warehousecar="$(car_warehouse_path "$projectroot")"
 
   (
     cd "$projectroot"
     sbt --batch 'set cozyLocalWarehouseDir := file(sys.env("TEXTUS_SIE_WAREHOUSE"))' cozyPublishLocalCar
   )
   if [[ ! -f "$targetcar" || ! -f "$warehousecar" ]]; then
-    echo "Current CAR or local warehouse CAR is missing for $name:$version." >&2
+    echo "Current CAR or local warehouse CAR is missing for $module_name:$version." >&2
     exit 1
   fi
   if ! cmp -s "$targetcar" "$warehousecar"; then
-    echo "Local warehouse CAR does not match the current $name:$version CAR." >&2
+    echo "Local warehouse CAR does not match the current $module_name:$version CAR." >&2
     exit 1
   fi
-  printf '%s:%s\n' "$name" "$version"
+  printf '%s:%s\n' "$module_name" "$version"
 }
 
 copy_warehouse_car() {
   local projectroot="$1"
   local destination="$2"
-  local name
-  local version
-  name="$(project_value "$projectroot" 'data.fetch("project").fetch("name")')"
-  version="$(project_value "$projectroot" 'data.fetch("project").fetch("component").fetch("version")')"
-  cp "$WAREHOUSE/repository/car/$name/$version/$name-$version.car" "$destination/"
+  cp "$(car_warehouse_path "$projectroot")" "$destination/"
 }
 
 validate_sha256() {
@@ -169,6 +196,13 @@ path_is_within() {
   [[ "$candidate" == "$root" || "$candidate" == "$root/"* ]]
 }
 
+paths_overlap() {
+  local first="$1"
+  local second="$2"
+
+  path_is_within "$first" "$second" || path_is_within "$second" "$first"
+}
+
 reject_prebuilt_source_target_artifact() {
   local label="$1"
   local artifact="$2"
@@ -182,6 +216,16 @@ reject_prebuilt_source_target_artifact() {
   done
 }
 
+require_runtime_bundle_containment() {
+  local label="$1"
+  local candidate="$2"
+
+  if ! path_is_within "$candidate" "$runtime_bundle"; then
+    echo "Prebuilt $label escapes runtime bundle: $candidate" >&2
+    exit 1
+  fi
+}
+
 validate_prebuilt_runtime() {
   local component
   local version
@@ -189,9 +233,9 @@ validate_prebuilt_runtime() {
   local bundle_car
   local artifact_name
   local expected_sha256
-  local shared_default_warehouse
   local targetroot
   local runtime_classpath
+  local component_directory
 
   if [[ ! -d "$WAREHOUSE" ]]; then
     echo "TEXTUS_SIE_PREBUILT_WAREHOUSE must identify a task-private warehouse, not the shared default." >&2
@@ -203,28 +247,28 @@ validate_prebuilt_runtime() {
   fi
   WAREHOUSE="$(canonicalize_existing_path "$WAREHOUSE")"
   runtime_bundle="$(canonicalize_existing_path "$runtime_bundle")"
-  if [[ -d "$HOME/.cncf/local" ]]; then
-    shared_default_warehouse="$(canonicalize_existing_path "$HOME/.cncf/local")"
-    if path_is_within "$WAREHOUSE" "$shared_default_warehouse"; then
-      echo "TEXTUS_SIE_PREBUILT_WAREHOUSE must identify a task-private warehouse, not the shared default." >&2
-      exit 1
-    fi
-  fi
   prebuilt_source_target_roots=()
   for component in "$PROJECT_ROOT" "$SCRAPER_ROOT" "$BOK_ROOT"; do
     targetroot="$(canonicalize_source_target_root "$component/target")"
     prebuilt_source_target_roots+=("$targetroot")
-    if path_is_within "$runtime_bundle" "$targetroot"; then
+    if paths_overlap "$runtime_bundle" "$targetroot"; then
       echo "TEXTUS_SIE_PREBUILT_RUNTIME_BUNDLE must identify a non-project-output prebuilt bundle directory." >&2
       exit 1
     fi
   done
+  runtime_bundle="$(validate_prebuilt_input_root TEXTUS_SIE_PREBUILT_RUNTIME_BUNDLE "$runtime_bundle")"
+  WAREHOUSE="$(validate_prebuilt_input_root TEXTUS_SIE_PREBUILT_WAREHOUSE "$WAREHOUSE")"
   if [[ ! -f "$runtime_bundle/target/cncf.d/runtime-classpath.txt" || ! -d "$runtime_bundle/component.d" ]]; then
     echo "Prebuilt runtime bundle must contain target/cncf.d/runtime-classpath.txt and component.d/." >&2
     exit 1
   fi
   runtime_classpath="$(canonicalize_existing_path "$runtime_bundle/target/cncf.d/runtime-classpath.txt")"
+  require_runtime_bundle_containment "runtime classpath" "$runtime_classpath"
   reject_prebuilt_source_target_artifact "runtime classpath" "$runtime_classpath"
+  validate_prebuilt_runtime_classpath_entries "$runtime_classpath"
+  validate_prebuilt_runtime_fixture
+  component_directory="$(canonicalize_existing_path "$runtime_bundle/component.d")"
+  require_runtime_bundle_containment "component directory" "$component_directory"
 
   for component in "$PROJECT_ROOT" "$SCRAPER_ROOT" "$BOK_ROOT"; do
     version="$(project_value "$component" 'data.fetch("project").fetch("component").fetch("version")')"
@@ -242,8 +286,9 @@ validate_prebuilt_runtime() {
         expected_sha256="$TEXTUS_SIE_PREBUILT_BOK_CAR_SHA256"
         ;;
     esac
-    warehouse_car="$WAREHOUSE/repository/car/$artifact_name/$version/$artifact_name-$version.car"
-    bundle_car="$runtime_bundle/component.d/$artifact_name-$version.car"
+    warehouse_car="$(car_warehouse_path "$component")"
+    bundle_car="$(canonicalize_existing_path "$component_directory/$artifact_name-$version.car")"
+    require_runtime_bundle_containment "$artifact_name bundled CAR" "$bundle_car"
     validate_sha256 "$artifact_name CAR" "$warehouse_car" "$expected_sha256"
     validate_sha256 "$artifact_name bundled CAR" "$bundle_car" "$expected_sha256"
     if ! cmp -s "$warehouse_car" "$bundle_car"; then
@@ -252,8 +297,248 @@ validate_prebuilt_runtime() {
     fi
   done
 
-  WAREHOUSE_SAR="$runtime_bundle/$SAR_NAME-$SAR_VERSION.sar"
+  WAREHOUSE_SAR="$(canonicalize_existing_path "$runtime_bundle/$SAR_NAME-$SAR_VERSION.sar")"
+  require_runtime_bundle_containment "textus-bok-codex SAR" "$WAREHOUSE_SAR"
   validate_sha256 "textus-bok-codex SAR" "$WAREHOUSE_SAR" "$TEXTUS_SIE_PREBUILT_BOK_SAR_SHA256"
+}
+
+validate_prebuilt_runtime_classpath_entries() {
+  local classpath="$1"
+
+  ruby -e '
+    root = File.realpath(ARGV.fetch(0))
+    classpath_path = File.realpath(ARGV.fetch(1))
+    lines = File.readlines(classpath_path, chomp: true)
+    abort "Prebuilt runtime classpath must contain exactly one nonempty line." unless lines.length == 1 && !lines.fetch(0).empty?
+    entries = lines.fetch(0).split(":", -1)
+    abort "Prebuilt runtime classpath has an empty entry." if entries.any?(&:empty?)
+    entries.each do |entry|
+      match = %r{\A/workspace/runtime-dev/lib/([^/]+\.jar)\z}.match(entry)
+      abort "Invalid prebuilt runtime classpath entry: #{entry}" unless match
+      host_path = File.join(root, "lib", match[1])
+      begin
+        stat = File.lstat(host_path)
+      rescue Errno::ENOENT
+        abort "Prebuilt runtime classpath entry is missing from runtime bundle: #{entry}"
+      end
+      abort "Prebuilt runtime classpath entry is a symbolic link: #{entry}" if stat.symlink?
+      abort "Prebuilt runtime classpath entry is not a regular JAR: #{entry}" unless stat.file?
+      resolved_path = File.realpath(host_path)
+      abort "Prebuilt runtime classpath entry escapes runtime bundle: #{entry}" unless resolved_path.start_with?(File.join(root, "lib") + "/")
+    end
+  ' "$runtime_bundle" "$classpath"
+}
+
+validate_prebuilt_runtime_fixture() {
+  local manifest="$runtime_bundle/bok-fixture-manifest.json"
+
+  validate_prebuilt_input_sha256 \
+    "BoK fixture manifest" "$manifest" "$TEXTUS_SIE_PREBUILT_BOK_FIXTURE_MANIFEST_SHA256"
+  BOK_FIXTURE_ROOT="$(ruby -rjson -rdigest -rfind -e '
+    root = File.realpath(ARGV.fetch(0))
+    manifest_path = File.realpath(ARGV.fetch(1))
+    expected_manifest = File.join(root, "bok-fixture-manifest.json")
+    abort "Invalid prebuilt BoK fixture manifest path." unless manifest_path == expected_manifest
+    fixture_path = File.join(root, "bok-fixture")
+    fixture_stat = File.lstat(fixture_path)
+    abort "Prebuilt BoK fixture root is a symbolic link." if fixture_stat.symlink?
+    abort "Prebuilt BoK fixture root is not a directory." unless fixture_stat.directory?
+    fixture_root = File.realpath(fixture_path)
+    abort "Prebuilt BoK fixture root escapes runtime bundle." unless fixture_root.start_with?(root + "/")
+    manifest = JSON.parse(File.read(manifest_path))
+    abort "Invalid prebuilt BoK fixture manifest shape." unless manifest.keys.sort == %w[entries schemaVersion]
+    abort "Invalid prebuilt BoK fixture manifest schema." unless manifest.fetch("schemaVersion") == 1
+    entries = manifest.fetch("entries")
+    abort "Invalid prebuilt BoK fixture manifest entries." unless entries.is_a?(Array) && !entries.empty?
+    entry_paths = []
+    entries.each do |entry|
+      abort "Invalid prebuilt BoK fixture entry shape." unless entry.is_a?(Hash) && entry.keys.sort == %w[path sha256]
+      relative_path = entry.fetch("path")
+      abort "Invalid prebuilt BoK fixture entry path." unless relative_path.is_a?(String) && !relative_path.empty? && relative_path.split("/").none? { |part| part.empty? || part == "." || part == ".." }
+      digest = entry.fetch("sha256")
+      abort "Invalid prebuilt BoK fixture entry digest." unless digest.is_a?(String) && digest.match?(/\A[0-9a-fA-F]{64}\z/)
+      path = File.join(fixture_root, relative_path)
+      begin
+        stat = File.lstat(path)
+      rescue Errno::ENOENT
+        abort "Listed prebuilt BoK fixture entry is missing."
+      end
+      abort "Prebuilt BoK fixture entry is a symbolic link." if stat.symlink?
+      abort "Prebuilt BoK fixture entry is not a regular file." unless stat.file?
+      path = File.realpath(path)
+      abort "Prebuilt BoK fixture entry escapes its root." unless path.start_with?(fixture_root + "/")
+      abort "Prebuilt BoK fixture entry digest does not match." unless Digest::SHA256.file(path).hexdigest.casecmp?(digest)
+      entry_paths << relative_path
+    end
+    abort "Prebuilt BoK fixture entries are not ordered and unique." unless entry_paths == entry_paths.sort && entry_paths.uniq == entry_paths
+    abort "Required prebuilt BoK fixture knowledge source is missing." unless entry_paths.include?("metadata/cncf/knowledge-source.json")
+    actual_paths = []
+    Find.find(fixture_root) do |path|
+      next if path == fixture_root
+      stat = File.lstat(path)
+      abort "Prebuilt BoK fixture contains a symbolic link." if stat.symlink?
+      if stat.file?
+        relative_path = path.delete_prefix(fixture_root + "/")
+        abort "Unlisted prebuilt BoK fixture file." unless entry_paths.include?(relative_path)
+        actual_paths << relative_path
+      elsif !stat.directory?
+        abort "Prebuilt BoK fixture contains a special file."
+      end
+    end
+    abort "Prebuilt BoK fixture entry list does not exactly seal fixture contents." unless actual_paths.sort == entry_paths
+    puts fixture_root
+  ' "$runtime_bundle" "$manifest")"
+}
+
+validate_prebuilt_input_root() {
+  local label="$1"
+  local candidate="$2"
+  local sharedroot
+  local sourceroot
+  local targetroot
+  local component
+
+  if [[ ! -d "$candidate" ]]; then
+    echo "$label must identify an existing task-private directory." >&2
+    exit 1
+  fi
+  candidate="$(canonicalize_existing_path "$candidate")"
+  for sharedroot in "$HOME/.cncf/local" "$HOME/.cache/coursier" "$HOME/Library/Caches/Coursier/v1"; do
+    if [[ -e "$sharedroot" ]]; then
+      sharedroot="$(canonicalize_existing_path "$sharedroot")"
+      if paths_overlap "$candidate" "$sharedroot"; then
+        echo "$label must be distinct from a default shared warehouse or cache root." >&2
+        exit 1
+      fi
+    fi
+  done
+  for targetroot in "${prebuilt_source_target_roots[@]}"; do
+    if path_is_within "$candidate" "$targetroot"; then
+      echo "$label must not overlap a source target output: $candidate" >&2
+      exit 1
+    fi
+  done
+  for component in "$PROJECT_ROOT" "$SCRAPER_ROOT" "$BOK_ROOT"; do
+    sourceroot="$(canonicalize_existing_path "$component")"
+    if paths_overlap "$candidate" "$sourceroot"; then
+      echo "$label must not overlap a source checkout: $candidate" >&2
+      exit 1
+    fi
+  done
+  printf '%s\n' "$candidate"
+}
+
+validate_prebuilt_input_sha256() {
+  local label="$1"
+  local artifact="$2"
+  local expected="$3"
+  local actual
+
+  if [[ ! "$expected" =~ ^[[:xdigit:]]{64}$ ]]; then
+    echo "Expected SHA-256 for $label must be 64 hexadecimal characters." >&2
+    exit 1
+  fi
+  if [[ ! -f "$artifact" ]]; then
+    echo "Required prebuilt $label is missing: $artifact" >&2
+    exit 1
+  fi
+  actual="$(shasum -a 256 "$artifact" | awk '{print $1}')"
+  if [[ "$(normalize_sha256 "$actual")" != "$(normalize_sha256 "$expected")" ]]; then
+    echo "Prebuilt $label SHA-256 does not match: $artifact" >&2
+    exit 1
+  fi
+}
+
+validate_prebuilt_launcher_closure() {
+  local manifest
+
+  prebuilt_launcher_closure="$(validate_prebuilt_input_root \
+    TEXTUS_SIE_PREBUILT_LAUNCHER_CLOSURE "$prebuilt_launcher_closure")"
+  manifest="$prebuilt_launcher_closure/sealed-launcher.json"
+  validate_prebuilt_input_sha256 \
+    "sealed launcher manifest" "$manifest" "$TEXTUS_SIE_PREBUILT_LAUNCHER_CLOSURE_SHA256"
+  ruby -rjson -rdigest -e '
+    root = File.realpath(ARGV.fetch(0))
+    manifest_path = File.realpath(ARGV.fetch(1))
+    abort "Invalid sealed launcher manifest path." unless manifest_path == File.join(root, "sealed-launcher.json")
+    manifest = JSON.parse(File.read(manifest_path))
+    abort "Invalid sealed launcher manifest shape." unless manifest.keys.sort == %w[executable schemaVersion sha256]
+    abort "Invalid sealed launcher schema." unless manifest.fetch("schemaVersion") == 1
+    executable = manifest.fetch("executable")
+    abort "Invalid sealed launcher executable path." unless executable == "bin/cncf"
+    abort "Invalid sealed launcher digest." unless manifest.fetch("sha256").match?(/\A[0-9a-fA-F]{64}\z/)
+    executable_path = File.realpath(File.join(root, executable))
+    abort "Sealed launcher executable escapes its root." unless executable_path.start_with?(root + "/")
+    abort "Sealed launcher executable is not runnable." unless File.file?(executable_path) && File.executable?(executable_path)
+    abort "Sealed launcher executable digest does not match." unless Digest::SHA256.file(executable_path).hexdigest.casecmp?(manifest.fetch("sha256"))
+  ' "$prebuilt_launcher_closure" "$manifest"
+}
+
+validate_prebuilt_component_dependency_cache() {
+  local manifest
+
+  prebuilt_component_dependency_cache="$(validate_prebuilt_input_root \
+    TEXTUS_SIE_PREBUILT_COMPONENT_DEPENDENCY_CACHE "$prebuilt_component_dependency_cache")"
+  manifest="$prebuilt_component_dependency_cache/component-dependency-cache.json"
+  validate_prebuilt_input_sha256 \
+    "component dependency cache manifest" "$manifest" "$TEXTUS_SIE_PREBUILT_COMPONENT_DEPENDENCY_CACHE_SHA256"
+  ruby -rjson -rdigest -rfind -e '
+    root = File.realpath(ARGV.fetch(0))
+    manifest_path = File.realpath(ARGV.fetch(1))
+    abort "Invalid component dependency cache manifest path." unless manifest_path == File.join(root, "component-dependency-cache.json")
+    manifest = JSON.parse(File.read(manifest_path))
+    abort "Invalid component dependency cache manifest shape." unless manifest.keys.sort == %w[coordinates entries schemaVersion]
+    abort "Invalid component dependency cache schema." unless manifest.fetch("schemaVersion") == 1
+    abort "Invalid component dependency coordinates." unless manifest.fetch("coordinates") == ["org.jsoup:jsoup:1.18.1"]
+    entries = manifest.fetch("entries")
+    abort "Invalid component dependency cache entries." unless entries.is_a?(Array) && !entries.empty?
+    entry_paths = []
+    entries.each do |entry|
+      abort "Invalid component dependency cache entry shape." unless entry.is_a?(Hash) && entry.keys.sort == %w[path sha256]
+      relative_path = entry.fetch("path")
+      abort "Invalid component dependency cache entry path." unless relative_path.is_a?(String) && relative_path.start_with?("cache/") && !relative_path.empty? && relative_path.split("/").none? { |part| part.empty? || part == "." || part == ".." }
+      digest = entry.fetch("sha256")
+      abort "Invalid component dependency cache entry digest." unless digest.is_a?(String) && digest.match?(/\A[0-9a-fA-F]{64}\z/)
+      path = File.join(root, relative_path)
+      begin
+        stat = File.lstat(path)
+      rescue Errno::ENOENT
+        abort "Listed component dependency cache entry is missing."
+      end
+      abort "Component dependency cache entry is a symbolic link." if stat.symlink?
+      abort "Component dependency cache entry is not a regular file." unless stat.file?
+      path = File.realpath(path)
+      abort "Component dependency cache entry escapes its root." unless path.start_with?(root + "/")
+      abort "Component dependency cache entry digest does not match." unless Digest::SHA256.file(path).hexdigest.casecmp?(digest)
+      entry_paths << relative_path
+    end
+    abort "Component dependency cache entries are not ordered and unique." unless entry_paths == entry_paths.sort && entry_paths.uniq == entry_paths
+    abort "Resolved jsoup JAR is missing from component dependency cache entries." unless entry_paths.any? { |relative_path| relative_path.end_with?("/org/jsoup/jsoup/1.18.1/jsoup-1.18.1.jar") }
+    cache_root = File.join(root, "cache")
+    begin
+      cache_stat = File.lstat(cache_root)
+    rescue Errno::ENOENT
+      abort "Component dependency cache directory is missing."
+    end
+    abort "Component dependency cache directory is a symbolic link." if cache_stat.symlink?
+    abort "Component dependency cache directory is not a directory." unless cache_stat.directory?
+    cache_root = File.realpath(cache_root)
+    abort "Component dependency cache directory escapes its root." unless cache_root.start_with?(root + "/")
+    actual_paths = []
+    Find.find(cache_root) do |path|
+      next if path == cache_root
+      stat = File.lstat(path)
+      abort "Component dependency cache contains a symbolic link." if stat.symlink?
+      if stat.file?
+        relative_path = path.delete_prefix(root + "/")
+        abort "Unlisted component dependency cache file." unless entry_paths.include?(relative_path)
+        actual_paths << relative_path
+      elsif !stat.directory?
+        abort "Component dependency cache contains a special file."
+      end
+    end
+    abort "Component dependency cache entry list does not exactly seal cache contents." unless actual_paths.sort == entry_paths
+  ' "$prebuilt_component_dependency_cache" "$manifest"
 }
 
 car_selector="textus-semantic-integration-engine:$(project_value "$PROJECT_ROOT" 'data.fetch("project").fetch("component").fetch("version")')"
@@ -263,6 +548,8 @@ WAREHOUSE_SAR="$WAREHOUSE/repository/sar/$SAR_NAME/$SAR_VERSION/$SAR_NAME-$SAR_V
 # Docker state or takes ownership of a runtime/container resource.
 if [[ "$mode" == "prebuilt" ]]; then
   validate_prebuilt_runtime
+  validate_prebuilt_launcher_closure
+  validate_prebuilt_component_dependency_cache
 fi
 
 cleanup_provider_state() {
@@ -314,7 +601,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 wait_for_server() {
-  for _ in $(seq 1 180); do
+  for _ in $(seq 1 360); do
     if curl -fsS "$BASE_URL/web" >/dev/null 2>&1; then
       return 0
     fi
@@ -323,16 +610,21 @@ wait_for_server() {
       docker compose --profile server ps --status running -q cncf | grep -q .
     ); then
       echo "The packaged-CAR CNCF container exited before becoming ready." >&2
-      (
-        cd "$KS14_DIR"
-        docker compose --profile server logs --no-color --tail=120 cncf
-      ) >&2
+      show_cncf_logs >&2
       return 1
     fi
     sleep 1
   done
   echo "Timed out waiting for the packaged-CAR server at $BASE_URL" >&2
+  show_cncf_logs >&2
   return 1
+}
+
+show_cncf_logs() {
+  (
+    cd "$KS14_DIR"
+    docker compose --profile server logs --no-color --tail=120 cncf
+  ) || true
 }
 
 if (
@@ -351,6 +643,9 @@ export TEXTUS_SIE_WAREHOUSE="$WAREHOUSE"
 export TEXTUS_SIE_CNCF_PORT="$CNCF_PORT"
 export TEXTUS_BOK_FIXTURE_ROOT="$BOK_FIXTURE_ROOT"
 export COMPOSE_FILE="$KS14_DIR/docker-compose.yml:$KS14_DIR/docker-compose.packaged.yml"
+if [[ "$mode" == "prebuilt" ]]; then
+  export COMPOSE_FILE="$COMPOSE_FILE:$KS14_DIR/docker-compose.prebuilt-launcher.yml"
+fi
 
 if [[ "$mode" == "legacy" ]]; then
   publish_car "$PROJECT_ROOT"
@@ -384,10 +679,20 @@ fi
 export TEXTUS_SIE_RUNTIME_DEV_BUNDLE="$runtime_bundle"
 export TEXTUS_RUNTIME_DEV_DIR="/workspace/runtime-dev"
 export TEXTUS_SIE_SAR_ARCHIVE="/workspace/runtime-dev/$SAR_NAME-$SAR_VERSION.sar"
+if [[ "$mode" == "prebuilt" ]]; then
+  export TEXTUS_SIE_PREBUILT_LAUNCHER_CLOSURE="$prebuilt_launcher_closure"
+  export TEXTUS_SIE_PREBUILT_COMPONENT_DEPENDENCY_CACHE="$prebuilt_component_dependency_cache"
+fi
 
 owned_cncf="true"
 packaged_stack_started="true"
-"$SCRIPT_DIR/start-full-stack.sh"
+if "$SCRIPT_DIR/start-full-stack.sh"; then
+  :
+else
+  start_full_stack_status=$?
+  show_cncf_logs >&2
+  exit "$start_full_stack_status"
+fi
 wait_for_server
 "$PROJECT_ROOT/scripts/demo/probe-packaged-car-routes.py" --base-url "$BASE_URL"
 

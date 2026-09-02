@@ -26,17 +26,17 @@ final class ProjectRuntimeCompatibilitySpec
       val buildsbt = Files.readString(Paths.get("build.sbt"), StandardCharsets.UTF_8)
 
       When("the current development and runtime declarations are evaluated")
-      val canonicalScraperDependency = """CarDependency(
+      val canonicalscraperdependency = """CarDependency(
       "org.simplemodeling.textus",
       "Scraper",
       "0.1.1-SNAPSHOT"
     )"""
-      val scraperDependencyIsCanonical = buildsbt.contains(canonicalScraperDependency)
+      val scraperdependencyiscanonical = buildsbt.contains(canonicalscraperdependency)
 
       Then("the development coordinate and toolchain remain explicit")
       projectyaml should include("version: \"0.2.0-SNAPSHOT\"")
       projectyaml should include("scalaVersion: \"3.3.8\"")
-      projectyaml.linesIterator.count(_.trim.matches("cozyVersion:\\s*\"[0-9]+\\.[0-9]+\\.[0-9]+-SNAPSHOT\"")) shouldBe 1
+      projectyaml should include("cozyVersion: \"0.3.3-SNAPSHOT\"")
       projectyaml should include("org.goldenport::goldenport-cncf:0.5.3-SNAPSHOT")
 
       And("the declared CNCF runtime range remains distinct from the compile selection")
@@ -45,7 +45,7 @@ final class ProjectRuntimeCompatibilitySpec
 
       And("HTML interpretation is delegated to the Textus Scraper component API")
       projectyaml should not include "org.jsoup:jsoup"
-      scraperDependencyIsCanonical shouldBe true
+      scraperdependencyiscanonical shouldBe true
       projectyaml should include("abi:\n      dependencies: []")
       projectyaml should include("test:\n      - \"org.scalatest::scalatest:3.2.19\"")
     }
