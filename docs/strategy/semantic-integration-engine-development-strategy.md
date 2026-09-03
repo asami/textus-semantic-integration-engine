@@ -274,6 +274,36 @@ ABI baselines remain deferred to the later release track.
 - `docs/phase/phase-6.md`
 - `docs/phase/phase-6-checklist.md`
 
+### Phase 7: Downstream Packaged Runtime Verification
+
+**Goal**
+Verify the bounded packaged runtime composition that SIE owns as a top-level
+CAR consumer, without turning component-owned acceptance into a broad
+ecosystem smoke campaign.
+
+**Scope**
+- consume the accepted CNCF Phase 61.5.1 static/lightweight boundary as input;
+- validate current-coordinate packaged SIE, BoK, and Scraper composition through
+  the official launcher/runtime bundle path;
+- prove the selected cross-CAR Help/API and representative SIE operation path;
+- retain executable evidence that source classpaths, runtime generation, and
+  dependency-resolution fallbacks are not used by the admitted packaged path.
+
+**Non-goals**
+- broad profile verification owned by Textus BoK Phase 7.5;
+- Knowledge Editor list/detail/edit or local-Knowledge behavior owned by its
+  Phase 1;
+- an open-ended Docker or all-component integration campaign;
+- CNCF Phase 61.6 implementation.
+
+**Status**
+Planned. This is a distinct, bounded verification track and does not reopen
+Phase 6 or delay unrelated release work.
+
+**Artifact**
+- `docs/phase/phase-7.md`
+- `docs/phase/phase-7-checklist.md`
+
 ## Current Priority
 
 Phase 6 is complete. SIE's BoK-specific surface has been removed after parity
@@ -283,7 +313,9 @@ SAR exposes 12 CBD Support reads, four BoK reads, and three generic SIE reads
 through the standard port `18006`; `cncf-bok-terms` and
 `cncf-bok-components` use the BoK-owned endpoint. The current priority is the
 separate release track for public CAR publication, released ABI baselines, and
-non-SNAPSHOT prerequisites. No later implementation phase is active.
+non-SNAPSHOT prerequisites. Phase 7 is planned as the separate bounded
+downstream packaged-runtime verification track; it begins only by explicit
+invocation. No later implementation phase is active.
 
 Phase 44 integration follow-up (Jul. 20, 2026): Textus SIE validates optional
 runtime-owned Fuseki and Chroma-compatible services through CNCF's managed
