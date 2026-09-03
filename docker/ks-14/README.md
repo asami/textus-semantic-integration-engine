@@ -167,6 +167,12 @@ uses these literal loopback endpoints:
 - `textus.sie.fuseki.endpoint=http://127.0.0.1:3030`
 - `textus.sie.chroma.endpoint=http://127.0.0.1:8081`
 
+The mounted `.textus/config.yaml` also sets `textus.server.host=0.0.0.0` for
+the Docker container listener; this wildcard is required for Docker's
+published local port to reach CNCF. It applies only to this mounted Docker
+configuration, while CNCF's non-container default remains loopback
+(`127.0.0.1`).
+
 This is a development sidecar boundary, not a relaxation of the deployment
 security policy: a provider outside the shared namespace must use HTTPS. The
 mounted CNCF configuration is intentionally the single source for these

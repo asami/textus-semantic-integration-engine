@@ -148,6 +148,81 @@ def _verify_static_contract(lifecycle: str) -> None:
              "Distinct prebuilt success marker is absent.")
 
 
+def _verify_runtime_readiness_contract(lifecycle: str) -> None:
+    # Given a packaged runtime that may host multiple Web applications.
+    # When the lifecycle establishes readiness and later proves owned cleanup.
+    # Then both generic lifecycle gates use the stable OpenAPI endpoint, not /web.
+    openapi_probe = 'curl -fsS "$BASE_URL/openapi.json" >/dev/null 2>&1'
+    web_probe = 'curl -fsS "$BASE_URL/web" >/dev/null 2>&1'
+    _require(lifecycle.count(openapi_probe) == 2,
+             "Packaged lifecycle must use /openapi.json for exactly readiness and cleanup gates.")
+    _require(web_probe not in lifecycle,
+             "Packaged lifecycle must not use /web as a generic readiness or cleanup gate.")
+
+    readiness = lifecycle.index(openapi_probe, lifecycle.index("wait_for_server() {"))
+    functional_probe = lifecycle.index('"$PROJECT_ROOT/scripts/demo/probe-packaged-car-routes.py"')
+    _require(readiness < functional_probe,
+             "OpenAPI readiness must precede packaged route, MCP, help, and OpenAPI probing.")
+
+    owned_cleanup = lifecycle.index(
+        "docker compose --profile server rm -sf cncf >/dev/null",
+        lifecycle.index("provider_state_owned=\"false\""),
+    )
+    post_cleanup = lifecycle.rindex(openapi_probe)
+    _require(owned_cleanup < post_cleanup,
+             "OpenAPI non-response assertion must follow owned-container cleanup.")
+
+
+def _verify_sidecar_startup_contract(projectroot: Path, lifecycle: str) -> None:
+    # Given the packaged-CAR full-stack startup and prebuilt lifecycle sources.
+    # When the executable specification reads their Compose sidecar contract.
+    # Then prebuilt startup replaces reusable sidecars before the packaged stack starts.
+    startup = (projectroot / "docker/ks-14/scripts/start-full-stack.sh").read_text()
+    stages = (
+        "docker compose --profile server up -d --build cncf fuseki",
+        "docker compose --profile server up -d --build init-fuseki",
+        "docker compose --profile server up -d --build sie-embedding",
+    )
+    positions = []
+    for stage in stages:
+        _require(startup.count(stage) == 1,
+                 f"Packaged-CAR sidecar startup stage is missing or duplicated: {stage}")
+        positions.append(startup.index(stage))
+    _require(positions == sorted(positions),
+             "Packaged-CAR sidecar startup stages are not dependency ordered.")
+    _require(
+        "docker compose --profile server up -d --build fuseki init-fuseki sie-embedding cncf" not in startup,
+        "One-shot aggregate packaged-CAR sidecar startup remains.",
+    )
+
+    preparation_start = lifecycle.index("prepare_prebuilt_sidecars() {")
+    preparation_end = lifecycle.index("\n}", preparation_start) + 2
+    preparation = lifecycle[preparation_start:preparation_end]
+    sidecar_removal = "docker compose --profile server rm -sf fuseki init-fuseki sie-embedding"
+    _require(preparation.count(sidecar_removal) == 1,
+             "Prebuilt sidecar preparation must remove exactly the reusable provider services.")
+
+    prebuilt_admission = lifecycle.index("  validate_prebuilt_component_dependency_cache")
+    prebuilt_environment = lifecycle.index(
+        '  export TEXTUS_SIE_PREBUILT_COMPONENT_DEPENDENCY_CACHE="$prebuilt_component_dependency_cache"'
+    )
+    prebuilt_preparation = (
+        'if [[ "$mode" == "prebuilt" ]]; then\n'
+        '  packaged_stack_started="true"\n'
+        "  prepare_prebuilt_sidecars\n"
+        "fi"
+    )
+    preparation_call = lifecycle.index(prebuilt_preparation)
+    start_full_stack = lifecycle.index('if "$SCRIPT_DIR/start-full-stack.sh"; then')
+    _require(prebuilt_admission < prebuilt_environment < preparation_call < start_full_stack,
+             "Prebuilt sidecar preparation must follow admission and environment setup before startup.")
+
+    cleanup_restore = lifecycle.index('if [[ "$packaged_stack_started" == "true" ]]; then')
+    cleanup_trap = lifecycle.index("trap cleanup EXIT")
+    _require(cleanup_restore < cleanup_trap < preparation_call,
+             "Prebuilt sidecar preparation is not covered by reusable-store cleanup.")
+
+
 def _verify_prebuilt_compose_contract(projectroot: Path, lifecycle: str) -> None:
     # Given the prebuilt compose override and lifecycle source.
     # When the executable specification inspects their mounted runtime command.
@@ -816,6 +891,8 @@ def main() -> int:
     try:
         lifecycle = lifecycle_path.read_text()
         _verify_static_contract(lifecycle)
+        _verify_runtime_readiness_contract(lifecycle)
+        _verify_sidecar_startup_contract(projectroot, lifecycle)
         _verify_prebuilt_compose_contract(projectroot, lifecycle)
         _verify_missing_input_fails_before_runtime(projectroot, lifecycle_path)
         _verify_sealed_manifest_rejection(lifecycle_path)

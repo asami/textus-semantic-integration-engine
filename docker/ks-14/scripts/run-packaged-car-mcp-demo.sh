@@ -575,6 +575,13 @@ restore_reusable_stores() {
   "$SCRIPT_DIR/check-stores.sh"
 }
 
+prepare_prebuilt_sidecars() {
+  (
+    cd "$KS14_DIR"
+    docker compose --profile server rm -sf fuseki init-fuseki sie-embedding >/dev/null
+  )
+}
+
 cleanup() {
   local status=$?
   trap - EXIT INT TERM
@@ -602,7 +609,7 @@ trap 'exit 143' TERM
 
 wait_for_server() {
   for _ in $(seq 1 360); do
-    if curl -fsS "$BASE_URL/web" >/dev/null 2>&1; then
+    if curl -fsS "$BASE_URL/openapi.json" >/dev/null 2>&1; then
       return 0
     fi
     if ! (
@@ -684,6 +691,10 @@ if [[ "$mode" == "prebuilt" ]]; then
   export TEXTUS_SIE_PREBUILT_COMPONENT_DEPENDENCY_CACHE="$prebuilt_component_dependency_cache"
 fi
 
+if [[ "$mode" == "prebuilt" ]]; then
+  packaged_stack_started="true"
+  prepare_prebuilt_sidecars
+fi
 owned_cncf="true"
 packaged_stack_started="true"
 if "$SCRIPT_DIR/start-full-stack.sh"; then
@@ -698,7 +709,7 @@ wait_for_server
 
 provider_state_owned="true"
 cleanup_provider_state
-"$BOK_ROOT/scripts/probe-bok-codex-sar.py" \
+"$BOK_ROOT/scripts/test/lib/probe-bok-codex-sar.py" \
   --base-url "$BASE_URL" \
   --source-uri "file:///workspace/bok-fixture/" \
   --expected-rdf-provider fuseki \
@@ -722,7 +733,7 @@ if [[ "$runtime_bundle_owned" == "true" ]]; then
   rm -rf "$runtime_bundle"
   runtime_bundle=""
 fi
-if curl -fsS "$BASE_URL/web" >/dev/null 2>&1; then
+if curl -fsS "$BASE_URL/openapi.json" >/dev/null 2>&1; then
   echo "The packaged-CAR server still responds after owned-container cleanup." >&2
   exit 1
 fi

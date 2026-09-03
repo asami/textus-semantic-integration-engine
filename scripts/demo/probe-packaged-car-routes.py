@@ -10,14 +10,22 @@ import urllib.request
 
 SIE_ROUTE = "semantic-integration-engine"
 BOK_ROUTE = "bok"
+# Documentation aliases and canonical OpenAPI component identities are intentionally distinct.
+SIE_OPENAPI_COMPONENT_ROUTE = "org-simplemodeling-textus-semantic-integration-engine"
+BOK_OPENAPI_COMPONENT_ROUTE = "org-simplemodeling-textus-bok"
 EXPECTED_TOOLS = {
     "org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.query",
     "org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.explain",
     "org.simplemodeling.textus.SemanticIntegrationEngine.SemanticRetrieval.status",
-    "Bok.BokRetrieval.searchTerms",
-    "Bok.BokRetrieval.explainTerm",
-    "Bok.BokRetrieval.searchComponentReferences",
-    "Bok.BokRetrieval.getComponentReference",
+    "org.simplemodeling.textus.Bok.BokRetrieval.searchTerms",
+    "org.simplemodeling.textus.Bok.BokRetrieval.explainTerm",
+    "org.simplemodeling.textus.Bok.BokRetrieval.searchComponentReferences",
+    "org.simplemodeling.textus.Bok.BokRetrieval.getComponentReference",
+    "org.simplemodeling.textus.Bok.BokRetrieval.searchSemanticKnowledge",
+    "org.simplemodeling.textus.Bok.BokRetrieval.getSemanticManifest",
+    "org.simplemodeling.textus.Bok.BokRetrieval.getSemanticResource",
+    "org.simplemodeling.textus.Bok.BokRetrieval.getSemanticSection",
+    "org.simplemodeling.textus.Bok.BokRetrieval.discoverSemanticKnowledge",
 }
 EXPECTED_SIE_OPENAPI_OPERATIONS = {
     "query",
@@ -64,7 +72,10 @@ def _post_json(baseurl: str, path: str, data: dict, timeout: float) -> dict:
     request = urllib.request.Request(
         f"{baseurl}{path}",
         data=json.dumps(data).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "MCP-Protocol-Version": "2025-11-25",
+        },
     )
     body, contenttype = _request_bytes(request, timeout)
     _require(
@@ -114,10 +125,10 @@ def _run(baseurl: str, timeout: float) -> None:
         )
 
     expectedpaths = {
-        f"/rest/v1/{SIE_ROUTE}/semantic-retrieval/{operation}"
+        f"/rest/v1/{SIE_OPENAPI_COMPONENT_ROUTE}/semantic-retrieval/{operation}"
         for operation in EXPECTED_SIE_OPENAPI_OPERATIONS
     } | {
-        f"/rest/v1/bok/bok-retrieval/{operation}"
+        f"/rest/v1/{BOK_OPENAPI_COMPONENT_ROUTE}/bok-retrieval/{operation}"
         for operation in EXPECTED_BOK_OPENAPI_OPERATIONS
     }
     openapi, openapicontenttype = _get_json(baseurl, "/openapi.json", timeout)
@@ -140,11 +151,15 @@ def _run(baseurl: str, timeout: float) -> None:
     _require("error" not in listed, f"MCP tools/list failed: {listed}")
     tools = listed.get("result", {}).get("tools", [])
     toolnames = {tool.get("name") for tool in tools}
-    componenttools = {name for name in toolnames if name and not name.startswith("tool.")}
+    componenttools = {
+        name
+        for name in toolnames
+        if name and not name.startswith("org.goldenport.cncf.Tool.")
+    }
     platformtools = toolnames - componenttools
     _require(componenttools == EXPECTED_TOOLS, f"Unexpected component MCP tools: {componenttools}")
     _require(
-        all(name and name.startswith("tool.") for name in platformtools),
+        all(name and name.startswith("org.goldenport.cncf.Tool.") for name in platformtools),
         f"Unexpected platform MCP tools: {platformtools}",
     )
     _require(
