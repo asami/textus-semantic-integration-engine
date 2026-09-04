@@ -8,13 +8,13 @@ import org.goldenport.cncf.action.{ActionCall, ProviderBehaviorFeaturePart}
 import org.goldenport.cncf.component.{Component, ComponentCreate}
 import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.information.{
-  Information,
   InformationAuthorityResolutionRequest,
   InformationPublicationResult,
   InformationPublicationStatus,
   InformationPublicationRequest,
   InformationSpace
 }
+import org.goldenport.cncf.information.entity.Information
 import org.goldenport.cncf.knowledge.{KnowledgeRecordCodec, KnowledgeWorkingSet, KnowledgeWorkingSetSnapshot}
 import org.goldenport.cncf.servicecontainer.ServiceContainerDiagnostics
 import org.goldenport.cncf.subsystem.Subsystem
@@ -76,7 +76,8 @@ import org.simplemodeling.textus.scraper.api.TextusScraperApi
 /*
  * @since   May. 15, 2026
  *  version Jun. 28, 2026
- * @version Jul. 30, 2026
+ *  version Jul. 30, 2026
+ * @version Sep.  4, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ComponentFactory private[semanticintegration] (
@@ -1332,7 +1333,7 @@ final class ComponentFactory private[semanticintegration] (
             stored <- information.addResolutionCandidate(
               sourceInformation.id,
               candidate.fieldPath,
-              candidate.label,
+              candidate.candidateLabel,
               candidate.binding,
               candidate.confidence,
               candidate.evidence

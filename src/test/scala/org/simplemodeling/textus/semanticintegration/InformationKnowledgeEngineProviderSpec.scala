@@ -5,15 +5,18 @@ import java.time.Instant
 import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.information.{
   InformationAuthorityResolutionRequest,
-  Information,
-  InformationPublicationRequest,
-  InformationPublicationState
+  InformationPublicationRequest
 }
+import org.goldenport.cncf.information.entity.Information
+import org.goldenport.cncf.information.value.{InformationLifecycleState, InformationPublicationState}
 import org.goldenport.record.Record
 import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.simplemodeling.model.datatype.{EntityCollectionId, EntityId}
+import org.goldenport.datatype.Identifier
+import org.simplemodeling.model.datatype.{EntityCollectionId, EntityId, EntityRevision}
+import org.simplemodeling.model.statemachine.{Aliveness, PostStatus}
+import org.simplemodeling.model.value.LifecycleAttributes
 import org.simplemodeling.textus.semanticintegration.runtime.{
   InformationKnowledgeEngineProvider,
   SemanticIntegrationRuntime
@@ -28,7 +31,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 /*
  * @since   May. 20, 2026
  *  version Jul. 30, 2026
- * @version Sep.  1, 2026
+ * @version Sep.  4, 2026
  * @author  ASAMI, Tomoharu
  */
 final class InformationKnowledgeEngineProviderSpec
@@ -51,7 +54,7 @@ final class InformationKnowledgeEngineProviderSpec
       ).TAKE
 
       Then("the candidate retains distinct RDF and Knowledge identities")
-      result.candidates.map(_.label) should contain ("Alice Example")
+      result.candidates.map(_.candidateLabel) should contain ("Alice Example")
       val candidate = result.candidates.head
       candidate.binding.rdfSubject.map(_.value) shouldBe Some("person:alice")
       candidate.binding.knowledgeNodeId.map(_.print) should not be candidate.binding.rdfSubject.map(_.value)
@@ -108,29 +111,42 @@ final class InformationKnowledgeEngineProviderSpec
     ))
 
   private def _paper_information(): Information =
-    Information(
-      id = EntityId(
+    {
+      val updatedat = Instant.parse("2026-07-16T00:00:00Z")
+      Information.Builder()
+        .withId(EntityId(
         major = "textus",
         minor = "semantic_integration",
         collection = EntityCollectionId("textus", "semantic_integration", "information"),
         timestamp = Some(Instant.parse("2026-07-16T00:00:00Z")),
         entropy = Some("paper_1")
-      ),
-      domain = "paper",
-      rawData = Record.data(
+        ))
+        .withRevision(EntityRevision.INITIAL)
+        .withLifecycleAttributes(LifecycleAttributes(
+          updatedat,
+          updatedat,
+          Identifier("system"),
+          Identifier("system"),
+          PostStatus.default,
+          Aliveness.default
+        ))
+        .withDomain("paper")
+        .withRawData(Record.data(
         "title" -> "Knowledge Import",
         "authors" -> "Alice Example",
         "publicationIdentity" -> "doi:10.0000/example",
         "venue" -> "CNCF Notes",
         "abstract" -> "Knowledge import connects InformationSpace to KnowledgeSpace."
-      ),
-      workingData = Record.data(
+        ))
+        .withWorkingData(Record.data(
         "title" -> "Knowledge Import",
         "authors" -> "Alice Example",
         "publicationIdentity" -> "doi:10.0000/example",
         "venue" -> "CNCF Notes",
         "abstract" -> "Knowledge import connects InformationSpace to KnowledgeSpace."
-      ),
-      updatedAt = Instant.parse("2026-07-16T00:00:00Z")
-    )
+        ))
+        .withState(InformationLifecycleState.imported)
+        .buildC()
+        .TAKE
+    }
 }

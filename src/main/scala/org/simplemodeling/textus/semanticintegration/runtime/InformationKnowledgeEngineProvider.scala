@@ -3,19 +3,21 @@ package org.simplemodeling.textus.semanticintegration.runtime
 import org.goldenport.Consequence
 import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.information.{
-  Information,
   InformationAuthorityResolutionRequest,
   InformationAuthorityResolutionResult,
-  InformationBindingStatus,
-  InformationIdentityBinding,
   InformationPublicationRequest,
   InformationPublicationResult,
-  InformationPublicationState,
-  InformationPublicationStatus,
-  InformationResolutionCandidate,
   InformationToKnowledgeProjection,
   KnowledgeEngineProvider,
   PaperInformation
+}
+import org.goldenport.cncf.information.entity.Information
+import org.goldenport.cncf.information.value.{
+  InformationBindingStatus,
+  InformationIdentityBinding,
+  InformationPublicationState,
+  InformationPublicationStatus,
+  InformationResolutionCandidate
 }
 import org.goldenport.cncf.knowledge.{
   ExternalKnowledgeIdentifier,
@@ -27,7 +29,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.RdfConcept
 
 /*
  * @since   May. 20, 2026
- * @version Jul. 30, 2026
+ *  version Jul. 30, 2026
+ * @version Sep.  4, 2026
  * @author  ASAMI, Tomoharu
  */
 final class InformationKnowledgeEngineProvider(
@@ -49,7 +52,7 @@ final class InformationKnowledgeEngineProvider(
     request: InformationPublicationRequest
   ): Consequence[InformationPublicationResult] = {
     val information = request.information
-    val paper = PaperInformation.from(information.data)
+    val paper = PaperInformation.from(information.workingData)
     val sourceid = s"information-${information.id.print}"
     val documentid = Some(s"${sourceid}-document")
     val source = SemanticSource(
@@ -111,6 +114,7 @@ final class InformationKnowledgeEngineProvider(
     val binding = InformationIdentityBinding(
       rdfSubject = Some(RdfNodeName(concept.id)),
       externalIdentifiers = Vector(ExternalKnowledgeIdentifier("textus.sie.rdf", concept.id, concept.entityType)),
+      entityBindings = Vector.empty,
       knowledgeNodeId = Some(KnowledgeNodeId(s"rdf-${_safe_id(concept.id)}")),
       authority = Some("textus-sie"),
       confidence = Some(1.0),
@@ -122,7 +126,8 @@ final class InformationKnowledgeEngineProvider(
       candidateLabel = concept.label,
       binding = binding,
       confidence = Some(1.0),
-      evidence = concept.description.orElse(concept.metadata)
+      evidence = concept.description.orElse(concept.metadata),
+      selected = false
     )
   }
 
