@@ -31,7 +31,7 @@ import org.simplemodeling.textus.semanticintegration.runtime.spi.{
 /*
  * @since   May. 20, 2026
  *  version Jul. 30, 2026
- * @version Sep.  4, 2026
+ * @version Sep.  5, 2026
  * @author  ASAMI, Tomoharu
  */
 final class InformationKnowledgeEngineProviderSpec
@@ -93,7 +93,9 @@ final class InformationKnowledgeEngineProviderSpec
 
       Then("the snapshot contains semantic values and CNCF provenance only")
       snapshot.nodes.map(_.presentation.defaultLabel) should contain (Some("Knowledge Import"))
+      snapshot.nodes.map(_.presentation.defaultLabel) should not contain Some("Raw Provider Payload")
       snapshot.facts.map(_.value) should contain (Some("Knowledge Import"))
+      snapshot.facts.map(_.value) should not contain Some("Raw Provider Payload")
       snapshot.frames.head.origin.provider shouldBe Some("cncf-information")
     }
   }
@@ -132,7 +134,7 @@ final class InformationKnowledgeEngineProviderSpec
         ))
         .withDomain("paper")
         .withRawData(Record.data(
-        "title" -> "Knowledge Import",
+        "title" -> "Raw Provider Payload",
         "authors" -> "Alice Example",
         "publicationIdentity" -> "doi:10.0000/example",
         "venue" -> "CNCF Notes",

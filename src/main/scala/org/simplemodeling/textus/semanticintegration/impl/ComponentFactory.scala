@@ -10,11 +10,11 @@ import org.goldenport.cncf.context.ExecutionContext
 import org.goldenport.cncf.information.{
   InformationAuthorityResolutionRequest,
   InformationPublicationResult,
-  InformationPublicationStatus,
   InformationPublicationRequest,
   InformationSpace
 }
 import org.goldenport.cncf.information.entity.Information
+import org.goldenport.cncf.information.value.InformationPublicationStatus
 import org.goldenport.cncf.knowledge.{KnowledgeRecordCodec, KnowledgeWorkingSet, KnowledgeWorkingSetSnapshot}
 import org.goldenport.cncf.servicecontainer.ServiceContainerDiagnostics
 import org.goldenport.cncf.subsystem.Subsystem
@@ -77,7 +77,7 @@ import org.simplemodeling.textus.scraper.api.TextusScraperApi
  * @since   May. 15, 2026
  *  version Jun. 28, 2026
  *  version Jul. 30, 2026
- * @version Sep.  4, 2026
+ * @version Sep.  5, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ComponentFactory private[semanticintegration] (
