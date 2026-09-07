@@ -33,7 +33,7 @@ import org.simplemodeling.textus.scraper.value.{FetchPageRequest, FetchPageResul
  *  version Jun. 28, 2026
  *  version Jul. 21, 2026
  *  version Aug.  8, 2026
- * @version Sep.  1, 2026
+ * @version Sep.  7, 2026
  * @author  ASAMI, Tomoharu
  */
 class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVocabulary {
@@ -1451,7 +1451,12 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         Given("a paper import request with KnowledgeSpace registration disabled")
         val factory = new impl.ComponentFactory()
-        val component = SemanticIntegrationEngineComponent()
+        val component = factory.create(
+          ComponentCreate(
+            DefaultSubsystemFactory.default(Some("server")),
+            ComponentOrigin.Repository("sie-paper-flow-disabled")
+          )
+        ).primary
         val action = PaperFlowRequest.unsafeForTest(
           null,
           Record.dataAuto(
@@ -1475,10 +1480,14 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         val response = factory.InformationImport
           .createRunPaperFlowActionCall(core, action)
           .execute()
-          .toOption
-          .get
+        Then("the paper flow succeeds")
+        withClue(response.display) {
+          response.isSuccess shouldBe true
+        }
         val record =
-          response.asInstanceOf[OperationResponse.RecordResponse].record
+          response.toOption
+            .get
+            .asInstanceOf[OperationResponse.RecordResponse].record
 
         Then("it publishes InformationSpace data without registering a KnowledgeFrame")
         record should have_published_information
@@ -1495,7 +1504,12 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
 
         Given("a paper import request with default KnowledgeSpace registration")
         val factory = new impl.ComponentFactory()
-        val component = SemanticIntegrationEngineComponent()
+        val component = factory.create(
+          ComponentCreate(
+            DefaultSubsystemFactory.default(Some("server")),
+            ComponentOrigin.Repository("sie-paper-flow-default")
+          )
+        ).primary
         val action = PaperFlowRequest.unsafeForTest(
           null,
           Record.dataAuto(
@@ -1517,10 +1531,14 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
         val response = factory.InformationImport
           .createRunPaperFlowActionCall(core, action)
           .execute()
-          .toOption
-          .get
+        Then("the paper flow succeeds")
+        withClue(response.display) {
+          response.isSuccess shouldBe true
+        }
         val record =
-          response.asInstanceOf[OperationResponse.RecordResponse].record
+          response.toOption
+            .get
+            .asInstanceOf[OperationResponse.RecordResponse].record
 
         Then("it stores the published KnowledgeSpace snapshot")
         record should have_published_information

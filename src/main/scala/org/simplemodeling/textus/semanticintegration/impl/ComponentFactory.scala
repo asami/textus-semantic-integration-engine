@@ -77,7 +77,7 @@ import org.simplemodeling.textus.scraper.api.TextusScraperApi
  * @since   May. 15, 2026
  *  version Jun. 28, 2026
  *  version Jul. 30, 2026
- * @version Sep.  5, 2026
+ * @version Sep.  7, 2026
  * @author  ASAMI, Tomoharu
  */
 final class ComponentFactory private[semanticintegration] (
@@ -1012,16 +1012,15 @@ final class ComponentFactory private[semanticintegration] (
               )
               validated <- information.validateInformation(imported.id)
               selectedcount <- _resolve_paper_candidate(provider, information, validated, action.record)
-              ready <- information.validateInformation(validated.id)
-              confirmed <- information.confirmInformation(ready.id)
+              confirmed <- information.confirmInformation(validated.id)
               publication <- _publish_information(provider, information, confirmed)
               publicationstate <- _record_publication_result(component, action.record, information, confirmed, publication)
             } yield {
-              val finalInformation = information.getInformation(confirmed.id).getOrElse(confirmed)
+              val finalinformation = information.getInformation(confirmed.id).getOrElse(confirmed)
               OperationResponse(Record.dataAuto(
-                "informationId" -> finalInformation.id.print,
+                "informationId" -> finalinformation.id.print,
                 "publicationKey" -> publicationstate._2.publicationKey,
-                "informationState" -> finalInformation.state.label,
+                "informationState" -> finalinformation.state.label,
                 "publicationState" -> publicationstate._2.state.label,
                 "selectedCandidateCount" -> selectedcount,
                 "knowledgeFrameId" -> publicationstate._2.knowledgeFrameId.map(_.print),
