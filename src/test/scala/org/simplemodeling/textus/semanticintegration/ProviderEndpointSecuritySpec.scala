@@ -151,7 +151,10 @@ final class ProviderEndpointSecuritySpec
         try {
           When("SIE executes the provider request through the CNCF HTTP DSL")
           val port = server.getAddress.getPort
-          val response = SemanticHttp.get(s"http://127.0.0.1:$port/provider").TAKE
+          val origin = s"http://127.0.0.1:$port"
+          val response = ProviderHttpTestSupport.loopback(Vector(origin), Vector("GET")) { context =>
+            SemanticHttp.get(s"$origin/provider", executioncontext = Some(context)).TAKE
+          }
 
           Then("the redirect remains explicit and no unvalidated target request occurs")
           response.statusCode shouldBe 307

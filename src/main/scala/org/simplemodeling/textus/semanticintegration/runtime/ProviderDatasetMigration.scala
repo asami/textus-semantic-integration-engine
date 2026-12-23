@@ -2,6 +2,7 @@ package org.simplemodeling.textus.semanticintegration.runtime
 
 import org.goldenport.Consequence
 import org.simplemodeling.textus.semanticintegration.runtime.spi.{
+  ProviderInvocation,
   RdfDataset,
   VectorDataset
 }
@@ -42,14 +43,30 @@ object ProviderDatasetMigration {
     runtime: SemanticIntegrationRuntime,
     plan: ProviderDatasetMigrationPlan
   ): Consequence[ProviderDatasetMigrationResult] =
+    _rebuild_and_verify(runtime, plan, None)
+
+  private[semanticintegration] def rebuildAndVerify(
+    runtime: SemanticIntegrationRuntime,
+    plan: ProviderDatasetMigrationPlan,
+    invocation: ProviderInvocation
+  ): Consequence[ProviderDatasetMigrationResult] =
+    _rebuild_and_verify(runtime, plan, Some(invocation))
+
+  private def _rebuild_and_verify(
+    runtime: SemanticIntegrationRuntime,
+    plan: ProviderDatasetMigrationPlan,
+    invocation: Option[ProviderInvocation]
+  ): Consequence[ProviderDatasetMigrationResult] =
     _validate(plan).flatMap { validplan =>
-      ProviderDatasetLifecycle.replace(
-        runtime,
-        validplan.rdfDataset,
-        validplan.vectorDataset
-      ).map { publication =>
+      val replacement = invocation match {
+        case Some(call) =>
+          ProviderDatasetLifecycle.replace(runtime, call, validplan.rdfDataset, validplan.vectorDataset)
+        case None =>
+          ProviderDatasetLifecycle.replace(runtime, validplan.rdfDataset, validplan.vectorDataset)
+      }
+      replacement.map { publication =>
         if (publication.isComplete)
-          _verify(runtime, validplan, publication)
+          _verify(runtime, validplan, publication, invocation)
         else
           ProviderDatasetMigrationResult(
             validplan.datasetId,
@@ -97,10 +114,15 @@ object ProviderDatasetMigration {
   private def _verify(
     runtime: SemanticIntegrationRuntime,
     plan: ProviderDatasetMigrationPlan,
-    publication: ProviderDatasetLifecycleResult
+    publication: ProviderDatasetLifecycleResult,
+    invocation: Option[ProviderInvocation]
   ): ProviderDatasetMigrationResult = {
-    val rdfresult = runtime.inspectRdfDataset(plan.datasetId)
-    val vectorresult = runtime.inspectVectorDataset(plan.datasetId)
+    val rdfresult = invocation.fold(runtime.inspectRdfDataset(plan.datasetId))(
+      runtime.inspectRdfDataset(_, plan.datasetId)
+    )
+    val vectorresult = invocation.fold(runtime.inspectVectorDataset(plan.datasetId))(
+      runtime.inspectVectorDataset(_, plan.datasetId)
+    )
     val observedrdfids = rdfresult.toOption
       .toVector
       .flatMap(_.recordIds)

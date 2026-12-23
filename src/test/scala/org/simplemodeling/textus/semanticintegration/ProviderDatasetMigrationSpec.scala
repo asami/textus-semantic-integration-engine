@@ -77,11 +77,14 @@ final class ProviderDatasetMigrationSpec
       "reports a missing provider identity after replacement" in {
         Given("HTTP-shaped providers whose Vector read-back omits the expected document")
         val servers = _provider_servers(Vector.empty)
-        try {
+        try ProviderHttpTestSupport.loopback(
+          Vector(servers.rdfEndpoint, servers.vectorEndpoint), Vector("GET", "POST")
+        ) { context =>
+          val invocation = ProviderHttpTestSupport.invocation(context)
           val runtime = _external_runtime(servers)
 
           When("the normalized generation is replaced and read back")
-          val result = ProviderDatasetMigration.rebuildAndVerify(runtime, _plan()).TAKE
+          val result = ProviderDatasetMigration.rebuildAndVerify(runtime, _plan(), invocation).TAKE
 
           Then("publication is preserved but verification fails explicitly")
           result.publication.isComplete shouldBe true
@@ -95,11 +98,14 @@ final class ProviderDatasetMigrationSpec
       "preserves one dataset ID across Fuseki and a staged Chroma collection" in {
         Given("HTTP-shaped Fuseki and Chroma targets with representative read-back evidence")
         val servers = _provider_servers(Vector(VECTOR_DOCUMENT_ID))
-        try {
+        try ProviderHttpTestSupport.loopback(
+          Vector(servers.rdfEndpoint, servers.vectorEndpoint), Vector("GET", "POST")
+        ) { context =>
+          val invocation = ProviderHttpTestSupport.invocation(context)
           val runtime = _external_runtime(servers)
 
           When("the canonical source is rebuilt and verified through both provider SPIs")
-          val result = ProviderDatasetMigration.rebuildAndVerify(runtime, _plan()).TAKE
+          val result = ProviderDatasetMigration.rebuildAndVerify(runtime, _plan(), invocation).TAKE
 
           Then("the named graph, exact inventories, and staged collection agree")
           result.isVerified shouldBe true

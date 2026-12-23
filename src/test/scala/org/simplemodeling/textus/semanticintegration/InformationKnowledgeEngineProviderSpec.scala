@@ -116,13 +116,13 @@ final class InformationKnowledgeEngineProviderSpec
     {
       val updatedat = Instant.parse("2026-07-16T00:00:00Z")
       Information.Builder()
-        .withId(EntityId(
-        major = "textus",
-        minor = "semantic_integration",
-        collection = EntityCollectionId("textus", "semantic_integration", "information"),
-        timestamp = Some(Instant.parse("2026-07-16T00:00:00Z")),
-        entropy = Some("paper_1")
-        ))
+        .withId(EntityId.restore(
+          major = "textus",
+          minor = "semantic_integration",
+          collection = EntityCollectionId("textus", "semantic_integration", "information"),
+          timestamp = updatedat,
+          entropy = "paper_1"
+        ).TAKE)
         .withRevision(EntityRevision.INITIAL)
         .withLifecycleAttributes(LifecycleAttributes(
           updatedat,

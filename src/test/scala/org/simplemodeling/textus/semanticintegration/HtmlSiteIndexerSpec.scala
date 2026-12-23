@@ -77,12 +77,14 @@ class HtmlSiteIndexerSpec extends AnyWordSpec with GivenWhenThen with SieSpecVoc
 
         try {
           When("the optional HTML indexing command is invoked explicitly")
-          val result = HtmlSiteIndexer.index(runtime, HtmlSiteIndexConfig(
-            siteJsonldUrl = s"$endpoint/site.jsonld",
-            datasetId = datasetid,
-            pageLimit = 10,
-            timeoutSeconds = 2
-          ), ExecutionContext.create(), scraper).TAKE
+          val result = ProviderHttpTestSupport.loopback(Vector(endpoint), Vector("GET")) { context =>
+            HtmlSiteIndexer.index_controlled(runtime, HtmlSiteIndexConfig(
+              siteJsonldUrl = s"$endpoint/site.jsonld",
+              datasetId = datasetid,
+              pageLimit = 10,
+              timeoutSeconds = 2
+            ), ProviderHttpTestSupport.invocation(context), scraper).TAKE
+          }
           val query = runtime.query("semantic runtime", Some(datasetid), Some(10)).TAKE
 
           Then("only distinct local HTML documents replace the source-owned Vector dataset")

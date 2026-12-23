@@ -1,15 +1,18 @@
 package org.simplemodeling.textus.semanticintegration
 
-import cats.~>
-import org.goldenport.Consequence
 import org.goldenport.cncf.action.ActionCall
-import org.goldenport.cncf.context.{ExecutionContext, RuntimeContext}
-import org.goldenport.cncf.http.HttpDriverFactory
+import org.goldenport.cncf.context.ExecutionContext
+import org.goldenport.cncf.validation.ValidationDeclarationProvider
+import org.goldenport.cncf.validation.ValidationMetadataV1.Declaration
+import org.goldenport.cncf.validation.annotation.ValidationSpecification
+import org.goldenport.cncf.workflow.WorkflowProtocolV1.{
+  CapabilityRequirement, ExecutionRequirement, ReasoningLevel, RiskLevel
+}
 import org.goldenport.cncf.testutil.RuntimeBindingAdmissionFixture
-import org.goldenport.cncf.unitofwork.{UnitOfWork, UnitOfWorkInterpreter, UnitOfWorkOp}
 import org.goldenport.protocol.operation.OperationResponse
 import org.goldenport.record.Record
 import org.scalatest.GivenWhenThen
+import org.scalatest.tags.Slow
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineComponent.{
@@ -17,6 +20,19 @@ import org.simplemodeling.textus.semanticintegration.SemanticIntegrationEngineCo
   SemanticRetrievalService
 }
 import org.simplemodeling.textus.semanticintegration.runtime.SemanticRuntimeConfig
+import org.simplemodeling.textus.semanticintegration.runtime.spi.ProviderEndpointSecurityPolicy
+
+/** EXTERNAL_SERVICE requires a reachable Fuseki dataset and a Chroma collection. */
+final class KnowledgeFederationExternalServiceDeclaration extends ValidationDeclarationProvider {
+  def declaration: Declaration = Declaration(
+    executionRequirement = Some(ExecutionRequirement(
+      capabilities = Vector(CapabilityRequirement("external-service")),
+      risk = RiskLevel("standard"),
+      reasoning = ReasoningLevel.Routine,
+      reviewRequired = false
+    ))
+  )
+}
 
 /*
  * @since   Jul. 21, 2026
@@ -24,6 +40,8 @@ import org.simplemodeling.textus.semanticintegration.runtime.SemanticRuntimeConf
  * @version Aug.  8, 2026
  * @author  ASAMI, Tomoharu
  */
+@Slow
+@ValidationSpecification(declaration = classOf[KnowledgeFederationExternalServiceDeclaration])
 final class KnowledgeFederationProviderBackedSpec
   extends AnyWordSpec
   with Matchers
@@ -54,55 +72,63 @@ final class KnowledgeFederationProviderBackedSpec
           "phase6-federation"
         )
       )
-      val execution = new HttpExecution().context
-      val component = SemanticIntegrationEngineComponent()
-      val initialfactory = new impl.ComponentFactory(config)
+      val policy = ProviderEndpointSecurityPolicy.forConfiguredEndpoints(
+        Vector(config.fusekiEndpoint, config.chromaEndpoint)
+      ).TAKE
+      val origins = Vector(
+        policy.validate(config.fusekiEndpoint, "Fuseki").TAKE.origin,
+        policy.validate(config.chromaEndpoint, "Chroma").TAKE.origin
+      )
+      ProviderHttpTestSupport.admitted(origins, Vector("GET", "POST")) { execution =>
+        val component = SemanticIntegrationEngineComponent()
+        val initialfactory = new impl.ComponentFactory(config)
 
-      _remove(initialfactory, component, execution)
-      try {
-        When("a non-BoK source generation is published through the generated service")
-        val replaced = _replace(initialfactory, component, execution)
+        _remove(initialfactory, component, execution)
+        try {
+          When("a non-BoK source generation is published through the generated service")
+          val replaced = _replace(initialfactory, component, execution)
 
-        Then("the public result describes logical state without provider protocol details")
-        replaced.getString("state") shouldBe Some("complete")
-        replaced.getInt("documentCount") shouldBe Some(1)
-        replaced.getInt("assertionCount") shouldBe Some(1)
-        replaced.getInt("evidenceCount") shouldBe Some(1)
-        replaced.getString("rdfStatus") shouldBe Some("ready")
-        replaced.getString("vectorStatus") shouldBe Some("ready")
+          Then("the public result describes logical state without provider protocol details")
+          replaced.getString("state") shouldBe Some("complete")
+          replaced.getInt("documentCount") shouldBe Some(1)
+          replaced.getInt("assertionCount") shouldBe Some(1)
+          replaced.getInt("evidenceCount") shouldBe Some(1)
+          replaced.getString("rdfStatus") shouldBe Some("ready")
+          replaced.getString("vectorStatus") shouldBe Some("ready")
 
-        When("a fresh component runtime inspects and retrieves the persisted generation")
-        val restartedfactory = new impl.ComponentFactory(config)
-        val inspected = _inspect(restartedfactory, component, execution)
-        val queried = _query(restartedfactory, component, execution)
-        val explained = _explain(restartedfactory, component, execution)
-        val status = _status(restartedfactory, component, execution)
+          When("a fresh component runtime inspects and retrieves the persisted generation")
+          val restartedfactory = new impl.ComponentFactory(config)
+          val inspected = _inspect(restartedfactory, component, execution)
+          val queried = _query(restartedfactory, component, execution)
+          val explained = _explain(restartedfactory, component, execution)
+          val status = _status(restartedfactory, component, execution)
 
-        Then("the same generic identities evidence and health are observable after restart")
-        inspected.getString("state") shouldBe Some("complete")
-        inspected.getString("generation") shouldBe Some("generation-1")
-        _results(queried) should have size 1
-        _results(queried).head.getString("sourceId") shouldBe Some(_source_id)
-        _results(queried).head.getString("metadata").get should include(
-          "https://example.com/provider-backed-federation"
-        )
-        _results(explained) should not be empty
-        _results(explained).head.getString("text").get should include(_entity_id)
-        status.getString("overall") shouldBe Some("healthy")
+          Then("the same generic identities evidence and health are observable after restart")
+          inspected.getString("state") shouldBe Some("complete")
+          inspected.getString("generation") shouldBe Some("generation-1")
+          _results(queried) should have size 1
+          _results(queried).head.getString("sourceId") shouldBe Some(_source_id)
+          _results(queried).head.getString("metadata").get should include(
+            "https://example.com/provider-backed-federation"
+          )
+          _results(explained) should not be empty
+          _results(explained).head.getString("text").get should include(_entity_id)
+          status.getString("overall") shouldBe Some("healthy")
 
-        When("the vector rebuild runs and the source-owned generation is removed")
-        val rebuilt = _rebuild(restartedfactory, component, execution)
-        val queriedafterrebuild = _query(restartedfactory, component, execution)
-        val removed = _remove(restartedfactory, component, execution)
-        val absent = _inspect(new impl.ComponentFactory(config), component, execution)
+          When("the vector rebuild runs and the source-owned generation is removed")
+          val rebuilt = _rebuild(restartedfactory, component, execution)
+          val queriedafterrebuild = _query(restartedfactory, component, execution)
+          val removed = _remove(restartedfactory, component, execution)
+          val absent = _inspect(new impl.ComponentFactory(config), component, execution)
 
-        Then("rebuild preserves the federation dataset and removal clears both projections")
-        rebuilt.getString("status") shouldBe Some("completed")
-        _results(queriedafterrebuild) should have size 1
-        removed.getString("state") shouldBe Some("complete")
-        absent.getString("state") shouldBe Some("absent")
-      } finally {
-        _remove(new impl.ComponentFactory(config), component, execution)
+          Then("rebuild preserves the federation dataset and removal clears both projections")
+          rebuilt.getString("status") shouldBe Some("completed")
+          _results(queriedafterrebuild) should have size 1
+          removed.getString("state") shouldBe Some("complete")
+          absent.getString("state") shouldBe Some("absent")
+        } finally {
+          _remove(new impl.ComponentFactory(config), component, execution)
+        }
       }
     }
   }
@@ -253,39 +279,4 @@ final class KnowledgeFederationProviderBackedSpec
   private def _results(record: Record): Vector[Record] =
     record.getVector("results").get.collect { case x: Record => x }
 
-  private final class HttpExecution {
-    private val _base = ExecutionContext.create()
-
-    lazy val context: ExecutionContext =
-      ExecutionContext.create(_runtime)
-
-    private lazy val _unit_of_work =
-      new UnitOfWork(context)
-
-    private lazy val _interpreter = new (UnitOfWorkOp ~> Consequence) {
-      def apply[A](operation: UnitOfWorkOp[A]): Consequence[A] =
-        new UnitOfWorkInterpreter(_unit_of_work).interpret(operation)
-    }
-
-    private lazy val _runtime = new RuntimeContext(
-      core = RuntimeContext.core(
-        name = "knowledge-federation-provider-backed-spec",
-        parent = Some(_base.scope),
-        observabilitycontext = _base.observability,
-        httpdriveroption = Some(HttpDriverFactory.default)
-      ),
-      unitOfWorkSupplier = () => _unit_of_work,
-      unitOfWorkInterpreterFn = _interpreter,
-      commitAction = unitofwork => {
-        val _ = unitofwork.commit()
-        ()
-      },
-      abortAction = unitofwork => {
-        val _ = unitofwork.rollback()
-        ()
-      },
-      disposeAction = _ => (),
-      token = "knowledge-federation-provider-backed-spec"
-    )
-  }
 }

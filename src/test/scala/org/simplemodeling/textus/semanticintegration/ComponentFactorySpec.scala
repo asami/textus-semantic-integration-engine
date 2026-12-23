@@ -375,10 +375,10 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           chromaCollection = "action-call-spec"
         )
 
-        try {
+        try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { httpcontext =>
           val factory = new impl.ComponentFactory(config)
           val component = SemanticIntegrationEngineComponent()
-          val execution = new HttpExecution().context
+          val execution = httpcontext
           RuntimeBindingAdmissionFixture.withResolvedParameters(execution, ResolvedParameters.fromFrameworkProperties(
             List(Property(
               "textus.sie.chroma.authentication.scheme",
@@ -923,10 +923,10 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
             "pageLimit" -> 10
           )
         )
-        val core = ActionCall.Core(action, new HttpExecution().context, Some(component), None)
 
-        try {
+        try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { httpcontext =>
           When("indexHtmlSite is executed explicitly")
+          val core = ActionCall.Core(action, httpcontext, Some(component), None)
           val response = factory.KnowledgeStoreAdmin
             .createIndexHtmlSiteActionCall(core, action)
             .execute()
@@ -991,7 +991,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
               _send(exchange, 404, """{"error":"not found"}""")
           }
         }
-        try {
+        try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { httpcontext =>
           val factory = new impl.ComponentFactory()
           val action = ChromaInitializationRequest.unsafeForTest(
             null,
@@ -1007,7 +1007,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           )
           val core = ActionCall.Core(
             action,
-            new HttpExecution().context,
+            httpcontext,
             Some(SemanticIntegrationEngineComponent()),
             None
           )
@@ -1078,7 +1078,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
               _send(exchange, 404, """{"error":"not found"}""")
           }
         }
-        try {
+        try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { httpcontext =>
           val factory = new impl.ComponentFactory()
           val action = ChromaInitializationRequest.unsafeForTest(
             null,
@@ -1094,7 +1094,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           )
           val core = ActionCall.Core(
             action,
-            new HttpExecution().context,
+            httpcontext,
             Some(SemanticIntegrationEngineComponent()),
             None
           )
@@ -1150,9 +1150,9 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           requests += 1
           _send(exchange, 500, """{"error":"unexpected request"}""")
         }
-        try {
+        try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { httpcontext =>
           val factory = new impl.ComponentFactory()
-          val execution = new HttpExecution().context
+          val execution = httpcontext
           RuntimeBindingAdmissionFixture.withResolvedParameters(execution, ResolvedParameters.fromFrameworkProperties(
             List(
               Property("textus.sie.chunking.default-size", "100", None),
@@ -1201,9 +1201,9 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           requests += 1
           _send(exchange, 500, """{"error":"unexpected request"}""")
         }
-        try {
+        try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { httpcontext =>
           val factory = new impl.ComponentFactory()
-          val execution = new HttpExecution().context
+          val execution = httpcontext
           RuntimeBindingAdmissionFixture.withResolvedParameters(execution, ResolvedParameters.fromFrameworkProperties(
             List(
               Property("textus.sie.chunking.default-size", "100", None),
@@ -1281,7 +1281,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
               _send(exchange, 200, """{"dataset":"ds"}""")
           }
         }
-        try {
+        try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { httpcontext =>
           val factory = new impl.ComponentFactory()
           val action = FusekiInitializationRequest.unsafeForTest(
             null,
@@ -1295,7 +1295,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           )
           val core = ActionCall.Core(
             action,
-            new HttpExecution().context,
+            httpcontext,
             Some(SemanticIntegrationEngineComponent()),
             None
           )
@@ -1352,7 +1352,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
               _send(exchange, 500, """{"error":"unexpected mutation"}""")
           }
         }
-        try {
+        try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { httpcontext =>
           val factory = new impl.ComponentFactory()
           val action = FusekiInitializationRequest.unsafeForTest(
             null,
@@ -1367,7 +1367,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           )
           val core = ActionCall.Core(
             action,
-            new HttpExecution().context,
+            httpcontext,
             Some(SemanticIntegrationEngineComponent()),
             None
           )
@@ -1399,7 +1399,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
               _send(exchange, 500, """{"error":"unexpected mutation"}""")
           }
         }
-        try {
+        try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { httpcontext =>
           val factory = new impl.ComponentFactory()
           val action = FusekiInitializationRequest.unsafeForTest(
             null,
@@ -1413,7 +1413,7 @@ class ComponentFactorySpec extends AnyWordSpec with GivenWhenThen with SieSpecVo
           )
           val core = ActionCall.Core(
             action,
-            new HttpExecution().context,
+            httpcontext,
             Some(SemanticIntegrationEngineComponent()),
             None
           )

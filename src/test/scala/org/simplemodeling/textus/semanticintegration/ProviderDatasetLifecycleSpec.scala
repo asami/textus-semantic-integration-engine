@@ -45,7 +45,8 @@ class ProviderDatasetLifecycleSpec
             _send(exchange, 404, "not found")
         }
       }
-      try {
+      try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { context =>
+        val invocation = ProviderHttpTestSupport.invocation(context)
         val provider = new FusekiRdfDbProvider(FusekiRdfDbConfig(endpoint = server.endpoint, dataset = "ds"))
         val dataset = RdfDataset(
           datasetId = "urn:textus:sie:documentation:runtime",
@@ -74,10 +75,10 @@ class ProviderDatasetLifecycleSpec
         )
 
         When("the named graph is replaced and then removed")
-        val replaced = provider.replaceDataset(dataset).TAKE
-        provider.searchConcepts("account", 5).TAKE
-        provider.explainEntity("component", "urn:textus:sie:knowledge:textus-account", 5).TAKE
-        val removed = provider.removeDataset(dataset.datasetId).TAKE
+        val replaced = provider.replaceDataset(invocation, dataset).TAKE
+        provider.searchConcepts(invocation, "account", 5).TAKE
+        provider.explainEntity(invocation, "component", "urn:textus:sie:knowledge:textus-account", 5).TAKE
+        val removed = provider.removeDataset(invocation, dataset.datasetId).TAKE
 
         Then("both mutations are observable and use source-scoped SPARQL updates")
         replaced.status shouldBe "replaced"
@@ -127,7 +128,8 @@ class ProviderDatasetLifecycleSpec
             _send(exchange, 404, "not found")
         }
       }
-      try {
+      try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { context =>
+        val invocation = ProviderHttpTestSupport.invocation(context)
         val provider = new ChromaVectorDbProvider(ChromaVectorDbConfig(
           endpoint = server.endpoint,
           collection = "simplemodeling"
@@ -146,9 +148,9 @@ class ProviderDatasetLifecycleSpec
         )
 
         When("the document set is replaced, rebuilt by source identity, and removed")
-        val replaced = provider.replaceDataset(dataset).TAKE
-        val rebuilt = provider.rebuild(Some(dataset.datasetId), Some(120), Some(0))
-        val removed = provider.removeDataset(dataset.datasetId).TAKE
+        val replaced = provider.replaceDataset(invocation, dataset).TAKE
+        val rebuilt = provider.rebuild(invocation, Some(dataset.datasetId), Some(120), Some(0))
+        val removed = provider.removeDataset(invocation, dataset.datasetId).TAKE
 
         Then("every provider operation retains the same source ownership identity")
         replaced.status shouldBe "replaced"

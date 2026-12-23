@@ -164,18 +164,19 @@ class SemanticProviderSpec
             _send(exchange, 404, "not found")
         }
       }
-      try {
+      try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { context =>
+        val invocation = ProviderHttpTestSupport.invocation(context)
         val provider = new FusekiRdfDbProvider(FusekiRdfDbConfig(endpoint = server.endpoint, dataset = "ds"))
 
         When("health, query, publication, and explanation cross the adapter")
-        provider.status(Some("summary")).readiness shouldBe "ready"
-        provider.searchConcepts("semantic", 3).map(_.map(_.label)).toOption shouldBe Some(Vector("Semantic Integration Engine"))
-        provider.publishConcept(RdfConcept("https://example.com/paper/1", "Knowledge Import", Some("paper"), Some("Paper"), None)).toOption shouldBe Some("published")
+        provider.status(invocation, Some("summary")).readiness shouldBe "ready"
+        provider.searchConcepts(invocation, "semantic", 3).map(_.map(_.label)).toOption shouldBe Some(Vector("Semantic Integration Engine"))
+        provider.publishConcept(invocation, RdfConcept("https://example.com/paper/1", "Knowledge Import", Some("paper"), Some("Paper"), None)).toOption shouldBe Some("published")
 
         Then("the expected SPARQL update and provider identity are preserved")
         updatebody should include ("INSERT+DATA")
         updatebody should include ("Knowledge+Import")
-        provider.explainEntity("Component", "https://example.com/concept/sie", 3).map(_.headOption.map(_.sourceId)).toOption shouldBe Some(Some("fuseki"))
+        provider.explainEntity(invocation, "Component", "https://example.com/concept/sie", 3).map(_.headOption.map(_.sourceId)).toOption shouldBe Some(Some("fuseki"))
       } finally {
         server.close()
       }
@@ -236,16 +237,18 @@ class SemanticProviderSpec
             _send(exchange, 404, "not found")
         }
       }
-      try {
+      try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { context =>
+        val invocation = ProviderHttpTestSupport.invocation(context)
         val provider = new ChromaVectorDbProvider(ChromaVectorDbConfig(endpoint = server.endpoint, collection = "simplemodeling"))
 
         When("the complete provider operation family is invoked")
-        provider.status(Some("summary")).readiness shouldBe "ready"
-        provider.registerSource(SemanticSource("sm", None, None, "content", None, None)).toOption shouldBe Some("registered")
+        provider.status(invocation, Some("summary")).readiness shouldBe "ready"
+        provider.registerSource(invocation, SemanticSource("sm", None, None, "content", None, None)).toOption shouldBe Some("registered")
         sourcebody should include (""""content":"content"""")
-        provider.indexDocument("sm", Some("doc-sm"), None, None, Some("content"), Some(120), Some(0), None).map(_.chunkCount).toOption shouldBe Some(1)
+        provider.indexDocument(invocation, "sm", Some("doc-sm"), None, None, Some("content"), Some(120), Some(0), None).map(_.chunkCount).toOption shouldBe Some(1)
         val indexing = SemanticIndexingParameters(120, 0, 1000, 1)
         provider.indexDocument(
+          invocation,
           "sm", Some("doc-sm"), None, None, Some("content"), indexing, None
         ).map(_.chunkCount).toOption shouldBe Some(1)
         documentbody should include("\"maximumDocumentCharacters\":1000")
@@ -257,11 +260,13 @@ class SemanticProviderSpec
         documentbody should include("\"timeoutSeconds\":30")
         documentchunkcount = 2
         provider.indexDocument(
+          invocation,
           "sm", Some("doc-sm"), None, None, Some("content"), indexing, None
         ).isSuccess shouldBe false
         documentchunkcount = 1
         val providercapacity = SemanticProviderCapacityParameters(2, 10, 3, 20)
         provider.indexDocument(
+          invocation,
           "sm",
           Some("doc-sm"),
           None,
@@ -275,6 +280,7 @@ class SemanticProviderSpec
         documentbody should include("\"maximumProviderChunks\":20")
         providerdocumentcount = 4
         provider.indexDocument(
+          invocation,
           "sm",
           Some("doc-sm"),
           None,
@@ -286,6 +292,7 @@ class SemanticProviderSpec
         ).isSuccess shouldBe false
         providerdocumentcount = 1
         provider.replaceDataset(
+          invocation,
           VectorDataset(
             "dataset-sm",
             Vector(VectorDocument("doc-sm", None, None, "content", None))
@@ -296,8 +303,9 @@ class SemanticProviderSpec
         datasetbody should include("\"maximumDocumentCharacters\":1000")
         datasetbody should include("\"maximumChunksPerDocument\":1")
         datasetbody should include("\"maximumChunksPerDataset\":10")
-        provider.search("semantic", None, Some(1)).map(_.map(_.id)).toOption shouldBe Some(Vector("chunk-1"))
+        provider.search(invocation, "semantic", None, Some(1)).map(_.map(_.id)).toOption shouldBe Some(Vector("chunk-1"))
         provider.rebuild(
+          invocation,
           None,
           indexing,
           providercapacity,
@@ -308,9 +316,9 @@ class SemanticProviderSpec
         rebuildbody should include("\"maximumChunksPerDocument\":1")
         rebuildbody should include("\"batchSize\":7")
         rebuildbody should include("\"maximumConcurrentJobs\":2")
-        provider.getRebuildStatus("job-1").status shouldBe "running"
-        provider.cancelRebuild("job-1").status shouldBe "cancelled"
-        provider.retryRebuild("job-1").jobId shouldBe "job-2"
+        provider.getRebuildStatus(invocation, "job-1").status shouldBe "running"
+        provider.cancelRebuild(invocation, "job-1").status shouldBe "cancelled"
+        provider.retryRebuild(invocation, "job-1").jobId shouldBe "job-2"
 
         Then("bounded request fields and lifecycle identities reach each endpoint")
         rebuildstatusbody should include("\"jobId\":\"job-1\"")
@@ -329,40 +337,43 @@ class SemanticProviderSpec
           model = "another-model"
         ))
       }
-      try {
+      try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { context =>
+        val invocation = ProviderHttpTestSupport.invocation(context)
         val provider = new ChromaVectorDbProvider(ChromaVectorDbConfig(
           endpoint = server.endpoint,
           collection = "simplemodeling"
         ))
 
         When("semantic search validates the provider response")
-        val result = provider.search("semantic", None, Some(1))
+        val result = provider.search(invocation, "semantic", None, Some(1))
 
         Then("the incompatible result fails closed")
         result.isSuccess shouldBe false
+        result.display should include("embedding")
       } finally {
         server.close()
       }
     }
 
-    "report unavailable when heartbeat capabilities cannot satisfy the request" in {
+    "report degraded when a reachable provider advertises incompatible heartbeat capabilities" in {
       Given("a healthy HTTP endpoint whose embedding batch maximum is too small")
       val server = _server { exchange =>
         _send(exchange, 200, EmbeddingSpecSupport.compatibleHeartbeat(
           maximumbatchsize = 64
         ))
       }
-      try {
+      try ProviderHttpTestSupport.loopback(Vector(server.endpoint), Vector("GET", "POST")) { context =>
+        val invocation = ProviderHttpTestSupport.invocation(context)
         val provider = new ChromaVectorDbProvider(ChromaVectorDbConfig(
           endpoint = server.endpoint,
           collection = "simplemodeling"
         ))
 
         When("provider readiness validates the advertised capability")
-        val status = provider.status(None)
+        val status = provider.status(invocation, None)
 
         Then("the provider is not reported ready for an incompatible contract")
-        status.readiness shouldBe "unavailable"
+        status.readiness shouldBe "degraded"
         status.error.getOrElse("") should include("heartbeat is incompatible")
       } finally {
         server.close()

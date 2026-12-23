@@ -18,11 +18,13 @@ lazy val root = project
     version := SemanticIntegrationProjectYamlBuild.version(projectIdentityEvidence.value),
     scalaVersion := SemanticIntegrationProjectYamlBuild.requiredValue(cozyProjectMetadata.value, "build.scalaVersion"),
     useCoursier := false,
+    (Test / test / testOptions) += Tests.Argument(TestFrameworks.ScalaTest, "-l", "org.scalatest.tags.Slow"),
 
     resolvers += "SimpleModeling Maven Repository" at "https://www.simplemodeling.org/repository/maven",
     libraryDependencies ++= SemanticIntegrationProjectYamlBuild.dependencies(cozyProjectMetadata.value),
 
     cozyGeneratorBackend := "cozy",
+    cozyTargetDir := (Compile / sourceManaged).value / "scala",
     cozyCarDependencies += CarDependency(
       "org.simplemodeling.textus",
       "Scraper",

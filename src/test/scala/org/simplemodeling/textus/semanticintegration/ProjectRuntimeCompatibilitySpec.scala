@@ -37,11 +37,16 @@ final class ProjectRuntimeCompatibilitySpec
       projectyaml should include("version: \"0.2.0-SNAPSHOT\"")
       projectyaml should include("scalaVersion: \"3.3.8\"")
       projectyaml should include("cozyVersion: \"0.3.3-SNAPSHOT\"")
-      projectyaml should include("org.goldenport::goldenport-cncf:0.5.3-SNAPSHOT")
+      val compileCoordinate = """(?m)^      - "org\.goldenport::goldenport-cncf:([^"]+)"$""".r
+      val compileVersion = compileCoordinate.findFirstMatchIn(projectyaml).map(_.group(1))
+        .getOrElse(fail("Missing CNCF compile dependency"))
 
       And("the declared CNCF runtime range remains distinct from the compile selection")
-      projectyaml should include("minimum: \"0.5.3-SNAPSHOT\"")
-      projectyaml should include("- \"0.5.3-SNAPSHOT\"")
+      val runtimeCncf = projectyaml.linesIterator.dropWhile(_ != "      cncf:").drop(1)
+        .takeWhile(_.startsWith("        ")).toVector
+      runtimeCncf should contain(s"""        minimum: "$compileVersion"""")
+      runtimeCncf should contain("        tested:")
+      runtimeCncf.dropWhile(_ != "        tested:").drop(1) should contain(s"""          - "$compileVersion"""")
 
       And("HTML interpretation is delegated to the Textus Scraper component API")
       projectyaml should not include "org.jsoup:jsoup"
