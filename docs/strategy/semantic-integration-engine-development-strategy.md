@@ -304,6 +304,34 @@ Phase 6 or delay unrelated release work.
 - `docs/phase/phase-7.md`
 - `docs/phase/phase-7-checklist.md`
 
+### Phase 8: IdeaSpace Construction and Search
+
+**Goal**
+Join the Ideas that their owners pass to SIE into one versioned IdeaSpace and
+make it searchable, so that `textus-fact-lens` can build its FactSpace.
+
+**Scope**
+- receive Ideas for terms from `textus-bok`, and for Information and declared
+  Entities from CNCF;
+- match across sources, version the joined result and provide snapshots;
+- search by meaning and connect RDF information to derive new Facts, with
+  derived content kept apart from recorded content;
+- implement the IdeaSpace SPI that CNCF defines.
+
+**Non-goals**
+- using the Rule Engine, or holding a FactSpace or a FactScene;
+- per-user permission decisions;
+- a dependency on `textus-bok`.
+
+**Status**
+Planned. It waits for CNCF Phase 114 Stage 3. It does not depend on Phase 7 and
+does not change the current priority.
+
+**Artifact**
+- `docs/phase/phase-8.md`
+- `docs/phase/phase-8-checklist.md`
+- `docs/notes/idea-space.md`
+
 ## Current Priority
 
 Phase 6 is complete. SIE's BoK-specific surface has been removed after parity
