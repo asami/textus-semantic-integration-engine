@@ -6,13 +6,16 @@ Plan: [Phase 8](../phase/phase-8.md)\
 Rationale: [Why SIE builds the IdeaSpace](../journal/2026/12/2026-12-25-idea-space-direction.md)
 
 This note describes what SIE does in the architecture centered on Ideas, and
-which parts of SIE 0.2.0 it can build on. Statements marked *proposal* or
+which parts of SIE 0.2.0 it can build on. SIE is the middle of three stages: people
+confirm Information in `textus-knowledge-workbench`, SIE joins Ideas, and
+`textus-fact-lens` provides Facts. Statements marked *proposal* or
 *open* are not decided.
 
 ## Terms
 
 | Term | Meaning | Who makes it |
 | --- | --- | --- |
+| Information | Knowledge that a person has confirmed and registered through the Workbench. CNCF stores it. | `textus-knowledge-workbench` |
 | Idea | The common abstraction over a BoK term, an Entity and an Information record. It is a projection; the source stays authoritative. | The owner of the source |
 | IdeaSpace | The whole of the Ideas after they are joined. | SIE |
 | Fact | The basic unit of meaning that the Rule Engine handles: an object, or a term/predicate/term triple. | `textus-fact-lens` |
