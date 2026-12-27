@@ -9,7 +9,7 @@ existence separately from CBD usage detail.
 
 ## Source Baseline
 
-The initial local baseline is the generated KnowledgeHub site. Its
+The initial local baseline is a generated Cozy BoK site. Its
 `cncf.knowledge-source.v1` manifest must contain:
 
 - at least two glossary terms;
