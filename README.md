@@ -5,6 +5,19 @@ knowledge-grounded retrieval. It is the CAR version of the former standalone
 Semantic Integration Engine, with the component boundary defined in CML and the
 current executable behavior supplied by handwritten Scala runtime code.
 
+## Position
+
+Textus has three stages: Information, Idea and Fact. SIE covers the middle one.
+
+| Stage | Component |
+| --- | --- |
+| Information: knowledge that a person has confirmed and registered | Textus Knowledge Workbench |
+| Idea: the abstraction over Information, terms in a Body of Knowledge (BoK) and Entities, joined in the IdeaSpace | SIE |
+| Fact: the unit of meaning for rules and generative AI | [Textus Fact Lens](https://github.com/asami/textus-fact-lens) |
+
+Building and searching the IdeaSpace is planned and not implemented. The current version
+provides the retrieval services described below.
+
 Component:
 - artifact: `textus-semantic-integration-engine`
 - package: `org.simplemodeling.textus.semanticintegration`
