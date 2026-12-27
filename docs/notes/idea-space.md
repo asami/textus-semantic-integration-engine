@@ -88,6 +88,10 @@ Proposals:
 
 The state of an Idea is one of these conditions. The owner sees a need both for using Ideas
 for Information before their meaning is approved and for not using them (2026-12-27).
+**Decided** (2026-12-28 JST): an Idea before approval holds only the content of the
+registered Information. A candidate for its meaning that no person has confirmed never
+enters the IdeaSpace as part of it.
+
 Proposal, shared with goldenport-cncf PR 8:
 
 - CNCF passes a basic Idea when Information is registered, and a new version when a person
@@ -113,8 +117,7 @@ candidate changes nothing in the IdeaSpace.
 
 Today `proposeSemantics` in the Workbench does this in a simple form: it finds a valid ISBN
 in the text. This comes from reading its source at `41056be`. Open points are how the
-Workbench reaches SIE, directly or through CNCF, where a proposal is validated, and whether
-Ideas before approval may include candidates that no person has confirmed.
+Workbench reaches SIE, directly or through CNCF, and where a proposal is validated.
 
 ## Starting point in SIE 0.2.0
 
@@ -152,7 +155,6 @@ open.
 | Operations and names of the SPI, and the form of a snapshot | CNCF P114-11 |
 | Whether the proposal on Ideas before and after approval of their meaning is accepted | The owner, CNCF P114-11.h |
 | How proposals of a meaning are requested, and where they are validated | CNCF P114-11.h, with the Workbench plan |
-| Whether Ideas before approval may include candidates that no person has confirmed | The owner |
 | Whether RDF derivation is a separate operation | CNCF P114-11 |
 | How an owner passes changes: a full set, or differences | CNCF P114-11, `textus-bok` Phase 11 |
 | Whether existing federation datasets and Ideas share storage | SIE Phase 8 |
