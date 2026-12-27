@@ -37,6 +37,7 @@ information, so that `textus-fact-lens` can build its FactSpace.
   indexes.
 - Search by meaning, connect RDF information, and return derived content apart
   from recorded content, with its premises.
+- Propose candidates for the meaning of Information, for a person to decide on.
 - Implement the CNCF IdeaSpace SPI and pass its contract tests.
 
 ## Non-Goals

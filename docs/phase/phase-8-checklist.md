@@ -18,6 +18,8 @@ phase=[Phase 8](phase-8.md)
   rejection of an invalid set.
 - [ ] The state of an Idea before and after approval of its meaning specified, with the
   default of a search and a snapshot, as accepted in CNCF P114-11.h.
+- [ ] Proposals of a meaning for Information specified: input, grounds, outcome, and the
+  caller.
 - [ ] Matching specified, including which evidence confirms a match and when it
   stays a candidate.
 - [ ] Version, snapshot, retention and failure behavior specified.
@@ -34,6 +36,8 @@ phase=[Phase 8](phase-8.md)
 - [ ] A withdrawal removes the Idea and every match that depends on it.
 - [ ] A confirmed match and a candidate are distinguishable, and each source
   identifier is preserved.
+- [ ] A proposal of a meaning names its source versions and grounds, reports ambiguous and
+  unknown results, and changes no Idea.
 - [ ] A failed or partial build leaves the previous complete version in use, and
   the status reports the failure.
 

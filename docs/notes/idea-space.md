@@ -55,6 +55,9 @@ Decided:
 - SIE has the function that connects RDF information and derives the basis of
   new Facts from it. `textus-fact-lens` uses it when it builds the FactSpace.
 - CNCF connects to SIE through an SPI that CNCF defines.
+- SIE proposes candidates for the meaning of Information (2026-12-27). A person decides in
+  `textus-knowledge-workbench`, and CNCF makes the Idea. SIE neither approves a meaning nor
+  makes an Idea for Information.
 
 Proposals:
 
@@ -100,6 +103,19 @@ Proposal, shared with goldenport-cncf PR 8:
 Items 3 to 5 are proposals for how the decided responsibilities work. Whether
 item 5 is part of search or an operation of its own is open.
 
+## Proposing a meaning for Information
+
+Before an Idea carries an approved meaning, a person needs candidates: what the Information
+describes, and which terms and Entities it refers to. The IdeaSpace holds what is needed to
+find them. *Proposal:* a candidate names the version of the Information and of the IdeaSpace
+it was made from, its grounds, and whether it is known, ambiguous or unknown. Making a
+candidate changes nothing in the IdeaSpace.
+
+Today `proposeSemantics` in the Workbench does this in a simple form: it finds a valid ISBN
+in the text. This comes from reading its source at `41056be`. Open points are how the
+Workbench reaches SIE, directly or through CNCF, where a proposal is validated, and whether
+Ideas before approval may include candidates that no person has confirmed.
+
 ## Starting point in SIE 0.2.0
 
 These findings come from reading the source at `984d8a4`. Nothing was run.
@@ -135,6 +151,8 @@ open.
 | --- | --- |
 | Operations and names of the SPI, and the form of a snapshot | CNCF P114-11 |
 | Whether the proposal on Ideas before and after approval of their meaning is accepted | The owner, CNCF P114-11.h |
+| How proposals of a meaning are requested, and where they are validated | CNCF P114-11.h, with the Workbench plan |
+| Whether Ideas before approval may include candidates that no person has confirmed | The owner |
 | Whether RDF derivation is a separate operation | CNCF P114-11 |
 | How an owner passes changes: a full set, or differences | CNCF P114-11, `textus-bok` Phase 11 |
 | Whether existing federation datasets and Ideas share storage | SIE Phase 8 |

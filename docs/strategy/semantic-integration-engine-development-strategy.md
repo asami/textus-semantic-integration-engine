@@ -316,6 +316,7 @@ make it searchable, so that `textus-fact-lens` can build its FactSpace.
 - match across sources, version the joined result and provide snapshots;
 - search by meaning and connect RDF information to derive new Facts, with
   derived content kept apart from recorded content;
+- propose candidates for the meaning of Information, for a person to decide on;
 - implement the IdeaSpace SPI that CNCF defines.
 
 **Non-goals**
