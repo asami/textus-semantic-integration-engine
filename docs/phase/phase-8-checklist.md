@@ -16,6 +16,8 @@ phase=[Phase 8](phase-8.md)
   P114-11, reviewed from the SIE side.
 - [ ] Handover specified: unit, version, update, withdrawal, repetition and
   rejection of an invalid set.
+- [ ] The state of an Idea before and after approval of its meaning specified, with the
+  default of a search and a snapshot, as accepted in CNCF P114-11.h.
 - [ ] Matching specified, including which evidence confirms a match and when it
   stays a candidate.
 - [ ] Version, snapshot, retention and failure behavior specified.
@@ -42,6 +44,8 @@ phase=[Phase 8](phase-8.md)
 - [ ] A search follows a type hierarchy and a relation, and returns recorded and
   derived content separately.
 - [ ] A derived result names its premises and the version of the definitions.
+- [ ] A search without a stated choice uses approved Ideas only. When others are included,
+  each result returns its state, and a derived result with such a premise is not approved.
 - [ ] A premise that fails the given criteria yields no derived result.
 - [ ] The public MCP `query` and `explain` return no derived content.
 - [ ] The RDF and Vector indexes can be rebuilt from one version.

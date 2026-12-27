@@ -83,6 +83,20 @@ Proposals:
    validity period, are conditions of the search. Applying them only afterwards
    could leave a conclusion whose premise does not meet them.
 
+The state of an Idea is one of these conditions. The owner sees a need both for using Ideas
+for Information before their meaning is approved and for not using them (2026-12-27).
+Proposal, shared with goldenport-cncf PR 8:
+
+- CNCF passes a basic Idea when Information is registered, and a new version when a person
+  approves its meaning. The Idea carries the state, and SIE keeps it in every version.
+- A search and a snapshot take the state as a condition. The default is approved only.
+  Including others has to be chosen explicitly.
+- Every result returns the state. A derived result counts as approved only when all its
+  premises are approved.
+- SIE never changes the state. Approval belongs to the person who works in
+  `textus-knowledge-workbench`. A match between Ideas is confirmed separately and does not
+  approve a meaning.
+
 Items 3 to 5 are proposals for how the decided responsibilities work. Whether
 item 5 is part of search or an operation of its own is open.
 
@@ -120,6 +134,7 @@ open.
 | Question | Settled by |
 | --- | --- |
 | Operations and names of the SPI, and the form of a snapshot | CNCF P114-11 |
+| Whether the proposal on Ideas before and after approval of their meaning is accepted | The owner, CNCF P114-11.h |
 | Whether RDF derivation is a separate operation | CNCF P114-11 |
 | How an owner passes changes: a full set, or differences | CNCF P114-11, `textus-bok` Phase 11 |
 | Whether existing federation datasets and Ideas share storage | SIE Phase 8 |
