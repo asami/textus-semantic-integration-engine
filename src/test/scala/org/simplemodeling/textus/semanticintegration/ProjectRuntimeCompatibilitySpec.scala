@@ -29,14 +29,14 @@ final class ProjectRuntimeCompatibilitySpec
       val canonicalscraperdependency = """CarDependency(
       "org.simplemodeling.textus",
       "Scraper",
-      "0.1.4"
+      "1.0.0"
     )"""
       val scraperdependencyiscanonical = buildsbt.contains(canonicalscraperdependency)
 
       Then("the release coordinate and toolchain remain explicit")
-      projectyaml should include("version: \"0.2.0\"")
-      projectyaml should include("scalaVersion: \"3.3.8\"")
-      projectyaml should include("cozyVersion: \"0.3.5\"")
+      projectyaml should include("version: \"1.0.0\"")
+      projectyaml should include("scalaVersion: \"3.9.0\"")
+      projectyaml should include("cozyVersion: \"1.0.0\"")
       val compileCoordinate = """(?m)^      - "org\.goldenport::goldenport-cncf:([^"]+)"$""".r
       val compileVersion = compileCoordinate.findFirstMatchIn(projectyaml).map(_.group(1))
         .getOrElse(fail("Missing CNCF compile dependency"))

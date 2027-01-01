@@ -5,4 +5,4 @@ ThisBuild / externalResolvers := Seq(
   Resolver.sbtPluginRepo("releases")
 )
 
-addSbtPlugin("org.goldenport" % "sbt-cozy" % "0.1.19")
+addSbtPlugin("org.goldenport" % "sbt-cozy" % "1.0.0")

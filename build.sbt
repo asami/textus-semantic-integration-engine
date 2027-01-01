@@ -28,7 +28,7 @@ lazy val root = project
     cozyCarDependencies += CarDependency(
       "org.simplemodeling.textus",
       "Scraper",
-      "0.1.4"
+      "1.0.0"
     ),
     cozyDelegateProjectDir := None,
     cozyDelegateCommand := Seq(

@@ -3,8 +3,8 @@ kind: car
 namespace: org.simplemodeling.textus
 id: SemanticIntegrationEngine
 artifactId: textus-semantic-integration-engine
-recommended: 0.2.0
-latestStable: 0.2.0
+recommended: 1.0.0
+latestStable: 1.0.0
 status: active
 aliases: []
 tags: []
@@ -22,3 +22,15 @@ versions:
         excluded: []
         tested:
           - 0.5.7
+  - version: 1.0.0
+    channel: stable
+    status: active
+    component: org.simplemodeling.textus.SemanticIntegrationEngine
+    publishedAt: 2027-01-01T09:34:59.57244+09:00
+    file: repository/car/org/simplemodeling/textus/textus-semantic-integration-engine/1.0.0/textus-semantic-integration-engine-1.0.0.car
+    runtime:
+      cncf:
+        minimum: 1.0.0
+        excluded: []
+        tested:
+          - 1.0.0
